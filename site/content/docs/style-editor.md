@@ -63,6 +63,18 @@ In Full, a layer with a trigger shows a **Trigger** button, or **Hold it** for a
 
 If the preview can show part of a style only roughly, a note under the preview says so: "The preview is only approximate for ..." A note in amber, starting "The preview cannot show ...", lists parts that are left out of the preview but kept in the style. Either way, that part may differ on the saber.
 
+## Colors on the blade
+
+The blade rarely looks exactly like the color swatches, and the preview isn't wrong about that, a real saber does the same. There are three reasons, and **Why the blade looks different from the color swatches** under the preview gives the short version in the app.
+
+- **A lit LED is brighter and paler than the color on a screen.** ProffieOS sends a color to the LEDs as power, with no correction, so a channel at 30% looks a lot brighter than 30% does on a monitor, and the diffuser washes bright colors paler. Orange `#ff7800` is close to yellow once lit, and a little green in a red goes a long way.
+- **Effects are painted over the blade, not in place of the blade.** Each effect has a strength that changes along the blade. A clash, blast or lockup is the full color only in the middle of the hit and fades into the blade around it. A stab at the ProffieOS standard size never gets the whole way, even at the tip (about 57% on a level blade, less pointing down), and a drag gets about 85% with the hilt flat, so a blue blade under an orange stab gives a pale pinkish tip rather than orange.
+- **Two-color patterns mix the same way.** Unstable lays the hot color over about half the blade at any moment, with dark sparks over the rest, so a red blade with an orange hot color looks orange overall. Fire, Lava lamp and Energy flow mix their colors too.
+
+In Simple, every color has an **On the blade** chip beside the swatch showing the color lit. On an effect, the chip shows the effect's strongest spot with the blade under it, plus a percentage when that spot only gets part of the effect's color, and under the **Blade** card a line gives how much of the blade each color makes up and what the whole blade averages out to. We measure these by running the same simulator as the preview, on a level blade, so they follow your settings.
+
+If you want the full color at the tip, Stab and Drag have a **Reach** slider. The lowest setting is the ProffieOS standard, and turning Reach up moves the glow further down the blade so the tip fills in (from about 5300 for a stab on a level blade, or about 7300 pointing down, and from about 1300 for a drag with the hilt flat, or about 5300 turned a quarter). We'd suggest changing the effect color only after you've set Reach, since the mix with the blade is what you'll actually see.
+
 ## Checks before saving
 
 When you save a Full style, Hiltwright checks the style first, looking for names it doesn't know (and offering a close match, such as "Did you mean ...?"), parts of the wrong kind in a slot, and templates with too many or too few values. If Hiltwright finds problems, nothing is saved. A red note says "Not saved: this style has a problem" (or a number of problems), lists each by layer, and adds "The build would probably stop on it."

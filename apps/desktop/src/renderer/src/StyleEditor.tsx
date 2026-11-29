@@ -5,9 +5,10 @@
 // with the same reach as the official style editor. A simple look can be opened as a tree at any time; the C++ that
 // gets compiled is the same kind of alias either way.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BASES, EFFECTS, TRANSITIONS, aliasFor, checkStyle, defaultStyle, defaultTree, evaluateStyle, isStyleDoc, isTreeDoc, newBlock, printStyle, registerStyleSim, sharedSettings, styleToCpp, styleToLook, withOrigin, styleToSim, treeFromCpp, treeToCpp, treeToLook, treeToSim, type Block, type BlockDef, type Cue, type Knob, type LookDef, type Node, type StyleDoc, type StyleOrigin, type StyleProblem, type TreeDoc } from '@hiltwright/core';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BASES, EFFECTS, TRANSITIONS, aliasFor, baseOnBlade, effectOnBlade, type BaseMix, type EffectPeak, checkStyle, defaultStyle, defaultTree, evaluateStyle, isStyleDoc, isTreeDoc, newBlock, printStyle, registerStyleSim, sharedSettings, styleToCpp, styleToLook, withOrigin, styleToSim, treeFromCpp, treeToCpp, treeToLook, treeToSim, type Block, type BlockDef, type Cue, type Knob, type LookDef, type Node, type StyleDoc, type StyleOrigin, type StyleProblem, type TreeDoc } from '@hiltwright/core';
 import { BladePreview } from './BladePreview';
+import { litColour, litHex } from './bladeRender';
 import { useHistory } from './editorHistory';
 import { Icon } from './Icon';
 import { Loader } from './Loader';
@@ -65,6 +66,8 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
   useEffect(() => { setProblems(null); }, [tree]);
   // Colours of a Simple style that share one live setting on the saber (ST32).
   const shared = useMemo(() => sharedSettings(doc), [doc]);
+  const onBlade = useOnBlade(doc, mode === 'simple');
+  const [mixNote, setMixNote] = useState(false);
   // A new style's id is made once, so a second press can never make a second style.
   const newId = useRef<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -198,8 +201,10 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
                 {/* Shown top first: the last effect paints over the rest, as in an image editor's layer list. */}
                 {doc.effects.map((b, i) => ({ b, i })).reverse().map(({ b, i }, shown) => {
                   const def = EFFECTS.find((e) => e.kind === b.kind) ?? EFFECTS[0];
+                  const peak = onBlade.effect(i); const colourKey = def.knobs.find((k) => k.kind === 'color')?.key;
                   return (
                     <BlockCard key={`${b.kind}-${i}`} title={def.name} hint={def.description} def={def} block={b} index={shown}
+                      lit={peak && colourKey ? { [colourKey]: litEffect(peak) } : undefined}
                       onParam={(key, v) => update((d) => { d.effects[i].params[key] = v; })}
                       onMove={(dir) => update((d) => { const j = i - dir; if (j < 0 || j >= d.effects.length) return; [d.effects[i], d.effects[j]] = [d.effects[j], d.effects[i]]; }, true)}
                       onRemove={() => update((d) => { d.effects.splice(i, 1); }, true)} canUp={i < doc.effects.length - 1} canDown={i > 0} />
@@ -207,6 +212,7 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
                 })}
               </div>
               <BlockCard title="Blade" hint="What the blade does on its own, underneath every effect" def={BASES.find((b) => b.kind === doc.base.kind) ?? BASES[0]} block={doc.base} choices={BASES}
+                footer={baseMixLine(BASES.find((b) => b.kind === doc.base.kind) ?? BASES[0], onBlade.base)}
                 onKind={(k) => update((d) => { d.base = newBlock(BASES.find((b) => b.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d.base.params[key] = v; })} />
 
               <div className="grid2" style={{ gap: 10 }}>
@@ -234,6 +240,8 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
           <BladePreview version={previewKey} lookId={PREVIEW_ID} hilt controls cue={cue} />
           <PreviewNote report={evaluated?.report ?? null} />
           <span className="hint">{mode === 'tree' ? 'Colours wrapped in a live setting (RgbArg) can be changed on Presets once installed; everything else is baked in when the style is built.' : 'Every colour here is a live setting once the style is on a saber: change it on Presets without a rebuild. The sliders are baked into the style when it is built.'}</span>
+          <button type="button" className="holo" style={{ alignSelf: 'flex-start' }} aria-expanded={mixNote} onClick={() => setMixNote((v) => !v)}>{mixNote ? 'Hide the note on colours' : 'Why the blade looks different from the colour swatches'}</button>
+          {mixNote && <ColourMixNote simple={mode === 'simple'} />}
         </div>
       </section>
       {leaving && (
@@ -257,8 +265,11 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
   );
 }
 
-function BlockCard({ title, hint, def, block, choices, index, onKind, onParam, onMove, onRemove, canUp, canDown }: {
+function BlockCard({ title, hint, def, block, choices, index, lit, footer, onKind, onParam, onMove, onRemove, canUp, canDown }: {
   title: string; hint: string; def: BlockDef; block: Block; choices?: BlockDef[]; index?: number;
+  /** The on-the-blade chip for a colour knob, by knob key, where the colour alone is not what the blade shows. */
+  lit?: Record<string, Lit>;
+  footer?: ReactNode;
   onKind?: (kind: string) => void; onParam: (key: string, v: number | string) => void; onMove?: (dir: -1 | 1) => void; onRemove?: () => void; canUp?: boolean; canDown?: boolean;
 }) {
   return (
@@ -278,22 +289,95 @@ function BlockCard({ title, hint, def, block, choices, index, onKind, onParam, o
       </div>
       {def.knobs.length > 0 && (
         <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-          {def.knobs.map((k) => <KnobControl key={k.key} knob={k} value={block.params[k.key] ?? def.defaults[k.key]} onChange={(v) => onParam(k.key, v)} />)}
+          {def.knobs.map((k) => <KnobControl key={k.key} knob={k} value={block.params[k.key] ?? def.defaults[k.key]} lit={lit?.[k.key]} onChange={(v) => onParam(k.key, v)} />)}
         </div>
       )}
+      {footer}
     </div>
   );
 }
 
-function KnobControl({ knob, value, onChange }: { knob: Knob; value: number | string; onChange: (v: number | string) => void }) {
+/**
+ * What a Simple style's colours come to on the blade (core/onBlade.ts): the blade pattern's mix, and each effect at its
+ * strongest. Worked out a moment after the edits stop, since each effect is a few short simulator runs, and kept by
+ * what was measured so an effect is only run again when it or the blade under it changes.
+ */
+function useOnBlade(doc: StyleDoc, active: boolean) {
+  const [found, setFound] = useState<{ baseKey: string; base: BaseMix | null; effects: { key: string; peak: EffectPeak | null }[] }>({ baseKey: '', base: null, effects: [] });
+  const cache = useRef(new Map<string, BaseMix | EffectPeak | null>());
+  const baseKey = JSON.stringify(doc.base);
+  const fxKeys = doc.effects.map((e) => `${baseKey}|${JSON.stringify(e)}`);
+  const fxKey = fxKeys.join('\n');
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => {
+      const c = cache.current;
+      if (c.size > 300) c.clear();
+      const get = <T extends BaseMix | EffectPeak | null>(k: string, f: () => T): T => { if (!c.has(k)) c.set(k, f()); return c.get(k) as T; };
+      setFound({ baseKey, base: get(`base|${baseKey}`, () => baseOnBlade(doc)), effects: doc.effects.map((_, i) => ({ key: fxKeys[i], peak: get(`fx|${fxKeys[i]}`, () => effectOnBlade(doc, i)) })) });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [baseKey, fxKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only what still matches the style as it is now: until the next measurement, a changed block shows its plain chips.
+  return {
+    base: found.baseKey === baseKey ? found.base : null,
+    effect: (i: number) => found.effects.find((e) => e.key === fxKeys[i])?.peak ?? null,
+  };
+}
+
+/** Why a picked colour and the blade disagree: lit LEDs, effects painted over the blade, and patterns that mix. */
+function ColourMixNote({ simple }: { simple: boolean }) {
+  return (
+    <div className="note"><Icon name="info" /><span className="col" style={{ gap: 8 }}>
+      <span><b>A lit LED is brighter and paler than the colour on a screen.</b> The saber sends a colour to the LEDs as power, with no correction, so a channel at 30% looks a lot brighter than 30% does on a monitor, and the diffuser washes bright colours paler. #ff7800 is orange in the picker and close to yellow on a blade. The preview draws the blade this way{simple ? ', and the On the blade chip beside each colour shows the lit colour' : ''}.</span>
+      <span><b>Effects are painted over the blade, not in place of the blade.</b> Each effect has a strength that changes along the blade. A clash or a blast is the full colour only in the middle of the hit and fades into the blade around the hit. A stab at the ProffieOS standard size never gets the whole way, even at the tip (about 57% on a level blade), and a drag gets about 85%, so the blade colour shows through and changes how the effect looks.{simple ? ' The chip on an effect shows the strongest spot with the blade under that spot, and a percentage when the spot gets less than the full colour. Turn up Reach on Stab or Drag for the full colour at the tip.' : ''}</span>
+      <span><b>Two-colour patterns mix the same way.</b> Unstable lays the hot colour over about half the blade at any moment, and a little green goes a long way on a lit LED, so a red blade with an orange hot colour looks orange overall.{simple ? ' The line under the Blade card gives how much of the blade each colour makes up, and the colour the whole blade averages out to.' : ''}</span>
+    </span></div>
+  );
+}
+
+/** What a colour knob's colour looks like lit on the blade, for the chip beside the swatch. */
+export interface Lit { colour: string; label: string; title: string }
+
+/** A colour on its own, lit: brighter and paler than the picker shows it. */
+const litPlain = (hex: string): Lit => ({ colour: litHex(hex), label: 'On the blade', title: `How ${hex} looks lit on the blade. The saber sends the colour to the LEDs as power with no correction, so a lit LED looks brighter and paler than the colour does on a screen.` });
+
+/** An effect at its strongest spot, with the blade under it. */
+function litEffect(peak: EffectPeak): Lit {
+  const pct = Math.round(peak.strength * 100);
+  return pct >= 97
+    ? { colour: litColour(peak.colour), label: 'On the blade', title: 'The effect at its strongest spot, lit. The spot gets the full effect colour, and the edges of the effect blend into the blade around it.' }
+    : { colour: litColour(peak.colour), label: `On the blade, ${pct}%`, title: `The effect at its strongest spot, lit, with the blade under it. Even there the spot only gets ${pct}% of the effect colour, and the blade colour makes up the rest.` };
+}
+
+/** A two-colour pattern's line under the Blade card: each colour's share, and what the blade averages out to. */
+function baseMixLine(def: BlockDef, mix: BaseMix | null): ReactNode {
+  const colours = def.knobs.filter((k) => k.kind === 'color');
+  if (!mix || colours.length < 2 || mix.shares.length !== colours.length) return null;
+  const pct = (x: number) => `${Math.round(x * 20) * 5}%`;
+  const parts = mix.shares.map((s) => `${pct(s.share)} ${colours.find((k) => k.key === s.key)!.label.toLowerCase()}`);
+  const rest = 1 - mix.shares.reduce((a, s) => a + s.share, 0);
+  const avg = litColour(mix.average);
+  return (
+    <span className="hint row wrap" style={{ gap: 6 }} title="Measured by running the pattern for a few seconds on a level blade. The share is how much of the blade's light each colour gives.">
+      On the blade the pattern averages out to <span className="litbar" style={{ ['--c' as string]: avg }} /> about {parts.join(' and ')}{rest >= 0.1 ? `, and the rest is darker (${pct(rest)})` : ''}.
+    </span>
+  );
+}
+
+function KnobControl({ knob, value, lit, onChange }: { knob: Knob; value: number | string; lit?: Lit; onChange: (v: number | string) => void }) {
   if (knob.kind === 'color') {
     const shown = String(value);
+    const chip = lit ?? litPlain(shown);
     return (
-      <label className="swatch" style={{ width: 'auto', height: 30, padding: '0 10px 0 8px', gap: 8 }} title={knob.hint ?? knob.label}>
-        <span className="sq" style={{ width: 14, height: 14, background: shown, boxShadow: `0 0 8px ${shown}` }} />
-        <span className="small nowrap">{knob.label}</span>
-        <input type="color" value={shown} aria-label={knob.label} onChange={(e) => onChange(e.target.value)} />
-      </label>
+      <span className="row" style={{ gap: 6 }}>
+        <label className="swatch" style={{ width: 'auto', height: 30, padding: '0 10px 0 8px', gap: 8 }} title={knob.hint ?? knob.label}>
+          <span className="sq" style={{ width: 14, height: 14, background: shown, boxShadow: `0 0 8px ${shown}` }} />
+          <span className="small nowrap">{knob.label}</span>
+          <input type="color" value={shown} aria-label={knob.label} onChange={(e) => onChange(e.target.value)} />
+        </label>
+        <span className="litchip" title={chip.title} aria-label={`${knob.label}: ${chip.label.toLowerCase()} ${chip.colour}`}><span className="litbar" style={{ ['--c' as string]: chip.colour }} /><span className="nowrap">{chip.label}</span></span>
+      </span>
     );
   }
   if (knob.kind === 'choice') {

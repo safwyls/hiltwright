@@ -554,8 +554,8 @@ function hwFx(b: ColorFn, inOut: LayerFn = inOutL({ kind: 'wipe', ms: ign }, { k
     effectL('clash', { kind: 'instant' }, alphaL(rgbArg(10, WHITE), bump(hitPos(), constInt(10000))), { kind: 'fade', ms: 250 }),
     lockupL('normal', alphaL(rgbArg(11, WHITE), bump(hitPos(), scale(swingSpeed(100), 9000, 14000))), { kind: 'instant' }, { kind: 'fade', ms: 300 }),
     lightningL(rgbArg(15, rgb8(160, 200, 255))),
-    lockupL('drag', alphaL(rgbArg(13, rgb8(255, 180, 60)), smoothStep(constInt(32000), constInt(6000))), { kind: 'instant' }, { kind: 'instant' }),
-    effectL('stab', { kind: 'wipein', ms: 600 }, alphaL(rgbArg(16, rgb8(255, 120, 0)), smoothStep(constInt(32000), constInt(11000))), { kind: 'wipe', ms: 600 }),
+    lockupL('drag', alphaL(rgbArg(13, rgb8(255, 180, 60)), smoothStep(constInt(32000), scale(twistAngle(), 2000, 10000))), { kind: 'instant' }, { kind: 'instant' }),
+    effectL('stab', { kind: 'wipein', ms: 600 }, alphaL(rgbArg(16, rgb8(255, 120, 0)), smoothStep(constInt(32000), scale(bladeAngle(), 14000, 8000))), { kind: 'wipe', ms: 600 }),
     inOut);
 }
 

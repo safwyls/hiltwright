@@ -61,11 +61,6 @@ const FX_STYLES = LIBRARY_LOOKS.filter((l) => l.usesFx).map((l) => l.id);
  */
 const KNOWN_DIFFERENCES: { styles: string[]; phases: Phase[] | 'all'; why: string }[] = [
   {
-    // sim.ts hwFx: smoothStep(32000, 6000). ResponsiveDragL is SmoothStep<Int<32000>, Scale<TwistAngle<>, 2000, 10000>>:
-    // the real drag grows and shrinks as the hilt turns; the hand-written one is a fixed size.
-    styles: FX_STYLES, phases: ['drag'], why: 'drag size ignores the hilt twist',
-  },
-  {
     // sim.ts lightningL: three bumps at fixed places and sizes. ResponsiveLightningBlockL moves its bumps with
     // BladeAngle<24000,32768> and sizes them with TwistAngle; the hand-written one follows neither.
     styles: FX_STYLES, phases: ['lightning block'], why: 'lightning block ignores blade angle and twist',

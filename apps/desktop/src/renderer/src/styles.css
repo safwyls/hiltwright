@@ -350,6 +350,9 @@ td.fit{width:100%;max-width:0}
 .swatch.linked{border-style:dashed;border-color:var(--line2)}
 .swatch input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .swatch .sq{width:20px;height:20px;flex:none;border:1px solid rgba(0,0,0,.55);background:var(--c)}
+/* What a colour looks like lit on the blade (StyleEditor): a short glowing stretch of tube on the dark well. */
+.litchip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--well);color:var(--dim);font-size:11.5px;cursor:help}
+.litbar{display:inline-block;width:24px;height:8px;flex:none;border-radius:4px;background:var(--c);box-shadow:0 0 6px var(--c),0 0 12px color-mix(in srgb,var(--c) 45%,transparent);vertical-align:middle}
 
 /* Console */
 .console{font-family:var(--mono);font-size:12px;line-height:1.7;padding:12px 14px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-field);color:var(--dim);overflow:auto;white-space:pre-wrap}

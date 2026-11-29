@@ -5,6 +5,7 @@ export * from './looks';
 export * from './lookLibrary';
 export { BladeSim, CLASH_G, PROPS, propBehaviour, type PropBehaviour, SIMULATED_LOOKS, canSimulateLook, registerStyleSim, unregisterStyleSim, prims, type EffectType, type LockupType, type ColorFn, type SimEffect } from './sim';
 export * from './styleBuilder';
+export { baseOnBlade, effectOnBlade, type BaseMix, type EffectPeak } from './onBlade';
 export * from './styleTree';
 export * from './layerCard';
 export { approximateWords, lookPreviewReport, registerLookSim } from './lookSim';

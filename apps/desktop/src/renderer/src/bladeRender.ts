@@ -77,6 +77,25 @@ void main() {
   finalColor = mix(outside, inside, w);
 }`;
 
+/**
+ * The colour the shader above paints inside the tube for one LED value (linear 0..1): the same exposure (x1.6), limb
+ * darkening, pale core and tone curve, taken three quarters of the way in from the edge (t = 0.75), between the pale
+ * centre line and the deeper edge. The editor's "on the blade" chips use it so they match the preview. Keep the two in
+ * step if the shader changes.
+ */
+export function litColour([r, g, b]: readonly number[]): string {
+  const peak = Math.max(r, g, b);
+  const t = 0.75; const limb = 0.55 + 0.45 * Math.sqrt(t);
+  const tone = (x: number) => Math.pow(1 - Math.exp(-(x * limb * 1.6 + peak * 0.035 * t * t) * 2.4), 1 / 2.2);
+  return `#${[r, g, b].map((x) => Math.round(Math.min(1, tone(Math.max(0, x))) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** litColour for a picked #rrggbb colour, which the saber sends straight to the LEDs as their duty. */
+export function litHex(hex: string): string {
+  const n = parseInt(/^#?([0-9a-f]{6})$/i.exec(hex)?.[1] ?? 'ffffff', 16);
+  return litColour([((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]);
+}
+
 export interface BladeDraw {
   /** Linear 0..1 RGB triples, hilt first. */
   leds: Float32Array;
