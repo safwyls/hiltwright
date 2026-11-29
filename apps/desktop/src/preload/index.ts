@@ -160,7 +160,13 @@ const api: HiltwrightApi = {
   support: {
     save: (snapshot) => ipcRenderer.invoke('support:save', snapshot),
   },
+  drafts: {
+    put: (key, value) => ipcRenderer.invoke('drafts:put', key, value),
+    get: (key) => ipcRenderer.invoke('drafts:get', key),
+    clear: (key) => ipcRenderer.invoke('drafts:clear', key),
+  },
   app: {
+    pageCrash: () => ipcRenderer.invoke('app:pageCrash'),
     storeProblems: () => ipcRenderer.invoke('app:storeProblems'),
     userDataPath: () => ipcRenderer.invoke('app:userDataPath'),
     boardAccess: () => ipcRenderer.invoke('app:boardAccess'),

@@ -1,7 +1,9 @@
 // Main process. Owns the window and grants the renderer Web Serial access to the Proffieboard.
 // The renderer never touches Node: contextIsolation on, sandbox on, a tiny preload API.
 
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { app, BrowserWindow, crashReporter, dialog, session } from 'electron';
+import { notePageCrash, reloadPolicy } from './crashGuard';
+import { draftStore } from './drafts';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { release, version as osVersion } from 'node:os';
@@ -30,7 +32,13 @@ if (firstCopy) {
   startLog(app.getPath('userData'));
   console.log(`[main] Hiltwright ${app.getVersion()} ${app.isPackaged ? 'packaged' : 'development'} build, Electron ${process.versions.electron}, ${osVersion()} ${release()}`);
   process.on('unhandledRejection', (reason) => console.error('[main] unhandled rejection', reason));
+  // A native crash anywhere (the page, the GPU process, main) leaves a minidump in <userData>/Crashpad, kept on this
+  // computer and listed in the diagnostics file. Nothing is uploaded.
+  try { crashReporter.start({ uploadToServer: false, compress: true }); } catch (err) { console.warn('[main] crash reports are off:', String(err)); }
 }
+
+/** The page's process ending on its own: reloaded a few times at most (crashGuard.ts), and remembered for the page. */
+const shouldReload = reloadPolicy();
 
 // Dev aid: HILTWRIGHT_NO_BOARD=1 keeps this run away from every board: no serial device is granted or selected and
 // nothing connects on its own. For test runs that must never reach a real saber.
@@ -104,7 +112,11 @@ function createWindow(): void {
       message: 'Your style has changes that are not saved.',
       detail: 'Stay to save them in the Style editor, or close and lose them.',
     });
-    if (choice === 1) e.preventDefault(); // go ahead and close
+    if (choice === 1) {
+      e.preventDefault(); // go ahead and close
+      // Lost on purpose: not offered back next time as if a crash had taken it.
+      try { draftStore(join(app.getPath('userData'), 'drafts')).clear('style-editor'); } catch (err) { console.warn('[main] the unsaved style draft was not cleared:', String(err)); }
+    }
   });
   // Mirror renderer console output to the terminal so the walking skeleton can be checked headlessly.
   // Electron 37 passes the level as a word on the event; older signatures passed a number (2 warning, 3 error) first.
@@ -116,7 +128,17 @@ function createWindow(): void {
     else if (level === 'error' || level === 3) console.error('[renderer:error]', message);
     else console.log('[renderer]', message);
   });
-  win.webContents.on('render-process-gone', (_e, d) => console.error(`[main] the page's process ended: ${d.reason} (exit code ${d.exitCode})`));
+  win.webContents.on('render-process-gone', (_e, d) => {
+    console.error(`[main] the page's process ended: ${d.reason} (exit code ${d.exitCode})`);
+    const next = shouldReload(d.reason);
+    if (next === 'not-a-crash' || win.isDestroyed()) return;
+    notePageCrash(d.reason, d.exitCode);
+    if (next === 'leave') { console.error('[main] the page has stopped three times in a minute; leaving the window as it is'); return; }
+    console.log('[main] reloading the page after it stopped');
+    win.webContents.reload();
+  });
+  win.webContents.on('unresponsive', () => console.warn('[main] the page is not responding'));
+  win.webContents.on('responsive', () => console.log('[main] the page is responding again'));
   // Chromium requires a user gesture for navigator.serial.requestPort(). The renderer cannot fake one, but main can
   // run a script *as* a gesture, which is what makes "plug it in and it just connects" possible.
   win.webContents.on('did-finish-load', () => {

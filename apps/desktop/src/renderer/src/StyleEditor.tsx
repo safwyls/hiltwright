@@ -16,28 +16,46 @@ import { PreviewNote } from './PreviewNote';
 import { PasteStyle, TreeEditor } from './TreeEditor';
 import { Select } from './Select';
 import { saveTarget, type EditorMode } from './styleSave';
+import { useKeepDraft, type EditorDraft, type StyleDraft } from './styleDraft';
 
 const api = () => window.hiltwright;
 
-/** What undo and redo move between: both editors' documents, and which editor is showing. */
-interface Draft { doc: StyleDoc; tree: TreeDoc; mode: 'simple' | 'tree'; /** The full editor's layer keys, not saved. */ keys?: string[] }
+type Draft = EditorDraft;
 const PREVIEW_ID = 'style_editor_preview';
 
-export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser }: { editing: LookDef | null; onSaved: (look: LookDef) => void; onDemo: (lookId: string) => void; onLeaveGuard?: (guard: ((proceed: () => void) => void) | null) => void; /** The workshop on the website: saved styles last the visit. */ inBrowser?: boolean }) {
+export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onDemo, onLeaveGuard, inBrowser }: {
+  editing: LookDef | null;
+  /** Unsaved work a crash took away (styleDraft.ts), to carry on with. `editing` is then the saved style it was editing, if that is still there. */
+  restored?: StyleDraft | null;
+  /** False while an older draft is still on offer: this editor's work is not kept against a crash until the owner answers. */
+  keepDrafts?: boolean;
+  onSaved: (look: LookDef) => void; onDemo: (lookId: string) => void; onLeaveGuard?: (guard: ((proceed: () => void) => void) | null) => void; /** The workshop on the website: saved styles last the visit. */ inBrowser?: boolean;
+}) {
+  const ownStyle = !!editing && (isStyleDoc(editing.style) || isTreeDoc(editing.style));
+  // What the editor opens on without a restored draft: the saved style, or a new one. A restored draft is unsaved
+  // against this, in the halves it had changed.
+  const baseline = useRef<Draft | null>(null);
   // The whole document, both editors' halves of it and which one is showing, under undo and redo (editorHistory.ts).
-  const history = useHistory<Draft>(() => ({
-    doc: editing && isStyleDoc(editing.style) ? structuredClone(editing.style) : defaultStyle(),
-    tree: editing && isTreeDoc(editing.style) ? structuredClone(editing.style) : defaultTree(),
-    mode: editing && isTreeDoc(editing.style) ? 'tree' : 'simple',
-  }), !!editing && (isStyleDoc(editing.style) || isTreeDoc(editing.style)));
+  const history = useHistory<Draft>(() => {
+    const base: Draft = {
+      doc: editing && isStyleDoc(editing.style) ? structuredClone(editing.style) : defaultStyle(),
+      tree: editing && isTreeDoc(editing.style) ? structuredClone(editing.style) : defaultTree(),
+      mode: editing && isTreeDoc(editing.style) ? 'tree' : 'simple',
+    };
+    if (!restored) { baseline.current = base; return base; }
+    const r = structuredClone(restored.draft);
+    baseline.current = { doc: restored.docChanged ? base.doc : r.doc, tree: restored.treeChanged ? base.tree : r.tree, mode: r.mode };
+    return r;
+  }, ownStyle && !restored);
   const { doc, tree, mode } = history.present;
   const setTree = (fn: (t: TreeDoc) => TreeDoc, step = false, keys?: string[]) => history.edit((s) => ({ ...s, tree: fn(s.tree), keys: keys ?? s.keys }), step);
   const setMode = (m: Draft['mode']) => history.view((s) => (s.mode === m ? s : { ...s, mode: m }));
-  // Once saved, further saves update the same look rather than making another.
-  const [editingId, setEditingId] = useState<string | null>(editing && (isStyleDoc(editing.style) || isTreeDoc(editing.style)) ? editing.id : null);
+  // Once saved, further saves update the same look rather than making another. A restored draft of a style that has
+  // since gone from Styles is saved as a new one.
+  const [editingId, setEditingId] = useState<string | null>(restored ? (restored.editingId && editing?.id === restored.editingId ? restored.editingId : null) : ownStyle ? editing!.id : null);
   // What Save writes is the half the owner changed, not whichever tab is showing (styleSave.ts).
-  const start = useRef(history.present);
-  const [savedMode, setSavedMode] = useState<EditorMode>(editing && isTreeDoc(editing.style) ? 'tree' : 'simple');
+  const start = useRef(baseline.current ?? history.present);
+  const [savedMode, setSavedMode] = useState<EditorMode>(restored?.savedMode ?? (editing && isTreeDoc(editing.style) ? 'tree' : 'simple'));
   const since = history.saved ?? start.current;
   const docChanged = since.doc !== doc;
   const treeChanged = since.tree !== tree;
@@ -61,7 +79,9 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
   // What the check before saving found wrong with a full-editor style, by layer (ST33). Cleared by the next edit.
   // Where the style started, so saving keeps its author and header (ST16): from the style being edited, or from a paste
   // here (which applies to the full editor's half only).
-  const [origin, setOrigin] = useState<{ o: StyleOrigin; pasted: boolean } | null>(() => (editing && (isStyleDoc(editing.style) || isTreeDoc(editing.style)) ? { o: { by: editing.by, header: editing.header, editedBy: editing.editedBy }, pasted: false } : null));
+  const [origin, setOrigin] = useState<{ o: StyleOrigin; pasted: boolean } | null>(() => (restored ? restored.origin : ownStyle ? { o: { by: editing!.by, header: editing!.header, editedBy: editing!.editedBy }, pasted: false } : null));
+  // While there is unsaved work, it is kept on disk a moment after each change, so a crash does not lose it (styleDraft.ts).
+  const keep = useKeepDraft(unsaved ? { version: 1, draft: history.present, editingId, savedMode, origin, docChanged, treeChanged } : null, !keepDrafts, [history.present, unsaved, editingId, savedMode, origin]);
   const [problems, setProblems] = useState<StyleProblem[] | null>(null);
   useEffect(() => { setProblems(null); }, [tree]);
   // Colours of a Simple style that share one live setting on the saber (ST32).
@@ -130,7 +150,7 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
       const look: LookDef = withOrigin(built, origin && (!origin.pasted || write === 'tree') ? origin.o : null);
       registerStyleSim(id, write === 'tree' ? treeToSim(tree) : styleToSim(doc));
       const sabers = editingId ? (await api().looks.update(id, look)).sabersUpdated : ((await api().looks.add(look)), 0);
-      setSaved({ id, sabers }); setEditingId(id); setSavedMode(write); history.markSaved();
+      setSaved({ id, sabers }); setEditingId(id); setSavedMode(write); history.markSaved(); keep.saved();
       onSaved(look);
     } catch (err) {
       setSaveError(String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, ''));
@@ -254,7 +274,7 @@ export function StyleEditor({ editing, onSaved, onDemo, onLeaveGuard, inBrowser 
               {!name.trim() && <div className="note amber"><Icon name="warn" /><span>Give it a name to save it.</span></div>}
               <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" className="chip" onClick={() => setLeaving(null)}>Stay</button>
-                <button type="button" className="btn sm danger" onClick={() => { const go = leaving.proceed; setLeaving(null); go(); }}><span className="b"><span className="i">Leave without saving</span></span></button>
+                <button type="button" className="btn sm danger" onClick={() => { const go = leaving.proceed; setLeaving(null); keep.discard(); go(); }}><span className="b"><span className="i">Leave without saving</span></span></button>
                 <button type="button" className="btn sm pri" autoFocus disabled={!name.trim()} onClick={() => { const go = leaving.proceed; void save().then(() => { setLeaving(null); go(); }, (err: unknown) => setLeaving({ proceed: go, error: String(err).replace(/^Error: /, '') })); }}><span className="b"><span className="i"><Icon name="check" />Save and leave</span></span></button>
               </div>
             </div>

@@ -15,7 +15,8 @@ export const TOUR_ALLOWED: ReadonlySet<string> = new Set([
   'hilts:list', 'hilts:model', 'hilts:packFits', 'hilts:room',
   'packs:list', 'packs:dir', 'packs:mesh', 'packs:font',
   'toolchain:status', 'build:preview', 'flash:usb', 'flash:listBackups',
-  'app:storeProblems', 'app:userDataPath', 'app:boardAccess', 'app:openHelp', 'app:openPath', 'app:legal', 'app:openSource',
+  'app:storeProblems', 'app:userDataPath', 'app:boardAccess', 'app:openHelp', 'app:openPath', 'app:legal', 'app:openSource', 'app:pageCrash',
+  'drafts:get',
   'tour:set',
   // The update state only: what the page shows. A check during the tour is answered with it, and nothing is asked of GitHub.
   'updates:state',
@@ -38,6 +39,8 @@ export const TOUR_BLOCKED: ReadonlySet<string> = new Set([
   'build:run', 'props:pick',
   'flash:waitForBootloader', 'flash:target', 'flash:leave', 'flash:backup', 'flash:write', 'flash:installDriver', 'flash:restore', 'flash:waitForRuntime',
   'support:save',
+  // A draft written or cleared during the tour would be the tour's own edits offered back as the owner's after a crash.
+  'drafts:put', 'drafts:clear',
   // In-app updates: a check (answered quietly with the state as it is), a download and a restart to update.
   'updates:check', 'updates:download', 'updates:install',
   // The theme is a saved setting.

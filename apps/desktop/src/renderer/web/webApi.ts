@@ -112,8 +112,18 @@ const hilts = {
   },
 };
 
+// Unsaved work kept for this tab, like the styles: a reload, or the browser bringing the tab back, offers it again.
+const DRAFT_KEY = (key: string) => `hiltwright.web.draft.${key}`;
+const drafts: HiltwrightApi['drafts'] = {
+  put: async (key, value) => write(() => sessionStorage, DRAFT_KEY(key), { key, savedAt: new Date().toISOString(), value }),
+  get: async (key) => read(() => sessionStorage, DRAFT_KEY(key), null),
+  clear: async (key) => { try { sessionStorage.removeItem(DRAFT_KEY(key)); } catch { /* storage refused */ } },
+};
+
 const known = {
   appVersion: 'website',
+  drafts,
+  app: { pageCrash: async () => null },
   platform: 'web',
   theme: {
     initial: read(() => localStorage, THEME_KEY, ''),

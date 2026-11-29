@@ -21,6 +21,8 @@ import { SaberControls } from './Controls';
 import { firmwareLine, guessBlades, infoFromRecord, queuedLookIds } from './saberModel';
 import { usePendingLookColours } from './pendingColours';
 import { StyleEditor } from './StyleEditor';
+import { DraftOfferNote } from './DraftOffer';
+import { useDraftOffer, type StyleDraft } from './styleDraft';
 import { FontLibrary } from './FontLibrary';
 import { Contributors } from './Contributors';
 import { About } from './About';
@@ -122,6 +124,15 @@ export function App() {
   const [editingLook, setEditingLook] = useState<LookDef | null>(null);
   // Bumped each time Styles opens the editor on a style (or a new one); saving never remounts the editor.
   const [editorOpen, setEditorOpen] = useState(0);
+  // A style a crash took away before it was saved (styleDraft.ts): offered back above every page, and once taken, the
+  // editor opens on it.
+  const draftOffer = useDraftOffer();
+  const [restoring, setRestoring] = useState<StyleDraft | null>(null);
+  const restoreDraft = () => {
+    const open = () => { const d = draftOffer.take(); if (!d) return; setRestoring(d); setEditingLook(null); setEditorOpen((n) => n + 1); setPageNow('editor'); };
+    // An editor already open with unsaved work of its own is asked first, as when leaving it.
+    if (leaveGuard.current) leaveGuard.current(open); else open();
+  };
   // Saved looks get a simulator at startup (built ones from their layers, pasted ones from their code), so they preview like library looks.
   useEffect(() => { void window.hiltwright.looks.list().then((ls) => { for (const l of ls) registerLookSim(l); }); }, []);
   const { status, info } = board;
@@ -245,7 +256,8 @@ export function App() {
       </header>
 
       <main className="main">
-        {tour && tour.phase !== 'on' ? null : <ErrorBoundary key={`${page}:${epoch}`} what={`the ${TITLE[page]} page`}>
+        {!tour && draftOffer.offer && <DraftOfferNote offer={draftOffer.offer} onRestore={restoreDraft} onDiscard={draftOffer.dismiss} />}
+        {tour && tour.phase !== 'on' ? null : <ErrorBoundary key={`${page}:${epoch}`} what={`the ${TITLE[page]} page`} onReset={draftOffer.check}>
           {faultPage === page && <FaultForDev />}
           {page === 'armory' ? <Armory board={board} ws={ws} go={go} focus={focus} setFocus={setFocus} />
             : page === 'wiring' ? <Wiring ws={ws} board={board} go={go} />
@@ -253,9 +265,9 @@ export function App() {
             : page === 'fonts' ? <FontChoice ws={ws} board={board} go={go} />
             : page === 'card' ? <Fonts board={board} ws={ws} go={go} mode="install" />
             : page === 'build' ? <Build ws={ws} board={board} go={go} />
-            : page === 'looks' ? <Looks ws={ws} board={board} initialCreator={styleCreator} onPresets={() => setPage('presets')} onBuild={() => setPage('build')} onDemo={(id) => { setDemoLook(id); setPage('demo'); }} onEdit={(l) => { setEditingLook(l); setEditorOpen((n) => n + 1); setPage('editor'); }} onNew={() => { setEditingLook(null); setEditorOpen((n) => n + 1); setPage('editor'); }} />
-            : page === 'editor' ? <EditorLoader key={editorOpen} lookId={editingLook?.id ?? null}>{(fresh) => (
-                <StyleEditor key={fresh?.id ?? 'new'} editing={fresh} onSaved={(look) => { setEditingLook(look); void board.refreshLibrary(); }} onDemo={(id) => setPage('demo', () => setDemoLook(id))} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
+            : page === 'looks' ? <Looks ws={ws} board={board} initialCreator={styleCreator} onPresets={() => setPage('presets')} onBuild={() => setPage('build')} onDemo={(id) => { setDemoLook(id); setPage('demo'); }} onEdit={(l) => { setRestoring(null); setEditingLook(l); setEditorOpen((n) => n + 1); setPage('editor'); }} onNew={() => { setRestoring(null); setEditingLook(null); setEditorOpen((n) => n + 1); setPage('editor'); }} />
+            : page === 'editor' ? <EditorLoader key={editorOpen} lookId={restoring ? restoring.editingId : editingLook?.id ?? null}>{(fresh) => (
+                <StyleEditor key={`${restoring ? 'restored:' : ''}${fresh?.id ?? 'new'}`} editing={fresh} restored={restoring} keepDrafts={!draftOffer.offer} onSaved={(look) => { setEditingLook(look); void board.refreshLibrary(); }} onDemo={(id) => setPage('demo', () => setDemoLook(id))} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
               )}</EditorLoader>
             : page === 'library' ? <FontLibrary board={board} onDemo={(folder) => { setDemoFont(folder); setPage('demo'); }} />
             : page === 'contributors' ? <Contributors onFonts={() => setPage('library')} onLooks={(name) => { setStyleCreator(name); setPage('looks'); }} onDemo={() => setPage('demo')} />

@@ -553,7 +553,16 @@ export interface HiltwrightApi {
     /** Write a diagnostics file into <userData>/support, show it in its folder, and return its name. Nothing is sent. */
     save(snapshot: ConnectionSnapshot): Promise<{ file: string }>;
   };
+  /** Unsaved work kept on disk against a crash (main/drafts.ts). Writes and clears do nothing during the guided tour. */
+  drafts: {
+    put(key: string, value: unknown): Promise<void>;
+    /** The draft left by a run that did not save or clear it, or null. */
+    get(key: string): Promise<{ key: string; savedAt: string; value: unknown } | null>;
+    clear(key: string): Promise<void>;
+  };
   app: {
+    /** When this run's page stopped on its own and main reloaded it; null if it has not. */
+    pageCrash(): Promise<{ reason: string; exitCode: number; at: string } | null>;
     /** Stores that could not be read at start and were set aside: what the owner calls each, and the file it was kept as. */
     storeProblems(): Promise<{ store: string; keptAs: string; startedFrom: 'backup' | 'readable records' | 'nothing'; place: 'data' | 'fonts' }[]>;
     userDataPath(): Promise<string>;

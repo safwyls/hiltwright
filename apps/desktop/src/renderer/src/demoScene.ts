@@ -154,6 +154,10 @@ export class DemoScene {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setClearColor(roomColours().clear);
     this.renderer.domElement.style.display = 'block';
+    // A lost context (the GPU reset, or its process restarted) leaves the room black: say so in the run log. three.js
+    // itself asks for the context back and rebuilds when it returns.
+    this.renderer.domElement.addEventListener('webglcontextlost', () => console.warn('[demo] the room\'s WebGL context was lost (the GPU reset or its process restarted)'));
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => console.log('[demo] the room\'s WebGL context is back'));
     host.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(roomColours().clear);

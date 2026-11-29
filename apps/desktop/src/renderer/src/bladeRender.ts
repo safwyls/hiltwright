@@ -133,6 +133,9 @@ class BladeRenderer {
   private async init(): Promise<void> {
     const app = new Application();
     await app.init({ preference: 'webgl', width: 1024, height: 128, backgroundAlpha: 0, antialias: false, autoStart: false, resolution: window.devicePixelRatio || 1, autoDensity: false, preserveDrawingBuffer: true });
+    // In the run log if the GPU resets under the previews; PixiJS asks for the context back itself.
+    app.canvas.addEventListener('webglcontextlost', () => console.warn('[preview] the blade previews\' WebGL context was lost (the GPU reset or its process restarted)'));
+    app.canvas.addEventListener('webglcontextrestored', () => console.log('[preview] the blade previews\' WebGL context is back'));
     this.source = new BufferImageSource({ resource: this.pixels, width: MAX_LEDS, height: 2, scaleMode: 'linear', addressMode: 'clamp-to-edge', alphaMode: 'no-premultiply-alpha' });
     const geometry = new MeshGeometry({ positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
     this.shader = Shader.from({

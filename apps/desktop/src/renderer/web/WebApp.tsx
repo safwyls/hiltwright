@@ -6,6 +6,8 @@ import { makeStyleShare, registerLookSim, STYLE_SHARE_EXTENSION, type LookDef } 
 import { Looks } from '../src/Looks';
 import { StyleEditor } from '../src/StyleEditor';
 import { ErrorBoundary } from '../src/ErrorBoundary';
+import { DraftOfferNote } from '../src/DraftOffer';
+import { useDraftOffer, type StyleDraft } from '../src/styleDraft';
 import { Icon } from '../src/Icon';
 import { Loader } from '../src/Loader';
 import { Logo } from '../src/Logo';
@@ -107,6 +109,21 @@ function Workshop() {
     const move = () => { then?.(); setPageNow(p); history.replaceState(null, '', HASH[p]); };
     if (p !== page && leaveGuard.current) leaveGuard.current(move); else move();
   };
+  // A style the tab lost before it was saved (a reload, a page fault, the browser bringing the tab back): offered back.
+  const draftOffer = useDraftOffer();
+  const [restoring, setRestoring] = useState<StyleDraft | null>(null);
+  const restoreDraft = () => {
+    const open = () => {
+      const d = draftOffer.take();
+      if (!d) return;
+      void window.hiltwright.looks.list().catch(() => [] as LookDef[]).then((ls) => {
+        setEditing(ls.find((l) => l.id === d.editingId) ?? null); setRestoring(d); setEditorOpen((n) => n + 1);
+        setPageNow('editor'); history.replaceState(null, '', HASH.editor);
+      });
+    };
+    if (leaveGuard.current) leaveGuard.current(open); else open();
+  };
+  const openEditor = (l: LookDef | null) => { setRestoring(null); setEditing(l); setEditorOpen((n) => n + 1); };
   // Styles made earlier in this tab preview like the built-in ones.
   useEffect(() => { void window.hiltwright.looks.list().then((ls) => { for (const l of ls) registerLookSim(l); }); }, []);
   const pickTheme = (id: string) => { const t = applyTheme(id); setTheme(t.id); void window.hiltwright.theme.set(t.id); };
@@ -124,7 +141,7 @@ function Workshop() {
           <div className="col" style={{ gap: 2 }}>
             <span className="sec">Workshop</span>
             {PAGES.map((p) => (
-              <a key={p.id} href={HASH[p.id]} className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setPage(p.id, p.id === 'editor' ? () => { setEditing(null); setEditorOpen((n) => n + 1); } : undefined); }}>
+              <a key={p.id} href={HASH[p.id]} className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setPage(p.id, p.id === 'editor' ? () => openEditor(null) : undefined); }}>
                 <Icon name={p.icon} /><span>{p.title}</span>
               </a>
             ))}
@@ -162,13 +179,14 @@ function Workshop() {
       </header>
 
       <main className="main">
-        <ErrorBoundary key={page} what={`the ${TITLE[page]} page`}>
+        {draftOffer.offer && <DraftOfferNote offer={draftOffer.offer} onRestore={restoreDraft} onDiscard={draftOffer.dismiss} />}
+        <ErrorBoundary key={page} what={`the ${TITLE[page]} page`} onReset={draftOffer.check}>
           {page === 'looks'
             ? <Looks ws={noSaberWorkspace} board={noSaberBoard} onPresets={() => undefined} onBuild={() => undefined} onDemo={(id) => setPage('demo', () => setDemoLook(id))}
-                onEdit={(l) => setPage('editor', () => { setEditing(l); setEditorOpen((n) => n + 1); })} onNew={() => setPage('editor', () => { setEditing(null); setEditorOpen((n) => n + 1); })}
+                onEdit={(l) => setPage('editor', () => openEditor(l))} onNew={() => setPage('editor', () => openEditor(null))}
                 browser={{ handOff: (sel, yours) => <HandOff sel={sel} yours={yours} />, demo: true }} />
             : page === 'editor'
-            ? <StyleEditor key={editorOpen} editing={editing} inBrowser onSaved={() => undefined} onDemo={(id) => setPage('demo', () => setDemoLook(id))} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
+            ? <StyleEditor key={editorOpen} editing={editing} restored={restoring} keepDrafts={!draftOffer.offer} inBrowser onSaved={() => undefined} onDemo={(id) => setPage('demo', () => setDemoLook(id))} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
             : <Suspense fallback={<span className="hint row" style={{ gap: 14, padding: 24 }}><Loader />Opening the demo room…</span>}><Demo initialLook={demoLook} board={noSaberBoard} inBrowser /></Suspense>}
         </ErrorBoundary>
       </main>

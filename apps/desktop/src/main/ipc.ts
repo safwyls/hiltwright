@@ -41,6 +41,8 @@ import { tourGuarded, tourState } from './tourGuard';
 import { JsonStore, storeProblems } from './jsonStore';
 import { runLog, runLogs } from './log';
 import { cleanSnapshot, composeBundle, writeBundle, type LastBuild } from './supportBundle';
+import { listCrashReports, pageCrash } from './crashGuard';
+import { draftStore } from './drafts';
 import { Updates, WorkCounter, pickAutoUpdater } from './updates';
 import { captionOverlay, saveTheme } from './appearance';
 import { DialogFolders } from './dialogFolders';
@@ -780,7 +782,7 @@ export function registerIpc(): void {
     const read = (name: string | null) => { if (!name) return null; try { return { name, text: readFileSync(join(logDir, name), 'utf8') }; } catch { return null; } };
     const now = new Date();
     const text = composeBundle({
-      now, connection, saber, lastBuild, toolchain, usb, currentLog: read(current), previousLog: read(previous),
+      now, connection, saber, lastBuild, toolchain, usb, currentLog: read(current), previousLog: read(previous), crashReports: listCrashReports(app.getPath('crashDumps')),
       about: { app: app.getVersion(), packaged: app.isPackaged, os: `${osVersion()} ${release()}`, arch: arch(), electron: process.versions.electron, chrome: process.versions.chrome },
     });
     const file = writeBundle(join(userData, 'support'), text, now);
@@ -788,6 +790,14 @@ export function registerIpc(): void {
     console.log(`[support] saved ${basename(file)}`);
     return { file: basename(file) };
   });
+
+  // Unsaved work kept on disk against a crash (drafts.ts). During the tour nothing is kept or cleared, quietly.
+  const drafts = draftStore(join(userData, 'drafts'));
+  handle('drafts:put', (_e, key: unknown, value: unknown) => { drafts.put(String(key), value); }, () => undefined);
+  handle('drafts:get', (_e, key: unknown) => drafts.get(String(key)));
+  handle('drafts:clear', (_e, key: unknown) => { drafts.clear(String(key)); }, () => undefined);
+  // When this run's page stopped on its own and was reloaded (index.ts), for the reloaded page to say so.
+  handle('app:pageCrash', () => pageCrash());
 
   // Stores set aside at start (jsonStore.ts). Reading them first makes sure the library and sets have been loaded.
   handle('app:storeProblems', async () => { await Promise.all([library.list(), banksStore.list(), looksStore.list(), contributorsReady.then(() => contributors.list()), hilts.list(), libReady.then(() => fontLib.list())]); return storeProblems(); });

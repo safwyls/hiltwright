@@ -40,6 +40,18 @@ export interface BundleInput {
   lastBuild: LastBuild | null;
   currentLog: { name: string; text: string } | null;
   previousLog: { name: string; text: string } | null;
+  /** Crash reports Electron wrote on this computer (crashReporter, never uploaded), newest first. Absent: not looked for. */
+  crashReports?: { name: string; at: Date; bytes: number }[];
+}
+
+/** The crash reports as lines: when each was written, so a crash can be matched to a run log. */
+function crashLines(reports: BundleInput['crashReports']): string[] {
+  if (!reports) return ['Not looked for.'];
+  if (!reports.length) return ['None on this computer.'];
+  return [
+    `${reports.length} kept on this computer, newest first. They are not in this file; whoever is helping you may ask for the newest one.`,
+    ...reports.slice(0, 10).map((r) => `${r.at.toISOString()}  ${r.name}  ${(r.bytes / 1024).toFixed(0)} KB`),
+  ];
 }
 
 const yes = (b: boolean) => (b ? 'yes' : 'no');
@@ -157,6 +169,7 @@ export function composeBundle(input: BundleInput, redact: (text: string) => stri
     section('Connection', connectionLines(input.connection)),
     section('Saber', saberLines(input.saber)),
     section('Last build in this run', buildLines(input.lastBuild)),
+    section('Crash reports', crashLines(input.crashReports)),
   ].join('\n');
   let budget = limit - Buffer.byteLength(head) - MARGIN;
   const logs: string[] = [];
