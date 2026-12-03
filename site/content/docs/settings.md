@@ -24,7 +24,7 @@ The version is also at the bottom right of the window, in the bar along the bott
 
 ### Updates
 
-Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page. 0.2.0-beta.1 has none, and the one in 0.2.0-beta.2 can't check, so if you're on either, install a newer beta by hand once, over the old one.
+Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page. 0.2.0-beta.1 has none, and the one in 0.2.0-beta.2 can't check, so if you're on either, install 0.2.0 by hand once, over the old one. A beta copy is offered the newest release, beta or full; from 0.2.0 on, a copy is offered only full releases.
 
 - **Check for updates when Hiltwright starts** is on unless you turn it off. With the setting on, Hiltwright asks GitHub for its list of releases a little after it starts, and every few hours while it's open. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). A check that fails by itself says nothing, and being offline isn't an error.
 - **Check now** checks right away, whether the setting is on or off, and says what it found: "You have the latest version", or "Could not check:" and why.

@@ -1,23 +1,24 @@
 ---
 title: Download
-description: Download the Hiltwright beta for Windows or macOS. What you need, what your system will warn you about, and how to build it from source.
+description: Download Hiltwright, in early access, for Windows or macOS. What you need, what your system will warn you about, and how to build it from source.
 nav: download
 ---
 <section class="pagehead">
   <div class="wrap dl">
     <div>
       <h1>Hiltwright {{version}}</h1>
-      <p class="lede">A beta for Windows 10 and 11 and for macOS, for a Proffieboard V2.2 or V3. Free and open source.</p>
+      <p class="lede">Early access, for Windows 10 and 11, with a test build for macOS, for a Proffieboard V2.2 or V3. Free and open source.</p>
+      <p>Early access means Hiltwright is ready for early adopters, and we'd encourage you to use it, but it may still have bugs and some rough edges that need polish. If you hit one, tell us (below), since that's how it gets fixed.</p>
       <div class="cta">
-        <a class="btn primary big" href="{{releases}}">Get it on GitHub</a>
+        <a class="btn primary big" href="{{releases}}/latest">Get it on GitHub</a>
         <a class="btn big" href="docs/install.html">Read the install guide first</a>
       </div>
-      <p class="fine">For Windows the file is <code>Hiltwright-{{version}}-setup.exe</code>, about 205 MB. The installer sets Hiltwright up for your account only and does not ask for administrator approval.</p>
-      <p class="fine">For a Mac the file is <code>Hiltwright-{{version}}-mac-arm64.dmg</code> (Apple silicon) or <code>Hiltwright-{{version}}-mac-x64.dmg</code> (Intel), about 140 MB. macOS is new in this beta: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The <a href="docs/release-notes.html">release notes</a> say how to open the app the first time.</p>
+      <p class="fine">For Windows the file is <code>Hiltwright-{{version}}-setup.exe</code>, about 255 MB. The installer sets Hiltwright up for your account only and does not ask for administrator approval.</p>
+      <p class="fine">For a Mac the file is <code>Hiltwright-{{version}}-mac-arm64.dmg</code> (Apple silicon) or <code>Hiltwright-{{version}}-mac-x64.dmg</code> (Intel), about 150 MB. The Mac build is still a test build: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The <a href="docs/release-notes.html">release notes</a> say how to open the app the first time.</p>
     </div>
     <div class="card warn">
       <h2>On Windows, check Smart App Control first</h2>
-      <p>This beta is not signed. If Smart App Control is <b>On</b>, Windows blocks both the installer and the installed app, and there is no way to allow them. Smart App Control has to be off while you use this beta.</p>
+      <p>Hiltwright is not signed yet. If Smart App Control is <b>On</b>, Windows blocks both the installer and the installed app, and there is no way to allow them. Smart App Control has to be off while you use Hiltwright.</p>
       <p>Check before you download, under Windows Security, App &amp; browser control, Smart App Control settings.</p>
       <a class="more" href="docs/install.html#3-smart-app-control">What to check, step by step</a>
     </div>

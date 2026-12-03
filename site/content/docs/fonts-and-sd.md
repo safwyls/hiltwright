@@ -59,7 +59,7 @@ Headings tell you what Hiltwright found:
 
 A saber reads only FAT32 cards. If the card is formatted exFAT or NTFS, a red note says "A saber cannot read this card.", since the saber won't find any fonts or presets on it. Formatting erases everything on the card, so back up what you need first, then format the card as FAT32. Windows' own format only offers FAT32 for cards up to 32 GB, so a larger card needs a FAT32 formatting tool.
 
-Copying to such a card asks first: "Copy (font) to (drive) anyway? The card is (format), so a saber will not see it until the card is formatted as FAT32." Hiltwright has no card formatter in this beta.
+Copying to such a card asks first: "Copy (font) to (drive) anyway? The card is (format), so a saber will not see it until the card is formatted as FAT32." Hiltwright has no card formatter yet.
 
 ## Fonts on the card
 

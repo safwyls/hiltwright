@@ -10,10 +10,10 @@ scripts: assets/stage.js, assets/blade-demo.js
     <h1>ProffieOS, no code necessary.</h1>
     <p class="lede">Hiltwright configures your Proffieboard saber from the wiring all the way to the firmware install. Pick your presets, styles and sound fonts, and Hiltwright builds the firmware and installs it over USB. No Arduino, C++ or style code necessary.</p>
     <div class="cta">
-      <a class="btn primary big" href="download.html">Get the beta</a>
+      <a class="btn primary big" href="download.html">Get early access</a>
       <a class="btn big" href="walkthrough.html">Take the walkthrough</a>
     </div>
-    <p class="fine">Free and open source. Version {{version}}, a beta for Windows and macOS, for Proffieboard V2.2 and V3.</p>
+    <p class="fine">Free and open source. Version {{version}}, in early access, for Windows and macOS, for Proffieboard V2.2 and V3.</p>
   </div>
   <div class="deck" role="img" aria-label="The Hiltwright app: the Styles page with a grid of lit blades, shown in the {{firstThemeName}} theme">
     {{deck}}
@@ -120,13 +120,14 @@ scripts: assets/stage.js, assets/blade-demo.js
 <section class="band scene close">
   <div class="wrap beta">
     <div>
-      <h2>Who this beta is for.</h2>
-      <p><b>Install it now</b> if you're on Windows 10/11 or macOS 13+ and comfortable with the nitty-gritty of saber wiring, installs and configuration. While we're in the early betas, we're focused on hardening Hiltwright's install process and checks so future users won't need to know any of that. Expect things to break, and be comfortable filing issues on GitHub.</p>
-      <p><b>Wait for a later release</b> if you aren't comfortable turning off Windows Smart App Control, or you're not sure how your saber is currently wired and configured.</p>
-      <p>Neither build is signed yet, so Windows and macOS will both warn you before Hiltwright opens, and on Windows, Smart App Control has to be off. macOS is new in this beta: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The <a href="docs/install.html">install guide</a> walks through all of this step by step.</p>
+      <h2>Hiltwright is in early access.</h2>
+      <p>That means it's ready for early adopters, and we'd encourage you to use it on your own sabers. Seventeen betas went into hardening the install process and its checks, so you don't need to know the nitty-gritty of saber wiring and configuration, though it helps to know how your saber is wired. It may still have bugs, and some corners still need polish, so if something breaks or feels off, filing an issue on GitHub gets it in front of us (and we answer every one).</p>
+      <p><b>Install it now</b> if you're on Windows 10/11 and own a Proffieboard V2.2 or V3 saber.</p>
+      <p><b>Wait for a later release</b> if you aren't comfortable turning off Windows Smart App Control, or you'd rather not run a Mac build that's still a test build.</p>
+      <p>Neither build is signed yet, so Windows and macOS will both warn you before Hiltwright opens, and on Windows, Smart App Control has to be off. The Mac build is still a test build: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The <a href="docs/install.html">install guide</a> walks through all of this step by step.</p>
       <p>Whatever you change, the saber's existing firmware is backed up before every install, and "Put back" restores it.</p>
       <div class="cta">
-        <a class="btn primary big" href="download.html">Get the beta</a>
+        <a class="btn primary big" href="download.html">Get early access</a>
         <a class="btn big" href="docs/index.html">Read the docs</a>
       </div>
     </div>
@@ -137,7 +138,7 @@ scripts: assets/stage.js, assets/blade-demo.js
       <li>Build and install, with automatic backups</li>
       <li>Edit presets live on the saber</li>
       <li>Ten themes for the app itself</li>
-      <li>Runs on Windows and, new in this beta, on macOS</li>
+      <li>Runs on Windows, with a test build for macOS</li>
       <li class="no">Not yet: Linux, code signing, card formatting, maker asset packages</li>
     </ul>
   </div>

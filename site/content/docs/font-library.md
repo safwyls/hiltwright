@@ -61,7 +61,7 @@ At the foot of the panel:
 - **Show files** opens the font's folder.
 - **Remove** moves the font's folder to the recycle bin.
 
-> **Warning:** A saber can only read cards formatted FAT32 (or FAT16 or FAT12). If the card is exFAT or NTFS, Hiltwright asks "Copy ... anyway?" and says the saber won't see the font until the card is formatted as FAT32. Hiltwright doesn't format cards in this beta.
+> **Warning:** A saber can only read cards formatted FAT32 (or FAT16 or FAT12). If the card is exFAT or NTFS, Hiltwright asks "Copy ... anyway?" and says the saber won't see the font until the card is formatted as FAT32. Hiltwright doesn't format cards yet.
 
 ## Where the library lives
 

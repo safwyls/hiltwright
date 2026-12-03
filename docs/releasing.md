@@ -1,6 +1,8 @@
-# Releasing a beta
+# Releasing
 
-How to cut a Hiltwright beta from now on, and how an installed copy then finds it. Every release is a GitHub release on `safwyls/hiltwright`, marked as a pre-release, tagged `v<version>` (for example `v0.2.0-beta.2`).
+How to cut a Hiltwright release, full or beta, and how an installed copy then finds it. Every release is a GitHub release on `safwyls/hiltwright`, tagged `v<version>` (`v0.2.0`, `v0.3.0-beta.1`).
+
+**Full releases and betas.** 0.2.0 was the first full release. A full release (no pre-release part in its version) is published as the repository's **Latest** release and is not a pre-release. A beta (`-beta.N`) is published as a pre-release and is never marked Latest. This matters to the updater: a copy on a full release asks GitHub for the Latest release and so is offered only full releases, while a beta copy reads the release feed and is offered the newest of either (main/updates.ts). Marking a beta Latest would offer it to every full-release copy.
 
 **0.2.0-beta.1 has no updater, and the one in 0.2.0-beta.2 cannot check** (it failed to load electron-updater; that release was withdrawn). Anyone on either must install a newer beta by hand once: download the installer from the release page and run it (it installs over the old one and keeps their data). Every copy from 0.2.0-beta.3 on finds later betas itself.
 
@@ -8,7 +10,7 @@ How to cut a Hiltwright beta from now on, and how an installed copy then finds i
 
 ## Steps
 
-0. **Write the release notes** as `docs/release-notes-beta-N.md`, point `site/build.mjs` at that file, and update the version in `docs/install-guide.md` (its title, the download link and file name, and the source link).
+0. **Write the release notes** as `docs/release-notes-<version>.md` (the betas before 0.2.0 used `release-notes-beta-N.md`), point `site/build.mjs` at that file, and update the version in `docs/install-guide.md` (its title, the download link and file name, and the source link).
 
 1. **Bump the version** in all three package files and the lockfile, on a branch:
 
@@ -16,7 +18,7 @@ How to cut a Hiltwright beta from now on, and how an installed copy then finds i
    npm version 0.2.0-beta.2 --workspaces --include-workspace-root --no-git-tag-version
    ```
 
-   The app's version is `apps/desktop/package.json`'s. It must be valid semver with the pre-release part `beta.N` (`0.2.0-beta.2`, not `0.2.0b2`): the updater compares versions by semver, and the tag must be the version with a `v` in front.
+   The app's version is `apps/desktop/package.json`'s. It must be valid semver, with the pre-release part `beta.N` for a beta (`0.2.0-beta.2`, not `0.2.0b2`): the updater compares versions by semver, and the tag must be the version with a `v` in front.
 
 2. **Font packs.** The six `.hwpack` files in `apps/desktop/resources/packs/` are not in git. If they are not there, make them (see [font-packs.md](font-packs.md)):
 
@@ -38,7 +40,7 @@ How to cut a Hiltwright beta from now on, and how an installed copy then finds i
 4. **Make the GitHub release**, by hand, on https://github.com/safwyls/hiltwright/releases/new:
 
    - Tag: `v0.2.0-beta.2`, on the commit the build was made from.
-   - Tick **Set as a pre-release**. Do not tick "Set as the latest release".
+   - A beta: tick **Set as a pre-release**, and do not tick "Set as the latest release". A full release: leave pre-release unticked and tick **Set as the latest release**. With `gh`: `gh release create v<version> --draft --prerelease --latest=false` for a beta, `--latest` for a full release.
    - Save it as a **draft** first, attach the files below, then publish. A draft is invisible to installed copies, so none of them sees the release before its files are there.
 
 5. **Attach exactly these three files** from `apps/desktop/release/`, with their names unchanged:
@@ -64,7 +66,7 @@ How to cut a Hiltwright beta from now on, and how an installed copy then finds i
    releaseDate: '...'
    ```
 
-6. **Publish** the draft as a pre-release.
+6. **Publish** the draft (a beta as a pre-release, a full release as Latest).
 
 7. **Check from an installed copy** of the previous beta: About, **Check now**. It should say "Version 0.2.0-beta.2 is available".
 
@@ -81,8 +83,8 @@ Node.js: the build tools, the tests, the site and every workflow use Node.js 24 
 
 The build writes the update source into the installed app (`resources/app-update.yml`: GitHub, owner `safwyls`, repo `hiltwright`), from the `publish` block in `apps/desktop/package.json`. In the app, electron-updater (main/updates.ts) then:
 
-1. Reads `https://github.com/safwyls/hiltwright/releases.atom`, GitHub's public feed of releases, pre-releases included, drafts not. It takes the newest entry whose tag is a valid version on the beta line or a full release (an `alpha` tag is skipped by a beta copy).
-2. Asks for `beta.yml` in that release, gets nothing (electron-builder writes only `latest.yml` for a GitHub build), and falls back to `latest.yml`.
+1. Reads `https://github.com/safwyls/hiltwright/releases.atom`, GitHub's public feed of releases, pre-releases included, drafts not. A beta copy takes the newest entry whose tag is a valid version on the beta line or a full release (an `alpha` tag is skipped). A full-release copy instead asks `https://github.com/safwyls/hiltwright/releases/latest` for the release marked Latest, and takes that one.
+2. A beta copy asks for `beta.yml` in that release, gets nothing (electron-builder writes only `latest.yml` for a GitHub build), and falls back to `latest.yml`. A full-release copy reads `latest.yml` directly.
 3. Offers the version in `latest.yml` if it is newer than its own by semver. Nothing is downloaded until the owner presses Download.
 4. On Download, fetches the installer named in `latest.yml` from the same release and checks its SHA-512. On Restart to update, runs it (not silently: the installer shows its progress window and opens Hiltwright again).
 

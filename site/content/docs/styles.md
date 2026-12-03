@@ -57,7 +57,7 @@ Some styles are pasted or built from ProffieOS parts the preview doesn't fully m
 
 On a smaller card, the same warnings appear as a **Preview approximate** or **Preview incomplete** chip.
 
-On the built-in styles, drag and lightning block change with twist and blade angle on the saber, but the preview in this beta doesn't show that change.
+On the built-in styles, lightning block changes with twist and blade angle on the saber, but the preview doesn't show that change yet. Drag follows twist in the preview as it does on the saber.
 
 If a style's code can't be read at all, the preview is a flat bar in the style's main color. If the computer can't do WebGL (the graphics part of the preview), you get the same flat bar with a short explanation.
 

@@ -1,6 +1,6 @@
-# Hiltwright 0.2.0-beta.17: install guide
+# Hiltwright 0.2.0: install guide
 
-This Hiltwright beta isn't signed, so Windows will warn you along the way. This guide takes you from the download to your first firmware install.
+Hiltwright isn't signed yet, so Windows will warn you along the way. This guide takes you from the download to your first firmware install.
 
 ## Before you start
 
@@ -10,12 +10,12 @@ You need:
 - A Proffieboard V2.2 or V3.
 - A USB data cable (some cables only charge).
 - About 2.5 GB of free disk space. The first-run setup downloads about 360 MB and uses about 1.9 GB.
-- The installer is about 205 MB.
+- The installer is about 255 MB.
 
 ## 1 Download
 
-1. Open https://github.com/safwyls/hiltwright/releases/tag/v0.2.0-beta.17
-2. Download `Hiltwright-0.2.0-beta.17-setup.exe`.
+1. Open https://github.com/safwyls/hiltwright/releases/tag/v0.2.0
+2. Download `Hiltwright-0.2.0-setup.exe`.
 
 ## 2 Windows warnings when you run the installer
 
@@ -40,7 +40,7 @@ If there's no **Run anyway** button, read the next section.
 
 ## 3 Smart App Control
 
-Check this before you download. Smart App Control is on some Windows 11 PCs, and when Smart App Control is **On**, it blocks both the Hiltwright installer and the installed app, since this beta isn't signed. There's no **Run anyway** choice, and Microsoft says there's no way to allow one app.
+Check this before you download. Smart App Control is on some Windows 11 PCs, and when Smart App Control is **On**, it blocks both the Hiltwright installer and the installed app, since Hiltwright isn't signed. There's no **Run anyway** choice, and Microsoft says there's no way to allow one app.
 
 To check:
 
@@ -55,14 +55,14 @@ To check:
 
 If yours is **On**, you have two choices:
 
-- Use another PC for this beta.
+- Use another PC for Hiltwright.
 - Turn Smart App Control off: on the same screen, choose **Off**. This lowers the protection of your PC for every app. On current Windows 11 you can choose **On** again later, but on older versions you can't turn Smart App Control back on without resetting Windows, so check that **On** can still be chosen on your PC and read Microsoft's page first: https://support.microsoft.com/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003
 
 ![Smart App Control settings in Windows Security, with On, Evaluation and Off](images/smart-app-control.png)
 
-Turning Smart App Control off only for the install isn't enough. The installed app is unsigned too, and with Smart App Control turned back on, Windows blocks Hiltwright when you open it (we tested this on our own PC), so Smart App Control has to stay off for as long as you use this beta.
+Turning Smart App Control off only for the install isn't enough. The installed app is unsigned too, and with Smart App Control turned back on, Windows blocks Hiltwright when you open it (we tested this on our own PC), so Smart App Control has to stay off for as long as you use Hiltwright.
 
-All of this comes from the beta being unsigned. A signed build wouldn't be blocked, and there isn't one yet.
+All of this comes from Hiltwright being unsigned. A signed build wouldn't be blocked, and there isn't one yet.
 
 ## 4 First run: the one-time setup download
 
@@ -102,11 +102,11 @@ Unsigned files are sometimes flagged by mistake. If Defender or another antiviru
 3. Tell us (section 8).
 4. You can also submit the file to Microsoft at https://www.microsoft.com/wdsi/filesubmission. Say the file is a false positive.
 
-## 7 Newer betas
+## 7 Newer versions
 
-0.2.0-beta.1 and 0.2.0-beta.2 can't update themselves. If you're on either, install this beta by hand, once: download the installer and run it, as in sections 1 and 2. The new beta installs over the old one, and your sabers, styles, fonts and backups are kept.
+0.2.0-beta.1 and 0.2.0-beta.2 can't update themselves. If you're on either, install 0.2.0 by hand, once: download the installer and run it, as in sections 1 and 2. The new version installs over the old one, and your sabers, styles, fonts and backups are kept.
 
-From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself:
+From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself. A beta is offered the newest release, beta or full, and from 0.2.0 on, Hiltwright is offered only full releases:
 
 - A little after Hiltwright starts, and every few hours while it's open, it asks GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page).
 - When a newer version is out, a small chip under the version in the sidebar says "Version ... is available". Nothing is downloaded yet.
@@ -127,4 +127,4 @@ The browser warning and the **Unblock** step in section 2 are only for installer
 
 This guide is for Windows. A macOS test build is attached to the same release, and the release notes say what we know about it and how to open it.
 
-Source for this build: https://github.com/safwyls/hiltwright/tree/v0.2.0-beta.17
+Source for this build: https://github.com/safwyls/hiltwright/tree/v0.2.0

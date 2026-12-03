@@ -9,7 +9,7 @@ import {
   CHECK_EVERY_MS, FIRST_CHECK_MS, NETWORK_NOTE, SHARED_STAGING_ID, WORK_CHANNELS, actionLabel, actionsFor, checksOnStart, chipText, initialState, isOffline, nextCheckIn,
   nextState, plainReason, pretendState, restartRefusal, statusText, type UpdateState,
 } from '../src/shared/updates';
-import { Updates, WorkCounter, configure, pickAutoUpdater, type UpdaterLike, type UpdatesSys } from '../src/main/updates';
+import { Updates, WorkCounter, configure, isBetaVersion, pickAutoUpdater, type UpdaterLike, type UpdatesSys } from '../src/main/updates';
 import { duringWork, workNow } from '../src/renderer/src/work';
 import { TOUR_ALLOWED, TOUR_BLOCKED } from '../src/main/tourGuard';
 
@@ -195,12 +195,22 @@ function makeSys(u: UpdaterLike, over: Partial<UpdatesSys> = {}) {
 describe("main's updater", () => {
   it('sets electron-updater up to download and install only when asked', () => {
     const u = fakeUpdater();
-    configure(u, () => undefined);
+    configure(u, '0.2.0-beta.17', () => undefined);
     expect(u.autoDownload).toBe(false);
     expect(u.autoInstallOnAppQuit).toBe(false);
     expect(u.allowPrerelease).toBe(true);
     expect(u.allowDowngrade).toBe(false);
     expect(u.requestHeaders).toEqual({ 'x-user-staging-id': SHARED_STAGING_ID });
+  });
+
+  it('a copy on a full release is offered only full releases; a beta copy is offered betas too', () => {
+    const full = fakeUpdater({ allowPrerelease: true });
+    configure(full, '0.2.0', () => undefined);
+    expect(full.allowPrerelease).toBe(false);
+    expect(isBetaVersion('0.2.0')).toBe(false);
+    expect(isBetaVersion('1.4.2')).toBe(false);
+    expect(isBetaVersion('0.2.0-beta.17')).toBe(true);
+    expect(isBetaVersion('0.3.0-beta.1')).toBe(true);
   });
 
   it('a development run never loads electron-updater', async () => {

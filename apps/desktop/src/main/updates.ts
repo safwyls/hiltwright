@@ -52,14 +52,17 @@ export function pickAutoUpdater(mod: unknown): UpdaterLike {
   return found;
 }
 
+/** A version with a pre-release part, such as 0.2.0-beta.17: a beta. 0.2.0 is a full release. */
+export const isBetaVersion = (version: string): boolean => /^\d+\.\d+\.\d+-/.test(version);
+
 /** Configure electron-updater the one way Hiltwright uses it. Exported so a test can check every setting. */
-export function configure(u: UpdaterLike, log: (line: string) => void): void {
+export function configure(u: UpdaterLike, version: string, log: (line: string) => void): void {
   u.autoDownload = false; // the owner presses Download
   u.autoInstallOnAppQuit = false; // and Restart to update; quitting never installs anything
-  // Every Hiltwright release so far is a GitHub pre-release. electron-updater already allows pre-releases when the
-  // running version has a pre-release part (0.2.0-beta.1), but without this a stable copy would ask GitHub for its
-  // "latest" release, which a pre-release-only repository does not have. Revisit when there are stable releases.
-  u.allowPrerelease = true;
+  // A beta copy is offered the newest release, beta or full (electron-updater reads GitHub's release feed). A copy on
+  // a full release is offered only full releases: electron-updater asks GitHub for the release marked Latest, so
+  // every full release must be published as Latest and no beta ever may be (docs/releasing.md).
+  u.allowPrerelease = isBetaVersion(version);
   u.allowDowngrade = false;
   // Not electron-updater's random per-install ID: the same value from every copy (shared/updates.ts).
   u.requestHeaders = { 'x-user-staging-id': SHARED_STAGING_ID };
@@ -89,7 +92,7 @@ export class Updates {
   private real(): Promise<UpdaterLike> {
     if (!this.updater) {
       this.updater = this.sys.load().then((u) => {
-        configure(u, this.sys.log);
+        configure(u, this.sys.version, this.sys.log);
         u.on('download-progress', (p) => this.set({ type: 'progress', percent: p.percent }));
         // Errors are also thrown by the calls below, which is where they are handled; this keeps them off the console.
         u.on('error', (err) => this.sys.log(`[updates] ${err?.message ?? String(err)}`));

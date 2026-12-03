@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-summary: Symptoms, causes and fixes for the problems beta testers are most likely to meet, from Windows warnings to a saber that says "font directory not found".
+summary: Symptoms, causes and fixes for the problems you're most likely to meet, from Windows warnings to a saber that says "font directory not found".
 section: Help
 order: 2
 ---
@@ -8,20 +8,20 @@ Find the symptom that matches what you see, and each one gives the cause and the
 
 ## Windows blocks the installer or the app
 
-**Windows says "Windows protected your PC".** This is SmartScreen, and Windows warns about this Hiltwright beta since the beta isn't signed. Choose **More info**, then **Run anyway**.
+**Windows says "Windows protected your PC".** This is SmartScreen, and Windows warns about Hiltwright since Hiltwright isn't signed yet. Choose **More info**, then **Run anyway**.
 
 **Your browser flags the download.** Edge and Chrome ask whether to keep the file, so choose **Keep** (**Keep** may be under a **...** or arrow menu beside the download).
 
 **Windows marks the file as downloaded.** Right-click the installer, choose **Properties**, tick **Unblock** on the **General** tab, and choose **OK**. If you don't see **Unblock**, the file isn't marked.
 
-**There is no "Run anyway" button, or the app will not open.** Smart App Control is probably **On**. Since the beta isn't signed, Smart App Control blocks both the installer and the installed app, and Windows says "We blocked ... because we could not verify its publisher to confirm it was safe to run."
+**There is no "Run anyway" button, or the app will not open.** Smart App Control is probably **On**. Since Hiltwright isn't signed, Smart App Control blocks both the installer and the installed app, and Windows says "We blocked ... because we could not verify its publisher to confirm it was safe to run."
 
 1. Open **Windows Security**.
 2. Choose **App & browser control**.
 3. Choose **Smart App Control settings**.
 4. If the setting says **On**, you can use another PC, or choose **Off**.
 
-> **Warning:** Turning Smart App Control off lowers the protection of your PC for every app, and on older Windows 11 versions you can't turn Smart App Control back on without resetting Windows, so read Microsoft's page first. Turning Smart App Control off only for the install isn't enough either: with Smart App Control back on, Windows blocks Hiltwright when you open it. Smart App Control has to stay off as long as you use this beta.
+> **Warning:** Turning Smart App Control off lowers the protection of your PC for every app, and on older Windows 11 versions you can't turn Smart App Control back on without resetting Windows, so read Microsoft's page first. Turning Smart App Control off only for the install isn't enough either: with Smart App Control back on, Windows blocks Hiltwright when you open it. Smart App Control has to stay off as long as you use Hiltwright.
 
 **The setting says Evaluation.** Smart App Control is only watching for now, and may switch itself to On or Off later.
 

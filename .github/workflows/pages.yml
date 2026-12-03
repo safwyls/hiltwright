@@ -8,7 +8,7 @@ on:
     paths:
       - 'site/**'
       - 'docs/install-guide.md'
-      - 'docs/release-notes-beta-*.md'
+      - 'docs/release-notes-*.md'
       - 'docs/images/**'
       # The workshop (site/workshop.mjs) is the app's own Styles page and style editor, with core underneath.
       - 'packages/core/src/**'

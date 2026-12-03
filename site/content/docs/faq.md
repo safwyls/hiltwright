@@ -1,9 +1,13 @@
 ---
 title: FAQ
-summary: Short answers to the questions beta testers ask most, from which boards work to what Hiltwright sends over the internet.
+summary: Short answers to the questions people ask most, from what early access means to what Hiltwright sends over the internet.
 section: Help
 order: 3
 ---
+## What does early access mean?
+
+Hiltwright 0.2.0 is out of beta and in early access. It's ready for early adopters, and we'd encourage you to use it on your own sabers, with the firmware backup before every install as your safety net. It may still have bugs, and some corners still need polish, so if something breaks or feels off, please tell us (see the last question), since that's how it gets fixed.
+
 ## Which boards and systems does it support?
 
 The Proffieboard V2.2 and V3, running ProffieOS 8.x. Hiltwright runs on Windows 10 or 11, 64-bit (Windows in S mode isn't supported), and on macOS 13 or later, on both Apple silicon and Intel Macs.
@@ -28,17 +32,17 @@ An install or a put back doesn't touch the presets and fonts on the SD card. Whe
 
 Hiltwright reaches the internet for three things. The first-run setup downloads the compiler tools and the ProffieOS source from GitHub and from the ProffieOS author's package index. The first install downloads a small bootloader driver from the ProffieOS author, and Windows asks you once to approve it.
 
-Versions from 0.2.0-beta.3 on also look for a newer Hiltwright: a little after they start, and every few hours, they ask GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). A new version is only downloaded when you press **Download**, and only installed when you press **Restart to update**. To stop the checks, turn **Check for updates when Hiltwright starts** off on the [About page](settings.html#about); **Check now** still works.
+Versions from 0.2.0-beta.3 on also look for a newer Hiltwright: a little after they start, and every few hours, they ask GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). From 0.2.0, a copy is offered only the next full release, never a beta. A new version is only downloaded when you press **Download**, and only installed when you press **Restart to update**. To stop the checks, turn **Check for updates when Hiltwright starts** off on the [About page](settings.html#about); **Check now** still works.
 
 **Save diagnostics** writes a file on your computer and sends nothing, and you attach the file to a report yourself. Style code, fonts, hilt models and backups are never put in the file, your user name and computer name are replaced, and serial numbers show only their last four characters.
 
 ## Does it work on Mac or Linux?
 
-Hiltwright works on a Mac from 0.2.0-beta.7, and each release carries a disk image for Apple silicon and one for Intel. Mac support is newer than Windows support: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The six free sound fonts aren't included on the Mac, and the Mac app doesn't update itself. The Mac app isn't signed either, so macOS asks before opening the app (the release notes say how). There is no Linux build.
+Hiltwright works on a Mac from 0.2.0-beta.7, and each release carries a disk image for Apple silicon and one for Intel. The Mac build is still a test build: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The six free sound fonts aren't included on the Mac, and the Mac app doesn't update itself. The Mac app isn't signed either, so macOS asks before opening the app (the release notes say how). There is no Linux build.
 
 ## Windows warns me about the installer. Is that normal?
 
-Yes. The beta isn't signed, so Windows shows warnings such as "Windows protected your PC". Choose **More info**, then **Run anyway**. If Smart App Control is **On**, Windows blocks both the installer and the app, with no way to allow just one app, so Smart App Control has to stay off for as long as you use the beta. See [Install](install.html) and [Troubleshooting](troubleshooting.html).
+Yes. Hiltwright isn't signed yet, so Windows shows warnings such as "Windows protected your PC". Choose **More info**, then **Run anyway**. If Smart App Control is **On**, Windows blocks both the installer and the app, with no way to allow just one app, so Smart App Control has to stay off for as long as you use Hiltwright. See [Install](install.html) and [Troubleshooting](troubleshooting.html).
 
 ## Where do sound fonts come from?
 
@@ -68,9 +72,9 @@ No. **New saber** in the Armory sets one up ahead of time: wiring, presets and s
 
 The saber's own USB is slow, since it runs at USB 1.1 speed. When we tested it, one font took about 4 seconds in a card reader and about 120 seconds over the saber's USB, about 30 times slower. That's why Install › [Card](card.html) asks you to take the card out and put it in a reader for the copy. Sharing the card over the saber's USB still works on [Live › Card](fonts-and-sd.html), and is handy for a small fix.
 
-## What is not in this beta?
+## What is not in Hiltwright yet?
 
-Card formatting, code signing and Linux aren't in this beta. A couple of features are switched off for now and aren't covered in these pages. We track known gaps in the project's later list on GitHub.
+Card formatting, code signing and Linux aren't in Hiltwright yet. A couple of features are switched off for now and aren't covered in these pages. We track known gaps in the project's later list on GitHub.
 
 ## How do I report a problem or give feedback?
 

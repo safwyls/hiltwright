@@ -124,7 +124,7 @@ ${body}
   <div class="wrap footgrid">
     <div>
       <a class="brand" href="${root}index.html">${icon('foot')}Hiltwright</a>
-      <p>ProffieOS for people who don't want to write code. Version ${esc(VERSION)}, a beta for Windows and macOS.</p>
+      <p>ProffieOS for people who don't want to write code. Version ${esc(VERSION)}, in early access, for Windows and macOS.</p>
     </div>
     <div><p class="foot-h">Site</p><a href="${root}features.html">Features</a><a href="${root}walkthrough.html">Walkthrough</a><a href="${root}workshop/index.html">Workshop</a><a href="${root}download.html">Download</a></div>
     <div><p class="foot-h">Docs</p><a href="${root}docs/install.html">Install guide</a><a href="${root}docs/quick-start.html">Quick start</a><a href="${root}docs/troubleshooting.html">Troubleshooting</a><a href="${root}docs/faq.html">Questions</a></div>
@@ -170,7 +170,7 @@ const fromRepo = (file, extra) => {
   docs.push({ md, ...extra });
 };
 fromRepo('install-guide.md', { slug: 'install', title: 'Install guide', summary: 'From the download to your first firmware install, including every Windows warning for unsigned software.', section: 'Getting started', order: 2 });
-fromRepo('release-notes-beta-17.md', { slug: 'release-notes', title: `Release notes: ${VERSION}`, summary: 'What this beta promises, what is hidden, and what is not in it yet.', section: 'Help', order: 9 });
+fromRepo('release-notes-0.2.0.md', { slug: 'release-notes', title: `Release notes: ${VERSION}`, summary: 'What is new, what Hiltwright promises, and what is not in it yet.', section: 'Help', order: 9 });
 docs.sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.order - b.order);
 for (const d of docs) if (!SECTIONS.includes(d.section)) throw new Error(`${d.slug}: unknown section "${d.section}"`);
 
