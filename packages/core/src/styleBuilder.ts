@@ -119,14 +119,26 @@ export const BASES: BaseImpl[] = [
  * Stab and drag glow from the tip through a SmoothStep whose halfway point is LOCATION, 32000 by default. That puts
  * the halfway point almost at the tip, so even the last LED only gets about half the effect colour (a stab on a level
  * blade: 57%), and the rest is the blade showing through. Reach moves the halfway point down the blade, measured from
- * the tip: the glow grows longer and the tip fills with the full colour. The standard reach writes the plain template.
+ * the tip: the glow grows longer and the tip fills with the full colour.
+ *
+ * Reach is a share of the blade in percent. The lowest, 2%, is the ProffieOS standard (LOCATION 32000, which is 2.3%)
+ * and writes the plain template.
  */
-const STANDARD_REACH = 32768 - 32000;
-const reach = (p: Record<string, number | string>) => Math.round(Math.min(16768, Math.max(STANDARD_REACH, num(p, 'reach', STANDARD_REACH))));
-const reachKnob = (what: 'stab' | 'drag'): Knob => number('reach', 'Reach', STANDARD_REACH, 16768, 500, '',
+const STANDARD_REACH = 2;
+const MAX_REACH = 50;
+const BLADE_UNITS_PER_PCT = 32768 / 100;
+/** Reach in blade units, 32768 being the whole blade. A value over 100 is from a style saved while reach was in blade units. */
+const reachUnits = (p: Record<string, number | string>) => {
+  let pct = num(p, 'reach', STANDARD_REACH);
+  if (pct > 100) pct = Math.round(pct / BLADE_UNITS_PER_PCT);
+  pct = Math.min(MAX_REACH, pct);
+  return pct <= STANDARD_REACH ? 32768 - 32000 : Math.round(pct * BLADE_UNITS_PER_PCT);
+};
+const isStandardReach = (p: Record<string, number | string>) => reachUnits(p) === 32768 - 32000;
+const reachKnob = (what: 'stab' | 'drag'): Knob => number('reach', 'Reach', STANDARD_REACH, MAX_REACH, 1, '%',
   what === 'stab'
-    ? 'How far down from the tip the stab glow comes. At the lowest (the ProffieOS standard) the tip only gets about half the colour, mixed with the blade under it. From about 5300 the tip shows the full colour on a level blade, and from about 7300 pointing down.'
-    : 'How far down from the tip the drag glow comes. At the lowest (the ProffieOS standard) the tip gets about 85% of the colour with the hilt flat, and less as the hilt turns. From about 1300 the tip shows the full colour with the hilt flat, and from about 5300 turned a quarter.');
+    ? 'How far down from the tip the stab glow is at half strength, as a share of the blade. At the lowest (the ProffieOS standard) the tip only gets about half the colour, mixed with the blade under it. From about 15% the tip shows the full colour on a level blade, and from about 23% pointing down.'
+    : 'How far down from the tip the drag glow is at half strength, as a share of the blade. At the lowest (the ProffieOS standard) the tip gets about 85% of the colour with the hilt flat, and less as the hilt turns. From about 4% the tip shows the full colour with the hilt flat, and from about 17% turned a quarter.');
 
 export const EFFECTS: LayerImpl[] = [
   {
@@ -151,8 +163,8 @@ export const EFFECTS: LayerImpl[] = [
     kind: 'drag', name: 'Drag', description: 'The tip glows while dragged along the ground.',
     knobs: [colour('color', 'Colour', 13), reachKnob('drag')], defaults: { color: '#ffb43c', reach: STANDARD_REACH },
     // ResponsiveDragL<COLOR, TR1, TR2, SIZE1, SIZE2, LOCATION>: the glow is SmoothStep<LOCATION, Scale<TwistAngle<>, SIZE1, SIZE2>>.
-    cpp: (p) => (reach(p) === STANDARD_REACH ? `ResponsiveDragL<${rgbArg(13, hex(p.color))}>` : `ResponsiveDragL<${rgbArg(13, hex(p.color))}, TrInstant, TrInstant, Int<2000>, Int<10000>, Int<${32768 - reach(p)}>>`),
-    sim: (p) => prims.lockupL('drag', prims.alphaL(simArg(13, hex(p.color)), prims.smoothStep(prims.constInt(32768 - reach(p)), prims.scale(prims.twistAngle(), 2000, 10000))), { kind: 'instant' }, { kind: 'instant' }),
+    cpp: (p) => (isStandardReach(p) ? `ResponsiveDragL<${rgbArg(13, hex(p.color))}>` : `ResponsiveDragL<${rgbArg(13, hex(p.color))}, TrInstant, TrInstant, Int<2000>, Int<10000>, Int<${32768 - reachUnits(p)}>>`),
+    sim: (p) => prims.lockupL('drag', prims.alphaL(simArg(13, hex(p.color)), prims.smoothStep(prims.constInt(32768 - reachUnits(p)), prims.scale(prims.twistAngle(), 2000, 10000))), { kind: 'instant' }, { kind: 'instant' }),
   },
   {
     kind: 'lightning', name: 'Lightning block', description: 'Wandering crackles along the blade while blocking Force lightning.',
@@ -164,8 +176,8 @@ export const EFFECTS: LayerImpl[] = [
     kind: 'stab', name: 'Stab', description: 'The tip lights when the blade is thrust, and the glow slides back.',
     knobs: [colour('color', 'Colour', 16), reachKnob('stab')], defaults: { color: '#ff7800', reach: STANDARD_REACH },
     // ResponsiveStabL<COLOR, TR1, TR2, SIZE1, SIZE2, LOCATION>: the glow is SmoothStep<LOCATION, Scale<BladeAngle<>, SIZE1, SIZE2>>.
-    cpp: (p) => (reach(p) === STANDARD_REACH ? `ResponsiveStabL<${rgbArg(16, hex(p.color))}>` : `ResponsiveStabL<${rgbArg(16, hex(p.color))}, TrWipeIn<600>, TrWipe<600>, Int<14000>, Int<8000>, Int<${32768 - reach(p)}>>`),
-    sim: (p) => prims.effectL('stab', { kind: 'wipein', ms: 600 }, prims.alphaL(simArg(16, hex(p.color)), prims.smoothStep(prims.constInt(32768 - reach(p)), prims.scale(prims.bladeAngle(), 14000, 8000))), { kind: 'wipe', ms: 600 }),
+    cpp: (p) => (isStandardReach(p) ? `ResponsiveStabL<${rgbArg(16, hex(p.color))}>` : `ResponsiveStabL<${rgbArg(16, hex(p.color))}, TrWipeIn<600>, TrWipe<600>, Int<14000>, Int<8000>, Int<${32768 - reachUnits(p)}>>`),
+    sim: (p) => prims.effectL('stab', { kind: 'wipein', ms: 600 }, prims.alphaL(simArg(16, hex(p.color)), prims.smoothStep(prims.constInt(32768 - reachUnits(p)), prims.scale(prims.bladeAngle(), 14000, 8000))), { kind: 'wipe', ms: 600 }),
   },
   {
     kind: 'swing', name: 'Swing flare', description: 'The blade washes toward a colour the harder you swing.',

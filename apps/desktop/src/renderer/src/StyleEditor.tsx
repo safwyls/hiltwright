@@ -224,7 +224,7 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
                   const peak = onBlade.effect(i); const colourKey = def.knobs.find((k) => k.kind === 'color')?.key;
                   return (
                     <BlockCard key={`${b.kind}-${i}`} title={def.name} hint={def.description} def={def} block={b} index={shown}
-                      lit={peak && colourKey ? { [colourKey]: litEffect(peak) } : undefined}
+                      lit={colourKey ? { [colourKey]: peak ? litEffect(peak) : litMeasuring(String(b.params[colourKey])) } : undefined}
                       onParam={(key, v) => update((d) => { d.effects[i].params[key] = v; })}
                       onMove={(dir) => update((d) => { const j = i - dir; if (j < 0 || j >= d.effects.length) return; [d.effects[i], d.effects[j]] = [d.effects[j], d.effects[i]]; }, true)}
                       onRemove={() => update((d) => { d.effects.splice(i, 1); }, true)} canUp={i < doc.effects.length - 1} canDown={i > 0} />
@@ -323,7 +323,7 @@ function BlockCard({ title, hint, def, block, choices, index, lit, footer, onKin
  * what was measured so an effect is only run again when it or the blade under it changes.
  */
 function useOnBlade(doc: StyleDoc, active: boolean) {
-  const [found, setFound] = useState<{ baseKey: string; base: BaseMix | null; effects: { key: string; peak: EffectPeak | null }[] }>({ baseKey: '', base: null, effects: [] });
+  const [found, setFound] = useState<{ baseKind: string; base: BaseMix | null; effects: { key: string; kind: string; peak: EffectPeak | null }[] }>({ baseKind: '', base: null, effects: [] });
   const cache = useRef(new Map<string, BaseMix | EffectPeak | null>());
   const baseKey = JSON.stringify(doc.base);
   const fxKeys = doc.effects.map((e) => `${baseKey}|${JSON.stringify(e)}`);
@@ -334,14 +334,15 @@ function useOnBlade(doc: StyleDoc, active: boolean) {
       const c = cache.current;
       if (c.size > 300) c.clear();
       const get = <T extends BaseMix | EffectPeak | null>(k: string, f: () => T): T => { if (!c.has(k)) c.set(k, f()); return c.get(k) as T; };
-      setFound({ baseKey, base: get(`base|${baseKey}`, () => baseOnBlade(doc)), effects: doc.effects.map((_, i) => ({ key: fxKeys[i], peak: get(`fx|${fxKeys[i]}`, () => effectOnBlade(doc, i)) })) });
+      setFound({ baseKind: doc.base.kind, base: get(`base|${baseKey}`, () => baseOnBlade(doc)), effects: doc.effects.map((e, i) => ({ key: fxKeys[i], kind: e.kind, peak: get(`fx|${fxKeys[i]}`, () => effectOnBlade(doc, i)) })) });
     }, 150);
     return () => clearTimeout(t);
   }, [baseKey, fxKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Only what still matches the style as it is now: until the next measurement, a changed block shows its plain chips.
+  // Until the next measurement a changed block keeps its last one, so a slider drag does not make the chips and the
+  // line under the Blade card flick away and back. A block changed to another kind has nothing to keep.
   return {
-    base: found.baseKey === baseKey ? found.base : null,
-    effect: (i: number) => found.effects.find((e) => e.key === fxKeys[i])?.peak ?? null,
+    base: found.baseKind === doc.base.kind ? found.base : null,
+    effect: (i: number) => (found.effects.find((e) => e.key === fxKeys[i]) ?? (found.effects[i]?.kind === doc.effects[i]?.kind ? found.effects[i] : undefined))?.peak ?? null,
   };
 }
 
@@ -356,18 +357,24 @@ function ColourMixNote({ simple }: { simple: boolean }) {
   );
 }
 
-/** What a colour knob's colour looks like lit on the blade, for the chip beside the swatch. */
-export interface Lit { colour: string; label: string; title: string }
+/**
+ * What a colour knob's colour looks like lit on the blade, for the chip beside the swatch. An effect's chip also has
+ * `share`, how much of the effect colour its strongest spot gets; the chip keeps room for it so the row does not shift.
+ */
+export interface Lit { colour: string; title: string; share?: string }
 
 /** A colour on its own, lit: brighter and paler than the picker shows it. */
-const litPlain = (hex: string): Lit => ({ colour: litHex(hex), label: 'On the blade', title: `How ${hex} looks lit on the blade. The saber sends the colour to the LEDs as power with no correction, so a lit LED looks brighter and paler than the colour does on a screen.` });
+const litPlain = (hex: string): Lit => ({ colour: litHex(hex), title: `How ${hex} looks lit on the blade. The saber sends the colour to the LEDs as power with no correction, so a lit LED looks brighter and paler than the colour does on a screen.` });
+
+/** An effect not measured yet (just added): its colour lit, and the room for the share kept empty. */
+const litMeasuring = (hex: string): Lit => ({ ...litPlain(hex), share: '' });
 
 /** An effect at its strongest spot, with the blade under it. */
 function litEffect(peak: EffectPeak): Lit {
   const pct = Math.round(peak.strength * 100);
   return pct >= 97
-    ? { colour: litColour(peak.colour), label: 'On the blade', title: 'The effect at its strongest spot, lit. The spot gets the full effect colour, and the edges of the effect blend into the blade around it.' }
-    : { colour: litColour(peak.colour), label: `On the blade, ${pct}%`, title: `The effect at its strongest spot, lit, with the blade under it. Even there the spot only gets ${pct}% of the effect colour, and the blade colour makes up the rest.` };
+    ? { colour: litColour(peak.colour), share: 'full', title: 'The effect at its strongest spot, lit. The spot gets the full effect colour, and the edges of the effect blend into the blade around it.' }
+    : { colour: litColour(peak.colour), share: `${pct}%`, title: `The effect at its strongest spot, lit, with the blade under it. Even there the spot only gets ${pct}% of the effect colour, and the blade colour makes up the rest.` };
 }
 
 /** A two-colour pattern's line under the Blade card: each colour's share, and what the blade averages out to. */
@@ -396,7 +403,10 @@ function KnobControl({ knob, value, lit, onChange }: { knob: Knob; value: number
           <span className="small nowrap">{knob.label}</span>
           <input type="color" value={shown} aria-label={knob.label} onChange={(e) => onChange(e.target.value)} />
         </label>
-        <span className="litchip" title={chip.title} aria-label={`${knob.label}: ${chip.label.toLowerCase()} ${chip.colour}`}><span className="litbar" style={{ ['--c' as string]: chip.colour }} /><span className="nowrap">{chip.label}</span></span>
+        <span className="litchip" title={chip.title} aria-label={`${knob.label}: on the blade ${chip.colour}${chip.share ? `, ${chip.share === 'full' ? 'full strength' : chip.share}` : ''}`}>
+          <span className="litbar" style={{ ['--c' as string]: chip.colour }} /><span className="nowrap">On the blade</span>
+          {chip.share !== undefined && <span className="litshare">{chip.share}</span>}
+        </span>
       </span>
     );
   }

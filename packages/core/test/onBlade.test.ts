@@ -23,12 +23,15 @@ describe('what a Simple style shows on the blade', () => {
     expect(standard.strength).toBeLessThan(0.65);
     // The orange is mixed with the blue blade under it.
     expect(standard.colour[2]).toBeGreaterThan(0.3);
-    expect(effectOnBlade(withEffect('stab', { reach: 7768 }), 0)!.strength).toBeGreaterThan(0.99);
+    // The Reach hint: full from about 15% of the blade, level (the chip says full from 97%).
+    expect(effectOnBlade(withEffect('stab', { reach: 15 }), 0)!.strength).toBeGreaterThan(0.97);
+    expect(effectOnBlade(withEffect('stab', { reach: 17 }), 0)!.strength).toBeGreaterThan(0.99);
   });
 
   it('a drag at the standard reach falls short of its colour at the tip; a longer reach fills it', () => {
     expect(effectOnBlade(withEffect('drag'), 0)!.strength).toBeLessThan(0.97);
-    expect(effectOnBlade(withEffect('drag', { reach: 5768 }), 0)!.strength).toBeGreaterThan(0.99);
+    // The Reach hint: full from about 4% with the hilt flat.
+    expect(effectOnBlade(withEffect('drag', { reach: 4 }), 0)!.strength).toBeGreaterThan(0.99);
   });
 
   it('a steady blade is all its one colour', () => {
@@ -63,14 +66,14 @@ describe('stab and drag reach: the C++ and the simulator agree', () => {
     return out;
   };
   const cases: [string, number, (s: BladeSim) => void][] = [
-    ['stab', 768, (s) => s.trigger('stab', 0.5)], ['stab', 7768, (s) => s.trigger('stab', 0.5)],
-    ['drag', 768, (s) => s.setLockup('drag')], ['drag', 5768, (s) => s.setLockup('drag')],
+    ['stab', 2, (s) => s.trigger('stab', 0.5)], ['stab', 24, (s) => s.trigger('stab', 0.5)],
+    ['drag', 2, (s) => s.setLockup('drag')], ['drag', 18, (s) => s.setLockup('drag')],
   ];
-  it.each(cases)('%s at reach %i', (kind, reach, act) => {
+  it.each(cases)('%s at reach %i%%', (kind, reach, act) => {
     const doc = withEffect(kind, { reach });
     const cpp = styleToCpp(doc, 'X');
-    if (reach === 768) expect(cpp).toMatch(kind === 'stab' ? /ResponsiveStabL<RgbArg<STAB_COLOR_ARG, Rgb<255,120,0>>>/ : /ResponsiveDragL<RgbArg<DRAG_COLOR_ARG, Rgb<255,180,60>>>/);
-    else expect(cpp).toContain(`Int<${32768 - reach}>`);
+    if (reach === 2) expect(cpp).toMatch(kind === 'stab' ? /ResponsiveStabL<RgbArg<STAB_COLOR_ARG, Rgb<255,120,0>>>/ : /ResponsiveDragL<RgbArg<DRAG_COLOR_ARG, Rgb<255,180,60>>>/);
+    else expect(cpp).toContain(`Int<${32768 - Math.round(reach * 327.68)}>`);
     const { make, report } = evaluateStyle(parseStyle(cpp.replace(/^\s*using\s+\w+\s*=\s*/, '').replace(/;\s*$/, '')));
     expect(report.unsupported).toEqual([]);
     registerStyleSim('reach_cpp', make); registerStyleSim('reach_hand', styleToSim(doc));
@@ -81,5 +84,12 @@ describe('stab and drag reach: the C++ and the simulator agree', () => {
         expect(worst, JSON.stringify(pose)).toBeLessThanOrEqual(1 / 255);
       }
     } finally { unregisterStyleSim('reach_cpp'); unregisterStyleSim('reach_hand'); }
+  });
+
+  it('a style saved while reach was in blade units reads as the nearest percentage', () => {
+    expect(styleToCpp(withEffect('stab', { reach: 768 }), 'X')).toMatch(/ResponsiveStabL<RgbArg<STAB_COLOR_ARG, Rgb<255,120,0>>>/);
+    expect(styleToCpp(withEffect('stab', { reach: 7768 }), 'X')).toContain(`Int<${32768 - Math.round(24 * 327.68)}>`);
+    // Past the top of the slider, the top.
+    expect(styleToCpp(withEffect('drag', { reach: 90 }), 'X')).toContain(`Int<${32768 - Math.round(50 * 327.68)}>`);
   });
 });
