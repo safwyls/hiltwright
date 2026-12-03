@@ -132,7 +132,10 @@ class BladeRenderer {
 
   private async init(): Promise<void> {
     const app = new Application();
-    await app.init({ preference: 'webgl', width: 1024, height: 128, backgroundAlpha: 0, antialias: false, autoStart: false, resolution: window.devicePixelRatio || 1, autoDensity: false, preserveDrawingBuffer: true });
+    // WebGL only. Given one preference, PixiJS falls back to WebGPU and then its Canvas renderer, and neither can run
+    // the GLSL shader below: the Canvas renderer has no pipe for this mesh, so every frame threw. Without WebGL the
+    // init fails here instead, and the previews say the live preview needs WebGL.
+    await app.init({ preference: ['webgl'], width: 1024, height: 128, backgroundAlpha: 0, antialias: false, autoStart: false, resolution: window.devicePixelRatio || 1, autoDensity: false, preserveDrawingBuffer: true });
     // In the run log if the GPU resets under the previews; PixiJS asks for the context back itself.
     app.canvas.addEventListener('webglcontextlost', () => console.warn('[preview] the blade previews\' WebGL context was lost (the GPU reset or its process restarted)'));
     app.canvas.addEventListener('webglcontextrestored', () => console.log('[preview] the blade previews\' WebGL context is back'));
