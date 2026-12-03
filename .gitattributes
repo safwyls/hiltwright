@@ -5,3 +5,4 @@ packages/core/test/transcripts/** -text
 *.bin binary
 *.dfu binary
 *.wav binary
+*.hwpack binary
