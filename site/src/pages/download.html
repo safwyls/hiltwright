@@ -7,19 +7,21 @@ nav: download
   <div class="wrap dl">
     <div>
       <h1>Hiltwright {{version}}</h1>
-      <p class="lede">Early access, for Windows 10 and 11, with a test build for macOS, for a Proffieboard V2.2 or V3. Free and open source.</p>
+      <p class="lede">Early access, for Windows and macOS, for a Proffieboard V2.2 or V3. Free and open source.</p>
       <p>Early access means Hiltwright is ready for early adopters, and we'd encourage you to use it, but it may still have bugs and some rough edges that need polish. If you hit one, tell us (below), since that's how it gets fixed.</p>
-      <div class="cta">
-        <a class="btn primary big" href="{{files}}/Hiltwright-{{version}}-setup.exe">Download for Windows</a>
-        <a class="btn big" href="docs/install.html">Read the install guide first</a>
+      <div class="platforms">
+        <div class="card">
+          <h3>Windows 10 and 11</h3>
+          <div class="cta"><a class="btn primary" href="{{files}}/Hiltwright-{{version}}-setup.exe">Download for Windows</a></div>
+          <p class="fine"><code>Hiltwright-{{version}}-setup.exe</code>, about 255 MB. It installs for your account only and doesn't ask for administrator approval. The <a href="docs/install.html">install guide</a> walks through each Windows warning.</p>
+        </div>
+        <div class="card">
+          <h3>macOS 13 or later</h3>
+          <div class="cta"><a class="btn primary" href="{{files}}/Hiltwright-{{version}}-mac-arm64.dmg">Apple silicon</a><a class="btn primary" href="{{files}}/Hiltwright-{{version}}-mac-x64.dmg">Intel</a></div>
+          <p class="fine">A disk image, about 275 MB. Not sure which? Apple menu, About This Mac: a "Chip" line means Apple silicon, a "Processor" line means Intel. macOS asks before opening it the first time, and the <a href="docs/release-notes.html#the-macos-build">release notes</a> say what to press.</p>
+        </div>
       </div>
-      <p class="fine"><code>Hiltwright-{{version}}-setup.exe</code>, about 255 MB. The installer sets Hiltwright up for your account only and does not ask for administrator approval.</p>
-      <div class="cta">
-        <a class="btn" href="{{files}}/Hiltwright-{{version}}-mac-arm64.dmg">Mac test build, Apple silicon</a>
-        <a class="btn" href="{{files}}/Hiltwright-{{version}}-mac-x64.dmg">Mac test build, Intel</a>
-      </div>
-      <p class="fine">About 150 MB each. The Mac build is still a test build: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The <a href="docs/release-notes.html">release notes</a> say how to open the app the first time.</p>
-      <p class="fine">Every file for this version, with its release notes, is also on the <a href="{{releases}}/tag/v{{version}}">GitHub release page</a>.</p>
+      <p class="fine">Both come with the six free sound fonts. Every file for this version, with its release notes, is also on the <a href="{{releases}}/tag/v{{version}}">GitHub release page</a>.</p>
     </div>
     <div class="card warn">
       <h2>On Windows, check Smart App Control first</h2>

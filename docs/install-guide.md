@@ -125,6 +125,6 @@ The browser warning and the **Unblock** step in section 2 are only for installer
 
 ## 9 On a Mac
 
-This guide is for Windows. A macOS test build is attached to the same release, and the release notes say what we know about it and how to open it.
+This guide is for Windows. The Mac disk images (Apple silicon and Intel) are on the same release and the [download page](https://www.hiltwright.com/download.html), and the release notes say how to open the app the first time, since macOS asks before it opens an unsigned app.
 
 Source for this build: https://github.com/safwyls/hiltwright/tree/v0.2.0

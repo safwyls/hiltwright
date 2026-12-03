@@ -30,7 +30,10 @@
 
 - **Full screen** is in the workshop's sidebar and in the website's top bar, where a tablet can reach it.
 
-**The macOS test build** is attached: `Hiltwright-0.2.0-mac-arm64.dmg` for Macs with Apple silicon, and `Hiltwright-0.2.0-mac-x64.dmg` for Intel Macs. The Mac build is still a test build: installing firmware, the SD card, and how the window looks aren't confirmed on a Mac yet, and the Intel build hasn't been run at all. If you try it, tell us what happens.
+### macOS
+
+- **The Mac build is no longer a test build.** A couple of early adopters have tested it on their sabers, and it's listed beside Windows on the download page: `Hiltwright-0.2.0-mac-arm64.dmg` for Macs with Apple silicon, and `Hiltwright-0.2.0-mac-x64.dmg` for Intel Macs.
+- **The Mac build now includes the six free sound fonts and the bundled voice pack**, as the Windows installer does. (The Mac disk images first attached to this release were missing them, and were replaced the same day.)
 
 ## What Hiltwright is
 
@@ -38,7 +41,7 @@ Hiltwright is a desktop app that gives lightsaber owners coming from Crystal Foc
 
 ## Who Hiltwright is for
 
-Early adopters with a Proffieboard V2.2 or V3 saber, on Windows 10 or 11. It helps to know how your saber is wired. A macOS test build is attached for anyone willing to try one.
+Early adopters with a Proffieboard V2.2 or V3 saber, on Windows 10 or 11, or macOS 13 or later. It helps to know how your saber is wired.
 
 ## What Hiltwright promises
 
@@ -52,9 +55,10 @@ Blade ID and the Xenopixel import are hidden behind one switch. The code stays i
 
 - Card formatting.
 - Code signing.
-- A supported macOS build, and Linux.
+- Updates on a Mac: the Mac app doesn't update itself yet.
+- Linux.
 
-## The macOS test build
+## The macOS build
 
 The macOS build isn't signed with an Apple certificate, so macOS asks before it opens the app:
 
@@ -64,7 +68,7 @@ The macOS build isn't signed with an Apple certificate, so macOS asks before it 
 
 If macOS says the app is damaged, the app is intact. macOS shows that message for the mark it puts on downloads. In Terminal, `xattr -dr com.apple.quarantine /Applications/Hiltwright.app` removes it.
 
-The six free sound fonts aren't in the macOS build, and the macOS build doesn't update itself: download a newer disk image by hand. Hiltwright backs up the saber's firmware before every install, on a Mac as on Windows.
+The macOS build doesn't update itself yet: download a newer disk image by hand. Hiltwright backs up the saber's firmware before every install, on a Mac as on Windows.
 
 ## Free sound fonts
 

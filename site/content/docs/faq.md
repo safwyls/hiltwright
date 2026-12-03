@@ -38,7 +38,7 @@ Versions from 0.2.0-beta.3 on also look for a newer Hiltwright: a little after t
 
 ## Does it work on Mac or Linux?
 
-Hiltwright works on a Mac from 0.2.0-beta.7, and each release carries a disk image for Apple silicon and one for Intel. The Mac build is still a test build: on a Mac, Hiltwright sets up its toolchain and builds firmware, but we haven't confirmed installing to a saber there yet. The six free sound fonts aren't included on the Mac, and the Mac app doesn't update itself. The Mac app isn't signed either, so macOS asks before opening the app (the release notes say how). There is no Linux build.
+Yes to Mac, no to Linux. Each release carries a disk image for Apple silicon and one for Intel, on macOS 13 or later, and the Mac app does everything the Windows one does, from the toolchain setup to installing firmware to a saber, with the six free sound fonts included. The one difference is that the Mac app doesn't update itself yet, so a newer version is a new disk image from the [download page](../download.html). The Mac app isn't signed either, so macOS asks before opening the app (the release notes say how).
 
 ## Windows warns me about the installer. Is that normal?
 

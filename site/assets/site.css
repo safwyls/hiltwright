@@ -207,6 +207,10 @@ p{margin:0 0 1em}
 .pagehead .card.warn{background:rgba(12,14,16,.86)}
 .card.warn h2{font-family:var(--body);font-weight:700;font-size:20px;letter-spacing:0;color:var(--warn-hi)}
 .dl{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:56px;align-items:start}
+/* The download page's Windows and Mac downloads, side by side and alike */
+.platforms{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;margin-top:28px}
+.platforms .cta{margin:14px 0 12px}
+.platforms .fine{margin-bottom:.5em}
 .beta{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:56px;align-items:center}
 .ticks{list-style:none;margin:0;padding:8px 26px;background:rgba(10,11,13,.72);border:1px solid var(--line2);border-radius:14px}
 .ticks li{position:relative;padding:11px 0 11px 30px;border-bottom:1px solid var(--line)}
@@ -374,7 +378,7 @@ kbd{font-family:var(--mono);font-size:.85em;border:1px solid var(--line2);border
   /* Sides only: the walkthrough and the docs are wraps with their own space above and below, which a full
      padding reset would take away. */
   .wrap{padding-left:16px;padding-right:16px}
-  .path,.path.three,.path.five,.cards.three,.doccards,.footgrid,.pager{grid-template-columns:1fr}
+  .path,.path.three,.path.five,.cards.three,.doccards,.footgrid,.pager,.platforms{grid-template-columns:1fr}
   .bd-stage{height:130px;padding:0 16px 0 10px}
   .bd-hilt{width:130px;margin-right:-17px}
   .bd-glow{filter:blur(9px) saturate(1.3)}
