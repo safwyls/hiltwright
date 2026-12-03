@@ -246,7 +246,7 @@ themes.splice(0, themes.length, ...siteOrder);
 const deckOrder = [themes.find((t) => t.id === FIRST_THEME), ...themes.filter((t) => t.id !== FIRST_THEME)];
 const deck = deckOrder.map((t, i) => `<button type="button" class="pane${i ? '' : ' front'}" data-theme="${t.id}" style="--i:${i}" tabindex="-1" aria-hidden="true"><img src="assets/themes/${t.id}.jpg" width="1480" height="980" alt=""${i ? ' decoding="async"' : ''}></button>`).join('\n    ');
 const themeButtons = themes.map((t) => `<button type="button" role="radio" data-theme="${t.id}" aria-checked="${t.id === FIRST_THEME}" tabindex="${t.id === FIRST_THEME ? 0 : -1}" title="${esc(t.about)}">${esc(t.name)}</button>`).join('\n    ');
-const vars = { deck, themeButtons, themeCount: String(themes.length), firstTheme: FIRST_THEME, firstThemeName: esc(themes.find((t) => t.id === FIRST_THEME).name), version: VERSION, repo: REPO_URL, releases: RELEASES_URL, issues: ISSUES_URL, steps: String(tour.chapters.reduce((n, c) => n + c.steps.length, 0)), tour: JSON.stringify(tour).replace(/</g, '\\u003c') };
+const vars = { deck, themeButtons, themeCount: String(themes.length), firstTheme: FIRST_THEME, firstThemeName: esc(themes.find((t) => t.id === FIRST_THEME).name), version: VERSION, repo: REPO_URL, releases: RELEASES_URL, files: `${RELEASES_URL}/download/v${VERSION}`, issues: ISSUES_URL, steps: String(tour.chapters.reduce((n, c) => n + c.steps.length, 0)), tour: JSON.stringify(tour).replace(/</g, '\\u003c') };
 for (const f of readdirSync(join(here, 'src/pages')).filter((x) => x.endsWith('.html'))) {
   const { meta, body } = frontmatter(read(join(here, 'src/pages', f)));
   const filled = body.replace(/\{\{(\w+)\}\}/g, (m, k) => (k === 'root' ? '' : vars[k] ?? m))

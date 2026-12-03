@@ -66,7 +66,7 @@ How to cut a Hiltwright release, full or beta, and how an installed copy then fi
    releaseDate: '...'
    ```
 
-6. **Publish** the draft (a beta as a pre-release, a full release as Latest).
+6. **Publish** the draft (a beta as a pre-release, a full release as Latest). Push the release commit to `main` only after this: the website's Download page links straight to the files of the version in `package.json` (`.../releases/download/v<version>/...`), so until the release is published those links are dead. Keep a beta's version bump off `main` for the same reason, or the site would offer the beta.
 
 7. **Check from an installed copy** of the previous beta: About, **Check now**. It should say "Version 0.2.0-beta.2 is available".
 
