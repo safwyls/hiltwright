@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # The lockfile is written on Windows, so this is the exact set of packages a release is built from.
+      # The exact set of packages a release is built from.
       - run: npm ci
       - name: Third-party notices match the installed packages
         run: npm run notices --workspace @hiltwright/desktop -- --check
@@ -77,14 +77,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # The lockfile is written on Windows and records only Windows builds of the packages that ship a binary for
-      # each system (rollup, esbuild), so `npm ci` leaves a Mac without them. A test build resolves afresh instead,
-      # and the third-party notices are written again for the versions that resolved.
-      - name: Install dependencies for macOS
-        run: |
-          rm package-lock.json
-          npm install
-          npm run notices --workspace @hiltwright/desktop
+      # The lockfile records the builds of esbuild and rollup for every system, so a Mac installs the same versions
+      # a Windows release is built from.
+      - run: npm ci
+      - name: Third-party notices match the installed packages
+        run: npm run notices --workspace @hiltwright/desktop -- --check
       - name: Typecheck
         run: npm run typecheck
       - name: Tests
