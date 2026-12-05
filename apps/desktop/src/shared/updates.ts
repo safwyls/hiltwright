@@ -60,7 +60,9 @@ export type UpdateEvent =
   | { type: 'progress'; percent: number }
   | { type: 'downloaded'; version: string }
   | { type: 'error'; message: string; at?: string }
-  | { type: 'install' };
+  | { type: 'install' }
+  /** Betas turned on or off: what the last check found no longer answers, so nothing counts as checked. */
+  | { type: 'forget' };
 
 /** What a newer state is, given what happened. Pure: main keeps the state, tests drive this directly. */
 export function nextState(s: UpdateState, e: UpdateEvent): UpdateState {
@@ -87,6 +89,10 @@ export function nextState(s: UpdateState, e: UpdateEvent): UpdateState {
       return { ...s, phase: 'ready', version: e.version || s.version, percent: 100 };
     case 'install':
       return s;
+    case 'forget':
+      // A download, or an update waiting for its restart, is never thrown away; nor is a check under way.
+      if (s.phase === 'downloading' || s.phase === 'ready' || s.phase === 'checking' || (s.phase === 'failed' && s.failedAt !== 'check')) return s;
+      return { ...s, phase: 'idle', version: null, percent: 0, error: null, failedAt: null, checkedAt: null, asked: false };
     case 'error': {
       if (s.phase === 'checking') {
         const offline = isOffline(e.message);

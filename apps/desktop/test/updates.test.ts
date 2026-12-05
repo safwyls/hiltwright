@@ -3,13 +3,16 @@
 // Nothing here loads electron-updater or reaches the network.
 
 import { readFileSync } from 'node:fs';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CHECK_EVERY_MS, FIRST_CHECK_MS, NETWORK_NOTE, SHARED_STAGING_ID, WORK_CHANNELS, actionLabel, actionsFor, checksOnStart, chipText, initialState, isOffline, nextCheckIn,
   nextState, plainReason, pretendState, restartRefusal, statusText, type UpdateState,
 } from '../src/shared/updates';
-import { Updates, WorkCounter, configure, isBetaVersion, pickAutoUpdater, type UpdaterLike, type UpdatesSys } from '../src/main/updates';
+import { Updates, WorkCounter, configure, isBetaVersion, pickAutoUpdater, readBetaUpdates, saveBetaUpdates, type UpdaterLike, type UpdatesSys } from '../src/main/updates';
 import { duringWork, workNow } from '../src/renderer/src/work';
 import { TOUR_ALLOWED, TOUR_BLOCKED } from '../src/main/tourGuard';
 
@@ -278,6 +281,71 @@ describe("main's updater", () => {
     expect((await up.download()).phase).toBe('ready');
     expect((await up.install({ work: [], cardShared: false })).ok).toBe(true);
     expect(load).not.toHaveBeenCalled();
+  });
+});
+
+describe('beta updates (Settings)', () => {
+  it('until the owner chooses, a beta copy gets betas and a full release does not; the choice is kept in the data folder', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'hw-updates-'));
+    expect(readBetaUpdates(dir, '0.2.0')).toBe(false);
+    expect(readBetaUpdates(dir, '0.3.0-beta.1')).toBe(true);
+    await saveBetaUpdates(dir, true);
+    expect(readBetaUpdates(dir, '0.2.0')).toBe(true);
+    await saveBetaUpdates(dir, false);
+    expect(readBetaUpdates(dir, '0.3.0-beta.1')).toBe(false);
+    expect(JSON.parse(await readFile(join(dir, 'updates.json'), 'utf8'))).toEqual({ version: 1, beta: false });
+    // A file that cannot be read, or says something else, means the default.
+    await writeFile(join(dir, 'updates.json'), '{ broken');
+    expect(readBetaUpdates(dir, '0.2.0')).toBe(false);
+    await writeFile(join(dir, 'updates.json'), JSON.stringify({ beta: 'yes' }));
+    expect(readBetaUpdates(dir, '0.3.0-beta.1')).toBe(true);
+  });
+
+  it('electron-updater is set up the way the owner chose, whatever this copy is', () => {
+    const full = fakeUpdater();
+    configure(full, '0.2.0', () => undefined, true);
+    expect(full.allowPrerelease).toBe(true);
+    const beta = fakeUpdater({ allowPrerelease: true });
+    configure(beta, '0.3.0-beta.1', () => undefined, false);
+    expect(beta.allowPrerelease).toBe(false);
+    expect(beta.allowDowngrade).toBe(false);
+  });
+
+  it('turning betas on or off is saved, reaches electron-updater, and forgets what the last check found', async () => {
+    const u = fakeUpdater();
+    const saved: boolean[] = [];
+    const { sys } = makeSys(u, { version: '0.2.0', beta: true, saveBeta: async (on) => { saved.push(on); } });
+    const up = new Updates(sys);
+    expect(up.beta()).toBe(true);
+    expect((await up.check(false)).phase).toBe('available');
+    expect(u.allowPrerelease).toBe(true);
+    // The beta found with betas on is no longer offered once they are off.
+    expect(await up.setBeta(false)).toMatchObject({ phase: 'idle', version: null, checkedAt: null });
+    expect(u.allowPrerelease).toBe(false);
+    expect(up.beta()).toBe(false);
+    expect(saved).toEqual([false]);
+    // The same choice again changes nothing but is saved.
+    const before = up.state();
+    expect(await up.setBeta(false)).toBe(before);
+    expect(saved).toEqual([false, false]);
+  });
+
+  it('a download under way or waiting for its restart is kept when betas are turned off', () => {
+    let s = nextState(checking(false), { type: 'found', version: '0.3.0-beta.1', at: AT });
+    s = nextState(s, { type: 'download' });
+    expect(nextState(s, { type: 'forget' })).toBe(s);
+    s = nextState(s, { type: 'downloaded', version: '0.3.0-beta.1' });
+    expect(nextState(s, { type: 'forget' })).toBe(s);
+    expect(nextState(checking(true), { type: 'forget' }).phase).toBe('checking');
+    const latest = nextState(checking(true), { type: 'none', at: AT });
+    expect(nextState(latest, { type: 'forget' })).toMatchObject({ phase: 'idle', checkedAt: null });
+    const off = initialState('0.2.0', false);
+    expect(nextState(off, { type: 'forget' })).toBe(off);
+  });
+
+  it('can be read during the tour but not changed', () => {
+    expect(TOUR_ALLOWED.has('updates:beta')).toBe(true);
+    expect(TOUR_BLOCKED.has('updates:setBeta')).toBe(true);
   });
 });
 

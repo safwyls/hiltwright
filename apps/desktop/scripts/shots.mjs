@@ -164,6 +164,12 @@ STATES['demo-font-step'] = { page: 'demo', js: run(`try { click('button', 'sound
   const seen = [now()];
   for (const l of ['Next font', 'Next font', 'Previous font', 'Previous font', 'Previous font']) seen.push(l.split(' ')[0] + ' -> ' + await press(l));
   console.log('[shots] font steps: ' + seen.join(' | ') + ' | next title: ' + document.querySelector('button[aria-label="Next font"]').title); } catch (e) { console.log('[shots] failed: ' + e.message); }`) };
+// Beta updates on Settings: the switch pressed, and main asked what it now holds (kept in the fixture's data folder).
+const betaSwitch = '[role=switch][aria-label="Get beta updates"]';
+STATES['settings-beta'] = { page: 'settings', js: run(`for (let i = 0; i < 25 && document.querySelector('${betaSwitch}').disabled; i++) await sleep(200);
+  const before = document.querySelector('${betaSwitch}').getAttribute('aria-checked'); click('${betaSwitch}'); await sleep(500);
+  console.log('[shots] beta updates: ' + before + ' -> ' + document.querySelector('${betaSwitch}').getAttribute('aria-checked') + ', main says ' + (await window.hiltwright.updates.beta()) + ', note ' + (document.querySelector('[aria-label="Updates"] [role=alert]')?.textContent ?? 'none'));
+  document.querySelector('[aria-label="Updates"]').scrollIntoView(); await sleep(200);`) };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }

@@ -590,6 +590,10 @@ export interface HiltwrightApi {
     download(): Promise<UpdateState>;
     /** Close and run the downloaded installer. Refused, with what to wait for, while a job or card sharing is running. */
     install(facts: BusyFacts): Promise<{ ok: boolean; text: string }>;
+    /** Whether betas are offered as well as full releases (Settings). */
+    beta(): Promise<boolean>;
+    /** Turn betas on or off, saved. What the last check found is forgotten; a download or a waiting update is kept. */
+    setBeta(on: boolean): Promise<UpdateState>;
     onChange(cb: (s: UpdateState) => void): () => void;
   };
 }

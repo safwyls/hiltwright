@@ -43,7 +43,7 @@ import { runLog, runLogs } from './log';
 import { cleanSnapshot, composeBundle, writeBundle, type LastBuild } from './supportBundle';
 import { listCrashReports, pageCrash } from './crashGuard';
 import { draftStore } from './drafts';
-import { Updates, WorkCounter, pickAutoUpdater } from './updates';
+import { Updates, WorkCounter, pickAutoUpdater, readBetaUpdates, saveBetaUpdates } from './updates';
 import { captionOverlay, saveTheme } from './appearance';
 import { DialogFolders } from './dialogFolders';
 import { WORK_CHANNELS, type BusyFacts, type UpdateState, type WorkKind } from '../shared/updates';
@@ -836,6 +836,7 @@ export function registerIpc(): void {
     load: async () => pickAutoUpdater(await import('electron-updater')),
     emit: sendUpdate, workInMain: () => work.now(), log: (l) => console.log(l), now: () => new Date(),
     pretend: !app.isPackaged ? process.env.HILTWRIGHT_UPDATE_STATE : undefined,
+    beta: readBetaUpdates(userData, app.getVersion()), saveBeta: (on) => saveBetaUpdates(userData, on),
   });
   // Themes (appearance.ts). Picking one saves it and recolours the parts of the window the page cannot reach.
   handle('theme:set', async (_e, id: unknown) => {
@@ -851,4 +852,6 @@ export function registerIpc(): void {
   handle('updates:check', (_e, asked: unknown) => updates.check(asked === true), () => updates.state());
   handle('updates:download', () => updates.download());
   handle('updates:install', (_e, facts: unknown) => updates.install(busyFacts(facts)));
+  handle('updates:beta', () => updates.beta());
+  handle('updates:setBeta', (_e, on: unknown) => { if (typeof on !== 'boolean') throw new Error('Betas are on or off'); return updates.setBeta(on); });
 }

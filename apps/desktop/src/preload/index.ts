@@ -183,6 +183,8 @@ const api: HiltwrightApi = {
     check: (asked) => ipcRenderer.invoke('updates:check', asked),
     download: () => ipcRenderer.invoke('updates:download'),
     install: (facts) => ipcRenderer.invoke('updates:install', facts),
+    beta: () => ipcRenderer.invoke('updates:beta'),
+    setBeta: (on) => ipcRenderer.invoke('updates:setBeta', on),
     onChange: (cb) => {
       const listener = (_e: Electron.IpcRendererEvent, s: UpdateState) => cb(s);
       ipcRenderer.on('updates:changed', listener);

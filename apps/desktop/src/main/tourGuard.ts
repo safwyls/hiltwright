@@ -19,7 +19,7 @@ export const TOUR_ALLOWED: ReadonlySet<string> = new Set([
   'drafts:get',
   'tour:set',
   // The update state only: what the page shows. A check during the tour is answered with it, and nothing is asked of GitHub.
-  'updates:state',
+  'updates:state', 'updates:beta',
 ]);
 
 /** Requests that write, copy, build, flash or change a setting. Refused during the tour. Listed so tests can check every request is placed. */
@@ -43,6 +43,8 @@ export const TOUR_BLOCKED: ReadonlySet<string> = new Set([
   'drafts:put', 'drafts:clear',
   // In-app updates: a check (answered quietly with the state as it is), a download and a restart to update.
   'updates:check', 'updates:download', 'updates:install',
+  // Whether betas are offered is a saved setting.
+  'updates:setBeta',
   // The theme is a saved setting.
   'theme:set',
 ]);

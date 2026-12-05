@@ -6,6 +6,9 @@
 // electron-updater stays behind UpdaterLike, so tests never load it or touch the network (test/updates.test.ts).
 
 import type { OutgoingHttpHeaders } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { SHARED_STAGING_ID, initialState, nextState, pretendState, restartRefusal, type BusyFacts, type UpdateEvent, type UpdateState, type WorkKind } from '../shared/updates';
 
 /** The few parts of electron-updater's autoUpdater used here. */
@@ -38,6 +41,10 @@ export interface UpdatesSys {
   now: () => Date;
   /** Dev aid (HILTWRIGHT_UPDATE_STATE): start in this state, and pretend each step instead of reaching GitHub. */
   pretend?: string;
+  /** Whether betas are offered (readBetaUpdates). Left out: as the version says, a beta copy yes, a full release no. */
+  beta?: boolean;
+  /** Keep the owner's choice of betas (saveBetaUpdates). */
+  saveBeta?: (on: boolean) => Promise<void>;
 }
 
 /**
@@ -55,14 +62,34 @@ export function pickAutoUpdater(mod: unknown): UpdaterLike {
 /** A version with a pre-release part, such as 0.2.0-beta.17: a beta. 0.2.0 is a full release. */
 export const isBetaVersion = (version: string): boolean => /^\d+\.\d+\.\d+-/.test(version);
 
+/**
+ * Whether betas are offered, from Settings, kept in <userData>/updates.json. Before the owner chooses, a beta copy is
+ * offered betas and a full release is not, as before the setting existed. A missing or unreadable file means that
+ * default: nothing here is worth stopping the app for.
+ */
+const SETTINGS_FILE = 'updates.json';
+export function readBetaUpdates(userData: string, version: string): boolean {
+  try {
+    const beta = (JSON.parse(readFileSync(join(userData, SETTINGS_FILE), 'utf8')) as { beta?: unknown }).beta;
+    if (typeof beta === 'boolean') return beta;
+  } catch { /* none yet, or unreadable */ }
+  return isBetaVersion(version);
+}
+export async function saveBetaUpdates(userData: string, on: boolean): Promise<void> {
+  const path = join(userData, SETTINGS_FILE);
+  await writeFile(`${path}.tmp`, JSON.stringify({ version: 1, beta: on }, null, 2), 'utf8');
+  await rename(`${path}.tmp`, path);
+}
+
 /** Configure electron-updater the one way Hiltwright uses it. Exported so a test can check every setting. */
-export function configure(u: UpdaterLike, version: string, log: (line: string) => void): void {
+export function configure(u: UpdaterLike, version: string, log: (line: string) => void, beta = isBetaVersion(version)): void {
   u.autoDownload = false; // the owner presses Download
   u.autoInstallOnAppQuit = false; // and Restart to update; quitting never installs anything
-  // A beta copy is offered the newest release, beta or full (electron-updater reads GitHub's release feed). A copy on
-  // a full release is offered only full releases: electron-updater asks GitHub for the release marked Latest, so
-  // every full release must be published as Latest and no beta ever may be (docs/releasing.md).
-  u.allowPrerelease = isBetaVersion(version);
+  // With betas on, the newest release is offered, beta or full (electron-updater reads GitHub's release feed). With
+  // them off, only full releases: electron-updater asks GitHub for the release marked Latest, so every full release
+  // must be published as Latest and no beta ever may be (docs/releasing.md). Never a downgrade either way: a beta
+  // copy that turns betas off waits for the next full release newer than it.
+  u.allowPrerelease = beta;
   u.allowDowngrade = false;
   // Not electron-updater's random per-install ID: the same value from every copy (shared/updates.ts).
   u.requestHeaders = { 'x-user-staging-id': SHARED_STAGING_ID };
@@ -72,14 +99,32 @@ export function configure(u: UpdaterLike, version: string, log: (line: string) =
 export class Updates {
   private s: UpdateState;
   private updater: Promise<UpdaterLike> | null = null;
+  private betaOn: boolean;
 
   constructor(private readonly sys: UpdatesSys) {
     const pretend = sys.pretend ? pretendState(sys.pretend, sys.version) : null;
     this.s = pretend ?? initialState(sys.version, sys.packaged);
+    this.betaOn = sys.beta ?? isBetaVersion(sys.version);
     if (pretend) sys.log(`[updates] pretending: ${sys.pretend} (development only, nothing is checked)`);
   }
 
   state(): UpdateState { return this.s; }
+
+  beta(): boolean { return this.betaOn; }
+
+  /**
+   * Offer betas, or full releases only, from the next check on. What the last check found was found the other way, so
+   * it is forgotten (a beta offered with betas now off, say); a download under way or waiting for its restart is kept.
+   */
+  async setBeta(on: boolean): Promise<UpdateState> {
+    await this.sys.saveBeta?.(on);
+    if (on === this.betaOn) return this.s;
+    this.betaOn = on;
+    this.sys.log(`[updates] betas ${on ? 'on' : 'off'}`);
+    if (this.updater) { const u = await this.updater.catch(() => null); if (u) u.allowPrerelease = on; }
+    this.set({ type: 'forget' });
+    return this.s;
+  }
 
   private set(e: UpdateEvent): void {
     const before = this.s;
@@ -92,7 +137,7 @@ export class Updates {
   private real(): Promise<UpdaterLike> {
     if (!this.updater) {
       this.updater = this.sys.load().then((u) => {
-        configure(u, this.sys.version, this.sys.log);
+        configure(u, this.sys.version, this.sys.log, this.betaOn);
         u.on('download-progress', (p) => this.set({ type: 'progress', percent: p.percent }));
         // Errors are also thrown by the calls below, which is where they are handled; this keeps them off the console.
         u.on('error', (err) => this.sys.log(`[updates] ${err?.message ?? String(err)}`));
