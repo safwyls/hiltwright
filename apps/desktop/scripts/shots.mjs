@@ -179,6 +179,15 @@ STATES['demo-font-step'] = { page: 'demo', js: run(`try { click('button', 'sound
   const seen = [now()];
   for (const l of ['Next font', 'Next font', 'Previous font', 'Previous font', 'Previous font']) seen.push(l.split(' ')[0] + ' -> ' + await press(l));
   console.log('[shots] font steps: ' + seen.join(' | ') + ' | next title: ' + document.querySelector('button[aria-label="Next font"]').title); } catch (e) { console.log('[shots] failed: ' + e.message); }`) };
+// One preset for each new font: three library fonts chosen on Install › Fonts, then Install › Presets with its button
+// (presets-per-font-offer), and after pressing it (presets-per-font). The run log quotes the button and the new list.
+const perFont = (press) => run(`for (let k = 0; k < 3; k++) { const b = [...document.querySelectorAll('[aria-label="Font library"] .li button')].find((x) => /add/i.test(x.textContent) && !x.disabled); if (!b) break; b.click(); await sleep(700); }
+  window.hiltwrightGoto('presets'); await sleep(1200);
+  const btn = () => [...document.querySelectorAll('button')].find((b) => /preset for (each|the) new font/i.test(b.textContent));
+  console.log('[shots] button: ' + (btn() ? btn().textContent + ' = ' + btn().title : 'none'));
+  ${press ? "btn()?.click(); await sleep(800); console.log('[shots] list: ' + [...document.querySelectorAll('[role=listbox][aria-label=Presets] .li')].map((l) => l.textContent).join(' | ') + ' | note: ' + (document.querySelector('.note.green')?.textContent ?? 'none') + ' | button after: ' + (btn() ? 'still there' : 'gone'));" : ''}`);
+STATES['presets-per-font-offer'] = { page: 'fonts', js: perFont(false) };
+STATES['presets-per-font'] = { page: 'fonts', js: perFont(true) };
 // Beta updates on Settings: the switch pressed, and main asked what it now holds (kept in the fixture's data folder).
 const betaSwitch = '[role=switch][aria-label="Get beta updates"]';
 STATES['settings-beta'] = { page: 'settings', js: run(`for (let i = 0; i < 25 && document.querySelector('${betaSwitch}').disabled; i++) await sleep(200);

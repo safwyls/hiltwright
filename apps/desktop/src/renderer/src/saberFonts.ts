@@ -2,7 +2,7 @@
 // its presets name. Folder names are compared without regard to case, as on a FAT card.
 
 import type { SaberConfigModel } from '@hiltwright/core';
-import { splitFont } from './presetFields';
+import { joinFont, splitFont } from './presetFields';
 
 type FontModel = Pick<SaberConfigModel, 'presets' | 'fonts'>;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -26,6 +26,23 @@ export function chosenFonts(model: FontModel | null | undefined): string[] {
 /** The presets (by place, from 0) that name this font. */
 export function presetsUsing(model: FontModel, folder: string): number[] {
   return model.presets.flatMap((p, i) => (presetFolders(p.font).some((x) => same(x, folder)) ? [i] : []));
+}
+
+/** The chosen fonts, in order, that are no preset's main font yet: the ones a new preset is made for. */
+export function fontsWithoutPreset(model: FontModel | null | undefined): string[] {
+  if (!model) return [];
+  const used = model.presets.map((p) => splitFont(p.font).folder);
+  return chosenFonts(model).filter((f) => !used.some((u) => same(u, f)));
+}
+
+/** A new preset on this font, named after the font, with common and the default style. */
+export function presetForFont(folder: string): { name: string; font: string; track: string } {
+  return { name: folder.replace(/_/g, ' '), font: joinFont({ folder, extra: [], common: true }), track: '' };
+}
+
+/** The model with a preset at the end for every chosen font that has none yet, in the order the fonts were chosen. */
+export function withPresetPerFont<M extends FontModel>(model: M): M {
+  return { ...model, presets: [...model.presets, ...fontsWithoutPreset(model).map(presetForFont)] };
 }
 
 /** The model with this font chosen too (at the end), and every font its presets name written down. */

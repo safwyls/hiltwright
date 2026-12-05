@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosenFonts, presetFolders, presetsUsing, withFontChosen, withFontDropped, withPresetFonts } from '../src/renderer/src/saberFonts';
+import { chosenFonts, fontsWithoutPreset, presetFolders, presetForFont, presetsUsing, withFontChosen, withFontDropped, withPresetFonts, withPresetPerFont } from '../src/renderer/src/saberFonts';
 
 const model = (fonts: string[] | undefined, presetFonts: string[]) => ({ ...(fonts ? { fonts } : {}), presets: presetFonts.map((font, i) => ({ font, track: '', name: `P${i}` })) });
 
@@ -34,5 +34,28 @@ describe('the fonts a saber will carry', () => {
 
   it('writes down every font the presets name', () => {
     expect(withPresetFonts(model(['Vader'], ['Kylo;common'])).fonts).toEqual(['Vader', 'Kylo']);
+  });
+});
+
+describe('one preset for each new font', () => {
+  it('lists the chosen fonts no preset is on yet, in order, whatever the case', () => {
+    expect(fontsWithoutPreset(model(['Vader', 'Rey', 'Kylo', 'Ahsoka'], ['kylo;common', 'Luke']))).toEqual(['Vader', 'Rey', 'Ahsoka']);
+    expect(fontsWithoutPreset(model(['Vader'], ['Vader']))).toEqual([]);
+    expect(fontsWithoutPreset(null)).toEqual([]);
+  });
+
+  it('counts only a preset\'s main font as having a preset', () => {
+    expect(fontsWithoutPreset(model(['Vader', 'Extra'], ['Vader;Extra;common']))).toEqual(['Extra']);
+  });
+
+  it('names a new preset after its font, with common', () => {
+    expect(presetForFont('Dark_Mode_Kylo')).toEqual({ name: 'Dark Mode Kylo', font: 'Dark_Mode_Kylo;common', track: '' });
+  });
+
+  it('adds the new presets at the end and leaves the others as they were', () => {
+    const next = withPresetPerFont(model(['Vader', 'Rey', 'Kylo'], ['Rey;common']));
+    expect(next.presets.map((p) => p.name)).toEqual(['P0', 'Vader', 'Kylo']);
+    expect(next.presets[2].font).toBe('Kylo;common');
+    expect(withPresetPerFont(next).presets).toHaveLength(3);
   });
 });

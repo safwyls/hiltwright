@@ -31,6 +31,8 @@ To listen to a font or fix its details, use the [Font library](font-library.html
 
 Every font a preset names counts as chosen, and a font that a preset uses can't be removed from the list: the remove button is off, and its tip says which preset uses the font. Change that preset's font first, on [Presets](presets.html).
 
+Choosing a font doesn't make a preset for it. After choosing a batch, **Add a preset for each new font** on [Presets](presets.html) makes one preset per font in one go.
+
 If you name a font on Presets that isn't in the list, the font gets added.
 
 ## The voice pack

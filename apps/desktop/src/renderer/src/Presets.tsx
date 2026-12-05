@@ -25,7 +25,7 @@ import { FontPicker } from './FontPicker';
 import { TrackPicker } from './TrackPicker';
 import { Select } from './Select';
 import { joinFont, splitFont } from './presetFields';
-import { chosenFonts, withPresetFonts } from './saberFonts';
+import { chosenFonts, fontsWithoutPreset, presetForFont, withPresetFonts, withPresetPerFont } from './saberFonts';
 import { withSlotChoice } from './slotModel';
 import { draftModel, presetBase, presetDrift, withPresetRenamed } from './saberModel';
 
@@ -198,11 +198,9 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
    * and the default style. With every chosen font in use already, the first one, named "Preset N".
    */
   const freshPreset = (m: SaberConfigModel) => {
-    const chosen = chosenFonts(m);
-    const used = new Set(m.presets.map((p) => splitFont(p.font).folder.toLowerCase()));
-    const unused = chosen.find((f) => !used.has(f.toLowerCase()));
-    const folder = unused ?? chosen[0] ?? '';
-    return { name: unused ? unused.replace(/_/g, ' ') : `Preset ${m.presets.length + 1}`, font: joinFont({ folder, extra: [], common: true }), track: '' };
+    const unused = fontsWithoutPreset(m)[0];
+    if (unused) return presetForFont(unused);
+    return { ...presetForFont(chosenFonts(m)[0] ?? ''), name: `Preset ${m.presets.length + 1}` };
   };
   // The saber itself needs a preset, so Live keeps one. Install's list may be emptied to start over: Build & Flash then
   // asks for at least one preset before it builds.
@@ -212,6 +210,17 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
     const at = presets.length ? curIx + 1 : 0;
     await stage((m) => { m.presets.splice(at, 0, freshPreset(m)); });
     setIx(at);
+  };
+  // A quick start for a batch of fonts: one preset for each font chosen on Install › Fonts that no preset is on yet,
+  // added at the end in the order the fonts were chosen, and the first of them selected.
+  const newFonts = inLive ? [] : fontsWithoutPreset(model);
+  const addPerFont = async () => {
+    if (locked || !newFonts.length) return;
+    const at = presets.length;
+    const n = newFonts.length;
+    await stage((m) => { Object.assign(m, withPresetPerFont(m)); });
+    setIx(at);
+    setNote({ tone: 'green', text: `Added ${n} preset${n === 1 ? '' : 's'} at the end of the list, one for each font from Install › Fonts that had no preset. Each is named after its font, with the default style.` });
   };
   const remove = async () => {
     setConfirmDelete(false);
@@ -350,6 +359,13 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
                   <button type="button" className="chip" style={{ marginLeft: 'auto' }} disabled={busy || presets.length <= minPresets} aria-label="Delete preset" title={presets.length <= minPresets ? (inLive ? 'The saber needs at least one preset' : 'No preset to delete') : 'Delete the selected preset'} onClick={() => setConfirmDelete(true)}><Icon name="trash" /></button>
                 </>}
           </div>
+          {!inLive && newFonts.length > 0 && !confirmDelete && (
+            <div className="row" style={{ padding: '0 14px 10px', gap: 6 }}>
+              <button type="button" className="btn sm ghost" style={{ width: '100%' }} disabled={busy} title={`One preset for each font chosen on Install › Fonts that no preset is on yet: ${newFonts.join(', ')}`} onClick={() => void addPerFont()}>
+                <span className="b"><span className="i"><Icon name="plus" />{newFonts.length === 1 ? 'Add a preset for the new font' : `Add a preset for each new font (${newFonts.length})`}</span></span>
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="panel" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Preset editor">

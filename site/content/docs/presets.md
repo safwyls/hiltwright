@@ -14,6 +14,8 @@ To change a saber that's already installed, with the saber plugged in, use [Live
 
 Pick a preset in the list on the left to change it, and use the arrows to move it up or down the list. **Add** puts a new preset after the current one, on a font you chose on [Fonts](fonts.html) that no preset uses yet, named after that font, with the `common` folder. When every chosen font is in use, **Add** takes the first one. **Duplicate** copies the current preset (the copy gets "copy" added to its name). The bin button at the end of that row deletes the current preset, and asks again with **Really delete** or **Cancel** first. You can delete every preset to start over, though Build & Flash asks for at least one before it builds. With an empty list the button reads **Add**.
 
+When you've chosen a batch of fonts on [Fonts](fonts.html), **Add a preset for each new font** under the list makes them all in one go: a preset at the end of the list for every chosen font that no preset is on yet, in the order you chose the fonts, each named after its font with the `common` folder and the default style. The count on the button says how many it will add, and the button goes away once every chosen font has a preset.
+
 ## A list for the next install
 
 Changes here are always kept in Hiltwright as a list for the next install, and they're never sent to the saber. A chip above the editor says "Staged for install", or "No changes yet". The page works the same whether the saber is plugged in, unplugged, or has its card out, and the page is never read-only for lack of a card.
