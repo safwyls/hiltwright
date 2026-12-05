@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList, packList } from './sharedLists';
 import { favouritesFirst, favouritesOnTop } from './favouritesFirst';
+import { stepFont } from './fontStep';
 import { PROPS, propFamily, SIMULATED_LOOKS, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, type LockupType, type LookDef } from '@hiltwright/core';
 import { BLADE_DIAMETERS, DEFAULT_SCENE, DemoScene, STRIP_DENSITIES, ledsFor, type BladeDiameter, type ControlMode, type Motion, type SceneSettings } from './demoScene';
 import { Icon } from './Icon';
@@ -166,13 +167,16 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
     const mine = ++loadSeq.current;
     setFontName(name); setSoundNote(null);
     setLoading({ done: 0, total: 0, what: 'reading' });
-    const off = api().sd.onReadFontProgress((p) => setLoading({ done: p.done, total: p.total, what: 'reading' }));
+    // Only the latest load says how far it has got: an earlier one still decoding would otherwise put its progress
+    // back after the latest has finished, and the font controls would stay disabled.
+    const progress = (p: { done: number; total: number; what: 'reading' | 'decoding' }) => { if (mine === loadSeq.current) setLoading(p); };
+    const off = api().sd.onReadFontProgress((p) => progress({ done: p.done, total: p.total, what: 'reading' }));
     try {
       const sounds = from.kind === 'pack' ? await api().packs.font(packId ?? fonts.find((f) => f.name === name)?.path ?? name) : await api().fontLibrary.readFont(name);
       off();
       const wasOn = engineRef.current?.isOn ?? false;
       engineRef.current?.dispose();
-      const eng = await FontEngine.load(sounds, (done, total) => setLoading({ done, total, what: 'decoding' }));
+      const eng = await FontEngine.load(sounds, (done, total) => progress({ done, total, what: 'decoding' }));
       if (mine !== loadSeq.current) { eng.dispose(); return; }
       engineRef.current?.dispose();
       eng.setVolume(volume);
@@ -606,12 +610,23 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
               {source && (
                 <div className="col" style={{ gap: 6 }}>
                   <div className="row between"><span className="label">Font</span>{engine && <span className="hint" style={{ fontSize: 11.5 }}>{engine.hasSmoothSwing ? 'SmoothSwing' : engine.hasPlainSwings ? 'Swing sounds, no SmoothSwing' : 'no swing sounds'}</span>}</div>
-                  <span className="input sans" style={{ height: 28, fontSize: 12 }}><span className="ellip">{(fontName && (libNames[fontName] ?? fontName)) || (fonts.length ? 'Pick a font' : 'No fonts here')}</span><span className="caret"><Icon name="down" /></span>
+                  <div className="row" style={{ gap: 6 }}>
+                  {(() => {
+                    // One press loads the font before or after this one in the list as shown, going round at the ends.
+                    const to = stepFont(fonts.map((f) => f.name), fontName, -1);
+                    return <button type="button" className="chip" style={{ height: 28, padding: '0 7px' }} disabled={!!loading || !to} aria-label="Previous font" title={to ? `Previous font: ${libNames[to] ?? to}` : 'Previous font'} onClick={() => to && void loadFont(to)}><Icon name="chev" style={{ transform: 'scaleX(-1)' }} /></button>;
+                  })()}
+                  <span className="input sans grow" style={{ height: 28, fontSize: 12, minWidth: 0 }}><span className="ellip">{(fontName && (libNames[fontName] ?? fontName)) || (fonts.length ? 'Pick a font' : 'No fonts here')}</span><span className="caret"><Icon name="down" /></span>
                     <Select value={fontName} aria-label="Sound font" disabled={!!loading} onChange={(e) => void loadFont(e.target.value)}><option value="">Pick a font</option>{(() => {
                       const opt = (f: { name: string }) => <option key={f.name} value={f.name}>{libNames[f.name] ?? f.name}</option>;
                       const favs = favFirst && source.kind === 'library' ? fonts.filter((f) => libFavs.has(f.name)) : [];
                       return favs.length ? [<optgroup key="fav" label="Favourites">{favs.map(opt)}</optgroup>, <optgroup key="rest" label="Other fonts">{fonts.filter((f) => !libFavs.has(f.name)).map(opt)}</optgroup>] : fonts.map(opt);
                     })()}</Select></span>
+                  {(() => {
+                    const to = stepFont(fonts.map((f) => f.name), fontName, 1);
+                    return <button type="button" className="chip" style={{ height: 28, padding: '0 7px' }} disabled={!!loading || !to} aria-label="Next font" title={to ? `Next font: ${libNames[to] ?? to}` : 'Next font'} onClick={() => to && void loadFont(to)}><Icon name="chev" /></button>;
+                  })()}
+                  </div>
                 </div>
               )}
               <label className="col" style={{ gap: 6 }}>

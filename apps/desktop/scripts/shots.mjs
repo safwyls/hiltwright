@@ -155,6 +155,15 @@ const reopen = (page) => `localStorage.setItem('hiltwright.fonts.favouritesFirst
 STATES['fonts-favourites-first'] = { page: 'fonts', js: run(`${reopen('fonts')} console.log('[shots] library list: ' + [...document.querySelectorAll('[aria-label="Font library"] .li b')].slice(0, 5).map((b) => b.textContent).join(', '));`) };
 STATES['demo-favourites-first'] = { page: 'demo', js: run(`${reopen('demo')} click('button', 'sound'); await sleep(800); click('button[role=combobox][aria-label="Sound font"]'); await sleep(500);
   console.log('[shots] demo fonts: ' + [...document.querySelectorAll('.sellist .selgroup, .sellist [role=option]')].slice(0, 7).map((e) => e.classList.contains('selgroup') ? '[' + e.firstChild.textContent + ']' : e.textContent).join(', '));`) };
+// The demo room's previous and next font buttons: Next twice, then Previous three times (round past the first font),
+// each press waiting for the font to load. The run log names the font after each press.
+STATES['demo-font-step'] = { page: 'demo', js: run(`try { click('button', 'sound'); await sleep(800);
+  const now = () => document.querySelector('button[role=combobox][aria-label="Sound font"]').closest('.input').querySelector('.ellip').textContent;
+  const press = async (label) => { const b = document.querySelector('button[aria-label="' + label + '"]'); for (let i = 0; i < 100 && b.disabled; i++) await sleep(200); b.click(); await sleep(300); for (let i = 0; i < 100 && b.disabled; i++) await sleep(200); return now(); };
+  for (let i = 0; i < 100 && document.querySelector('button[aria-label="Next font"]').disabled; i++) await sleep(200);
+  const seen = [now()];
+  for (const l of ['Next font', 'Next font', 'Previous font', 'Previous font', 'Previous font']) seen.push(l.split(' ')[0] + ' -> ' + await press(l));
+  console.log('[shots] font steps: ' + seen.join(' | ') + ' | next title: ' + document.querySelector('button[aria-label="Next font"]').title); } catch (e) { console.log('[shots] failed: ' + e.message); }`) };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }
