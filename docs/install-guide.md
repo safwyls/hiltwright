@@ -1,4 +1,4 @@
-# Hiltwright 0.3.0: install guide
+# Hiltwright 0.3.1-beta.2: install guide
 
 Hiltwright isn't signed yet, so Windows will warn you along the way. This guide takes you from the download to your first firmware install.
 
@@ -14,8 +14,8 @@ You need:
 
 ## 1 Download
 
-1. Open https://github.com/safwyls/hiltwright/releases/tag/v0.3.0
-2. Download `Hiltwright-0.3.0-setup.exe`.
+1. Open https://github.com/safwyls/hiltwright/releases/tag/v0.3.1-beta.2
+2. Download `Hiltwright-0.3.1-beta.2-setup.exe`.
 
 ## 2 Windows warnings when you run the installer
 
@@ -129,4 +129,4 @@ The browser warning and the **Unblock** step in section 2 are only for installer
 
 This guide is for Windows. The Mac disk images (Apple silicon and Intel) are on the same release and the [download page](https://www.hiltwright.com/download.html), and the release notes say how to open the app the first time, since macOS asks before it opens an unsigned app.
 
-Source for this build: https://github.com/safwyls/hiltwright/tree/v0.3.0
+Source for this build: https://github.com/safwyls/hiltwright/tree/v0.3.1-beta.2
