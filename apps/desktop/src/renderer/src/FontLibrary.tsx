@@ -175,16 +175,26 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   const bundles = useMemo(() => [...new Set(fonts.map((f) => f.meta.bundle?.trim()).filter((b): b is string => !!b))].sort(), [fonts]);
   const onChanged = (f: LibraryFont) => { setFonts((all) => all.map((x) => (x.folder === f.folder ? f : x))); };
   const hasFavourites = fonts.some((f) => f.meta.favourite);
-  // The heart shows at once; if the details file cannot be written, it goes back and the page says why.
-  const setFavourite = async (folder: string, on: boolean) => {
-    const mark = (v: boolean) => setFonts((all) => all.map((x) => {
-      if (x.folder !== folder) return x;
+  // The hearts show at once; a font whose details cannot be written goes back, and the page says how many and why.
+  // `folders`: only fonts whose heart changes, so going back never touches one that was already as asked.
+  const setFavourite = async (folders: string[], on: boolean) => {
+    if (!folders.length) return;
+    const mark = (v: boolean, which: Set<string>) => setFonts((all) => all.map((x) => {
+      if (!which.has(x.folder)) return x;
       const { favourite: _f, ...meta } = x.meta;
       return { ...x, meta: v ? { ...meta, favourite: true } : meta };
     }));
-    mark(on);
-    try { onChanged(await api().fontLibrary.setMeta(folder, { favourite: on })); }
-    catch (err) { mark(!on); setNote({ tone: 'red', text: `Could not ${on ? 'add the font to' : 'take the font off'} your favourites: ${cleanErr(err)}` }); }
+    mark(on, new Set(folders));
+    const failed: string[] = [];
+    let why = '';
+    for (const folder of folders) {
+      try { onChanged(await api().fontLibrary.setMeta(folder, { favourite: on })); }
+      catch (err) { failed.push(folder); why = cleanErr(err); }
+    }
+    if (!failed.length) return;
+    mark(!on, new Set(failed));
+    const what = folders.length === 1 ? 'the font' : `${failed.length} of ${folders.length} fonts`;
+    setNote({ tone: 'red', text: `Could not ${on ? `add ${what} to` : `take ${what} off`} your favourites: ${why}` });
   };
   const setLogo = async (maker: string) => { try { await people.setLogo(maker); } catch (err) { setNote({ tone: 'red', text: cleanErr(err) }); } };
   const clearLogo = async (maker: string) => { await people.clearLogo(maker); };
@@ -251,7 +261,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   });
   const row = (f: LibraryFont) => (
     <tr key={f.folder} className={isOn(f.folder) ? 'on' : ''} aria-selected={isOn(f.folder)} data-tour="library-row" onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }} onClick={(e) => clickRow(f.folder, e)} style={{ cursor: 'pointer' }}>
-      <td className="fit"><span className="row" style={{ gap: 8, minWidth: 0 }}><Heart font={f} onToggle={() => void setFavourite(f.folder, !f.meta.favourite)} /><span className="col" style={{ gap: 0, minWidth: 0 }}><span className="ellip" style={{ fontWeight: 600 }} title={f.meta.name}>{f.meta.name}</span>{(f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) || f.meta.maker) && <span className="hint ellip" style={{ fontSize: 11 }} title={f.meta.bundle}>{f.meta.maker && <span className="maker-sub">{f.meta.maker}{f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) ? ' · ' : ''}</span>}{f.meta.name !== f.folder && <span className="mono">{f.folder}</span>}{f.meta.name !== f.folder && groupBy !== 'bundle' && f.meta.bundle ? ' · ' : ''}{groupBy !== 'bundle' && f.meta.bundle}</span>}</span></span></td>
+      <td className="fit"><span className="row" style={{ gap: 8, minWidth: 0 }}><Heart font={f} onToggle={() => void setFavourite([f.folder], !f.meta.favourite)} /><span className="col" style={{ gap: 0, minWidth: 0 }}><span className="ellip" style={{ fontWeight: 600 }} title={f.meta.name}>{f.meta.name}</span>{(f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) || f.meta.maker) && <span className="hint ellip" style={{ fontSize: 11 }} title={f.meta.bundle}>{f.meta.maker && <span className="maker-sub">{f.meta.maker}{f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) ? ' · ' : ''}</span>}{f.meta.name !== f.folder && <span className="mono">{f.folder}</span>}{f.meta.name !== f.folder && groupBy !== 'bundle' && f.meta.bundle ? ' · ' : ''}{groupBy !== 'bundle' && f.meta.bundle}</span>}</span></span></td>
       <td className="dim col-maker">{f.meta.maker ? <span className="row" style={{ gap: 8 }}><ContributorLogo name={f.meta.maker} logo={people.logoFor(f.meta.maker)} size={20} /><span>{f.meta.maker}</span></span> : <span className="mute">—</span>}</td>
       <td className="dim small"><span style={{ display: 'block' }}>{TYPE[f.support.type]}{f.support.smoothSwing ? ' · SmoothSwing' : ''}</span><span className="hint" style={{ display: 'block', fontSize: 11 }}>{[f.support.special.length ? `${f.support.special.length} special` : null, f.support.tracks ? `${f.support.tracks} track${f.support.tracks === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || 'no extras'}</span></td>
       <td className="mono dim small nowrap">{mb(f.bytes)}</td>
@@ -400,8 +410,8 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
         </section>
       </div>
 
-      {multi ? <ManyFonts fonts={many} card={card} askCard={pick.ask} looking={looking} busy={busy} onCopy={(to) => void copyMany(many, to)} onRemove={() => void removeMany(many)} onExport={() => { setUnlock(null); setExporting({ folders: many.map((f) => f.folder), pass: '', again: '' }); }} onClear={clearMany} />
-        : sel ? <FontDetail key={sel.folder} font={sel} detail={detail} card={card} askCard={pick.ask} looking={looking} player={player} onSetLogo={(m) => void setLogo(m)} onClearLogo={(m) => void clearLogo(m)} onFavourite={() => void setFavourite(sel.folder, !sel.meta.favourite)} onDemo={onDemo} onChanged={onChanged} onExport={() => { setUnlock(null); setExporting({ folders: [sel.folder], pass: '', again: '' }); }} onRemoved={() => { player.stop(); void refresh(); }} />
+      {multi ? <ManyFonts fonts={many} card={card} askCard={pick.ask} looking={looking} busy={busy} onCopy={(to) => void copyMany(many, to)} onRemove={() => void removeMany(many)} onFavourite={(on) => void setFavourite(many.filter((f) => !!f.meta.favourite !== on).map((f) => f.folder), on)} onExport={() => { setUnlock(null); setExporting({ folders: many.map((f) => f.folder), pass: '', again: '' }); }} onClear={clearMany} />
+        : sel ? <FontDetail key={sel.folder} font={sel} detail={detail} card={card} askCard={pick.ask} looking={looking} player={player} onSetLogo={(m) => void setLogo(m)} onClearLogo={(m) => void clearLogo(m)} onFavourite={() => void setFavourite([sel.folder], !sel.meta.favourite)} onDemo={onDemo} onChanged={onChanged} onExport={() => { setUnlock(null); setExporting({ folders: [sel.folder], pass: '', again: '' }); }} onRemoved={() => { player.stop(); void refresh(); }} />
         : <section className="panel" data-tour="library-detail">{loaded ? <div className="pb hint">Pick a font to see and hear what is in it.</div> : <LoadingSpace text="Reading your fonts…" />}</section>}
     </div>
   );
@@ -419,11 +429,14 @@ function Heart({ font, onToggle }: { font: LibraryFont; onToggle: () => void }) 
 }
 
 /** Several fonts selected: what they are, and the actions that make sense for many (copy to the card, remove). */
-function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onExport, onClear }: {
+function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onFavourite, onExport, onClear }: {
   fonts: LibraryFont[]; card: CardInfo | null; askCard: boolean; looking: boolean; busy: boolean;
-  onCopy: (card: CardInfo) => void; onRemove: () => void; onExport: () => void; onClear: () => void;
+  onCopy: (card: CardInfo) => void; onRemove: () => void; onFavourite: (on: boolean) => void; onExport: () => void; onClear: () => void;
 }) {
   const n = fonts.length;
+  // Hearts every selected font; once they all are favourites, the same button takes the hearts off.
+  const favs = fonts.filter((f) => f.meta.favourite).length;
+  const allFav = favs === n;
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [askFs, setAskFs] = useState(false);
   // A changed selection is a new question: an open "are you sure" goes away.
@@ -438,7 +451,7 @@ function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onEx
   return (
     <section className="panel fill" aria-label="Selected fonts" data-tour="library-detail">
       <div className="ph">
-        <div className="col" style={{ gap: 2, minWidth: 0 }}><h2 className="ellip">{n} fonts selected</h2><span className="hint ellip">{mb(fonts.reduce((a, f) => a + f.bytes, 0))} in all</span></div>
+        <div className="col" style={{ gap: 2, minWidth: 0 }}><h2 className="ellip">{n} fonts selected</h2><span className="hint ellip">{mb(fonts.reduce((a, f) => a + f.bytes, 0))} in all{favs ? ` · ${allFav ? 'all' : favs} favourite${favs === 1 ? '' : 's'}` : ''}</span></div>
         <button type="button" className="chip" title="Go back to one font (Escape)" onClick={onClear}><Icon name="x" />Clear</button>
       </div>
       <div className="pb col scroll grow" style={{ gap: 12, overflowX: 'hidden' }}>
@@ -447,6 +460,7 @@ function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onEx
           {fonts.map((f) => (
             <div key={f.folder} className="li" style={{ minHeight: 36 }}>
               <span className="small grow ellip" title={f.folder}>{f.meta.name}</span>
+              {f.meta.favourite && <span className="heart on" role="img" aria-label="Favourite" title="One of your favourites" style={{ width: 18, height: 18 }}><Icon name="heart" style={{ width: 14, height: 14 }} /></span>}
               <span className="mono mute nowrap" style={{ fontSize: 11.5 }}>{mb(f.bytes)}</span>
             </div>
           ))}
@@ -458,6 +472,7 @@ function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onEx
         <div className="row wrap" style={{ gap: 8 }}>
           <button type="button" className="btn sm pri" style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '100%' }} disabled={!card || busy} title={card ? `Copy these fonts' folders onto the card at ${card.root}. A font already on the card is left as it is.` : askCard ? 'More than one ProffieOS card is in. Choose which one on Live › Card first.' : 'No ProffieOS card found. Put one in a reader, or share the saber’s card on Live › Card.'} onClick={() => copy(false)}><span className="b"><span className="i">{busy ? <Loader size="sm" /> : <Icon name="sd" />}<span className="ellip">{card ? `Copy ${n} to card ${card.root}` : looking ? 'Looking for a card…' : askCard ? 'Choose the card on Live › Card' : 'No card'}</span></span></span></button>
           <button type="button" className="btn sm ghost" disabled={busy} title="Save these fonts, with their names, makers and notes, as one compressed, encrypted file" onClick={onExport}><span className="b"><span className="i"><Icon name="import" />Export {n}…</span></span></button>
+          <button type="button" className="btn sm ghost" aria-pressed={allFav} title={allFav ? `Take the heart off all ${n} fonts` : favs ? `Heart the other ${n - favs === 1 ? 'font' : `${n - favs} fonts`} too, so all ${n} are favourites` : `Heart all ${n} fonts`} onClick={() => onFavourite(!allFav)}><span className="b"><span className="i"><Icon name="heart" style={allFav ? { fill: 'currentColor' } : undefined} />{allFav ? `Unfavourite ${n}` : `Favourite all ${n}`}</span></span></button>
           {confirmRemove
             ? <span className="row" style={{ gap: 8, marginLeft: 'auto' }}>
                 <button type="button" className="btn sm danger" disabled={busy} onClick={() => { setConfirmRemove(false); onRemove(); }}><span className="b"><span className="i"><Icon name="trash" />Yes, remove {n}</span></span></button>

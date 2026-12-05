@@ -133,6 +133,15 @@ STATES['library-favourite'] = { page: 'library', js: run(`${rowClick}
   const d = document.querySelector('[aria-label="Selected font"] button.heart');
   console.log('[shots] panel heart: ' + d.getAttribute('aria-label') + ', pressed ' + d.getAttribute('aria-pressed'));
 `) };
+// Five fonts selected, one of them already a favourite, and Favourite all pressed. As above, the second window size
+// starts from the first run's saved hearts, so it finds all five hearted and the button takes them off.
+STATES['library-favourite-many'] = { page: 'library', js: run(`${rowClick}
+  rowClick(0); await sleep(200); rowClick(4, { shiftKey: true }); await sleep(400);
+  const panel = '[aria-label="Selected fonts"]';
+  const state = () => document.querySelector(panel + ' .ph .hint').textContent + ' | ' + document.querySelectorAll('[data-tour="library-row"] button.heart[aria-pressed="true"]').length + ' hearts in the list';
+  const before = click(panel + ' button', 'favourite').textContent; await sleep(600);
+  console.log('[shots] pressed "' + before + '" -> button now "' + [...document.querySelectorAll(panel + ' button')].find((b) => /favourite/i.test(b.textContent)).textContent + '", ' + state());
+`) };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }
