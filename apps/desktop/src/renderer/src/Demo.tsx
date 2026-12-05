@@ -497,10 +497,23 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
 
   const room = scene.current;
 
+  // Without WebGL there is no room to drive, so the page says why instead of showing controls that do nothing.
+  if (failed) return (
+    <div className="dark" style={{ position: 'relative', flex: 1, minHeight: 0, margin: '-18px -24px', overflow: 'hidden', display: 'grid', placeItems: 'center', padding: 24 }}>
+      <div className="note red" role="alert" style={{ maxWidth: 520, background: 'color-mix(in srgb,var(--red) 7%,var(--bg1))' }}>
+        <Icon name="x" />
+        <span className="col" style={{ gap: 6 }}>
+          <b style={{ color: 'var(--text)' }}>The demo room needs WebGL, which isn't available on this computer.</b>
+          <span>WebGL is usually missing when the graphics driver is blocked or there's no graphics card to use, as in a virtual machine or WSL. The Styles page still shows each style's main colour.</span>
+          <span className="hint">{failed}</span>
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div className="dark" style={{ position: 'relative', flex: 1, minHeight: 0, margin: '-18px -24px', overflow: 'hidden' }}>
       <div ref={host} style={{ position: 'absolute', inset: 0, cursor: 'grab', touchAction: 'none' }} role="img" aria-label="A saber in a dark room. Drag to move the hand that holds it." />
-      {failed && <div className="note red" style={{ position: 'absolute', left: 20, top: 20, maxWidth: 420 }}><Icon name="x" /><span>The demo room needs WebGL, which is not available here. {failed}</span></div>}
 
       {/* The saber panel: what is on the blade, what it sounds like, what the saber around it does; the deck of things to do to it stays at the foot. */}
       <section className="panel" style={{ position: 'absolute', left: 20, top: 20, width: 340, maxHeight: 'calc(100% - 40px)', display: 'flex', flexDirection: 'column', background: 'color-mix(in srgb,var(--bg1) 92%,transparent)' }} aria-label="Saber" data-tour="demo-panel">
