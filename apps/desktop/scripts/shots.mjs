@@ -142,6 +142,19 @@ STATES['library-favourite-many'] = { page: 'library', js: run(`${rowClick}
   const before = click(panel + ' button', 'favourite').textContent; await sleep(600);
   console.log('[shots] pressed "' + before + '" -> button now "' + [...document.querySelectorAll(panel + ' button')].find((b) => /favourite/i.test(b.textContent)).textContent + '", ' + state());
 `) };
+// Favourites first (Settings › Font pickers): the switch pressed on Settings, and the font picker opened on Live ›
+// Presets and Install › Presets with the setting on. The fixture's favourites are Kylo Ren, Cal Kestis and Starkiller.
+const favSwitch = '[role=switch][aria-label="Show favourite fonts first"]';
+STATES['settings-favourites-first'] = { page: 'settings', js: run(`const before = document.querySelector('${favSwitch}').getAttribute('aria-checked'); click('${favSwitch}'); await sleep(300); console.log('[shots] favourites first: ' + before + ' -> ' + document.querySelector('${favSwitch}').getAttribute('aria-checked') + ', stored ' + localStorage.getItem('hiltwright.fonts.favouritesFirst'));`) };
+const pickerFavs = `localStorage.setItem('hiltwright.fonts.favouritesFirst', '1'); click('button[aria-label^="Sound font:"]'); for (let i = 0; i < 50 && !document.querySelector('[role=dialog] .li b'); i++) await sleep(200); await sleep(300);
+  console.log('[shots] picker: ' + [...document.querySelectorAll('[role=dialog] .listsec, [role=dialog] .li b')].slice(0, 9).map((e) => e.classList.contains('listsec') ? '[' + e.firstChild.textContent + ']' : e.textContent).join(', '));`;
+STATES['live-presets-favourites-first'] = { page: 'live-presets', js: run(pickerFavs) };
+STATES['presets-favourites-first'] = { page: 'presets', js: run(pickerFavs) };
+// Install › Fonts and the demo room read the setting when they open, so it is set and the page opened again.
+const reopen = (page) => `localStorage.setItem('hiltwright.fonts.favouritesFirst', '1'); window.hiltwrightGoto('fake:settings'); await sleep(600); window.hiltwrightGoto('fake:${page}'); await sleep(2500);`;
+STATES['fonts-favourites-first'] = { page: 'fonts', js: run(`${reopen('fonts')} console.log('[shots] library list: ' + [...document.querySelectorAll('[aria-label="Font library"] .li b')].slice(0, 5).map((b) => b.textContent).join(', '));`) };
+STATES['demo-favourites-first'] = { page: 'demo', js: run(`${reopen('demo')} click('button', 'sound'); await sleep(800); click('button[role=combobox][aria-label="Sound font"]'); await sleep(500);
+  console.log('[shots] demo fonts: ' + [...document.querySelectorAll('.sellist .selgroup, .sellist [role=option]')].slice(0, 7).map((e) => e.classList.contains('selgroup') ? '[' + e.firstChild.textContent + ']' : e.textContent).join(', '));`) };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }

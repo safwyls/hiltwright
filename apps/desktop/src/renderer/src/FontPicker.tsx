@@ -7,8 +7,9 @@ import { useMemo, useState } from 'react';
 import type { LibraryFont } from '../../shared/api';
 import { Icon } from './Icon';
 import { LoadingSpace } from './Loader';
-import { mb, useSoundPlayer } from './FontLibrary';
+import { FavouriteMark, mb, useSoundPlayer } from './FontLibrary';
 import { ContributorLogo, useContributors } from './credits';
+import { favouritesFirst, favouritesOnTop } from './favouritesFirst';
 
 const api = () => window.hiltwright;
 const TYPE: Record<LibraryFont['support']['type'], string> = { polyphonic: 'Polyphonic', monophonic: 'Monophonic', mixed: 'Mixed', unknown: 'Unknown' };
@@ -35,6 +36,8 @@ export function FontPicker({ fonts, loading, current, onCard, chosen, folders, o
   const [note, setNote] = useState<string | null>(null);
   const player = useSoundPlayer();
   const people = useContributors();
+  // Read when the picker opens: the setting is changed on Settings, never while a picker is open.
+  const [favFirst] = useState(() => favouritesFirst());
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return fonts.filter((f) => !needle || `${f.meta.name} ${f.meta.maker} ${f.meta.bundle ?? ''} ${f.folder} ${f.meta.notes} ${f.support.special.join(' ')}`.toLowerCase().includes(needle));
@@ -59,9 +62,14 @@ export function FontPicker({ fonts, loading, current, onCard, chosen, folders, o
   const others = [...new Set((folders ?? []).filter((x) => x && x.toLowerCase() !== 'common' && !inLibrary(x)))].filter((x) => !needle || x.toLowerCase().includes(needle));
   const typed = q.trim();
   const typedOk = !!onPickFolder && !!typed && !/[\\/;:*?"<>|]/.test(typed) && typed.toLowerCase() !== 'common' && !inLibrary(typed) && !others.some((x) => x.toLowerCase() === typed.toLowerCase());
+  // With favourites first (Settings), each group has its favourites at the top; on Live, where there are no chosen
+  // fonts, the favourites get a group of their own.
+  const ordered = favouritesOnTop(visible, favFirst);
   const groups: { title: string | null; list: LibraryFont[] }[] = chosen
-    ? [{ title: 'Chosen on Fonts', list: visible.filter(isChosen) }, { title: 'Rest of the library', list: visible.filter((f) => !isChosen(f)) }].filter((g) => g.list.length)
-    : [{ title: null, list: visible }];
+    ? [{ title: 'Chosen on Fonts', list: ordered.filter(isChosen) }, { title: 'Rest of the library', list: ordered.filter((f) => !isChosen(f)) }].filter((g) => g.list.length)
+    : favFirst && ordered.some((f) => f.meta.favourite)
+      ? [{ title: 'Favourites', list: ordered.filter((f) => f.meta.favourite) }, { title: 'Rest of the library', list: ordered.filter((f) => !f.meta.favourite) }].filter((g) => g.list.length)
+      : [{ title: null, list: ordered }];
 
   return (
     <div className="dialog-back" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
@@ -89,6 +97,7 @@ export function FontPicker({ fonts, loading, current, onCard, chosen, folders, o
                   <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
                     <span className="row" style={{ gap: 8, minWidth: 0 }}>
                       <b className="ellip" style={{ fontWeight: 600 }}>{f.meta.name}</b>
+                      {f.meta.favourite && <FavouriteMark />}
                       {f.meta.maker && <span className="hint ellip">by {f.meta.maker}{f.meta.bundle ? ` · ${f.meta.bundle}` : ''}</span>}
                     </span>
                     <span className="hint ellip">

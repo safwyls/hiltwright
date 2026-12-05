@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList, packList } from './sharedLists';
+import { favouritesFirst, favouritesOnTop } from './favouritesFirst';
 import { PROPS, propFamily, SIMULATED_LOOKS, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, type LockupType, type LookDef } from '@hiltwright/core';
 import { BLADE_DIAMETERS, DEFAULT_SCENE, DemoScene, STRIP_DENSITIES, ledsFor, type BladeDiameter, type ControlMode, type Motion, type SceneSettings } from './demoScene';
 import { Icon } from './Icon';
@@ -92,9 +93,13 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
   const [sources, setSources] = useState<Source[]>([]);
   // Library fonts go by their folder (what a preset names); the name the owner gave them is shown.
   const [libNames, setLibNames] = useState<Record<string, string>>({});
+  // With favourites first (Settings), the library's hearted fonts lead the list, in a group of their own.
+  const [favFirst] = useState(() => favouritesFirst());
+  const [libFavs, setLibFavs] = useState<Set<string>>(() => new Set());
   const libraryEntries = async (): Promise<FontEntry[]> => {
-    const list = await fontLibraryList.load();
+    const list = favouritesOnTop(await fontLibraryList.load(), favFirst);
     setLibNames(Object.fromEntries(list.map((f) => [f.folder, f.meta.name])));
+    setLibFavs(new Set(list.filter((f) => f.meta.favourite).map((f) => f.folder)));
     return list.map((f) => ({ name: f.folder, path: f.folder, report: f.report }));
   };
   const [source, setSource] = useState<Source | null>(null);
@@ -602,7 +607,11 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
                 <div className="col" style={{ gap: 6 }}>
                   <div className="row between"><span className="label">Font</span>{engine && <span className="hint" style={{ fontSize: 11.5 }}>{engine.hasSmoothSwing ? 'SmoothSwing' : engine.hasPlainSwings ? 'Swing sounds, no SmoothSwing' : 'no swing sounds'}</span>}</div>
                   <span className="input sans" style={{ height: 28, fontSize: 12 }}><span className="ellip">{(fontName && (libNames[fontName] ?? fontName)) || (fonts.length ? 'Pick a font' : 'No fonts here')}</span><span className="caret"><Icon name="down" /></span>
-                    <Select value={fontName} aria-label="Sound font" disabled={!!loading} onChange={(e) => void loadFont(e.target.value)}><option value="">Pick a font</option>{fonts.map((f) => <option key={f.name} value={f.name}>{libNames[f.name] ?? f.name}</option>)}</Select></span>
+                    <Select value={fontName} aria-label="Sound font" disabled={!!loading} onChange={(e) => void loadFont(e.target.value)}><option value="">Pick a font</option>{(() => {
+                      const opt = (f: { name: string }) => <option key={f.name} value={f.name}>{libNames[f.name] ?? f.name}</option>;
+                      const favs = favFirst && source.kind === 'library' ? fonts.filter((f) => libFavs.has(f.name)) : [];
+                      return favs.length ? [<optgroup key="fav" label="Favourites">{favs.map(opt)}</optgroup>, <optgroup key="rest" label="Other fonts">{fonts.filter((f) => !libFavs.has(f.name)).map(opt)}</optgroup>] : fonts.map(opt);
+                    })()}</Select></span>
                 </div>
               )}
               <label className="col" style={{ gap: 6 }}>

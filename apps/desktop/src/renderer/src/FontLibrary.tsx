@@ -417,6 +417,11 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   );
 }
 
+/** A small filled heart beside a favourite font's name, in lists where it cannot be changed. */
+export function FavouriteMark() {
+  return <span className="heart on" role="img" aria-label="Favourite" title="One of your favourites" style={{ width: 18, height: 18 }}><Icon name="heart" style={{ width: 14, height: 14 }} /></span>;
+}
+
 /** The heart that makes a font a favourite. Its label stays the same; whether the font is one is its pressed state. */
 function Heart({ font, onToggle }: { font: LibraryFont; onToggle: () => void }) {
   const on = !!font.meta.favourite;
@@ -460,7 +465,7 @@ function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onFa
           {fonts.map((f) => (
             <div key={f.folder} className="li" style={{ minHeight: 36 }}>
               <span className="small grow ellip" title={f.folder}>{f.meta.name}</span>
-              {f.meta.favourite && <span className="heart on" role="img" aria-label="Favourite" title="One of your favourites" style={{ width: 18, height: 18 }}><Icon name="heart" style={{ width: 14, height: 14 }} /></span>}
+              {f.meta.favourite && <FavouriteMark />}
               <span className="mono mute nowrap" style={{ fontSize: 11.5 }}>{mb(f.bytes)}</span>
             </div>
           ))}
