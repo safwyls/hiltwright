@@ -1,4 +1,4 @@
-# Hiltwright 0.2.0: install guide
+# Hiltwright 0.3.0: install guide
 
 Hiltwright isn't signed yet, so Windows will warn you along the way. This guide takes you from the download to your first firmware install.
 
@@ -14,8 +14,8 @@ You need:
 
 ## 1 Download
 
-1. Open https://github.com/safwyls/hiltwright/releases/tag/v0.2.0
-2. Download `Hiltwright-0.2.0-setup.exe`.
+1. Open https://github.com/safwyls/hiltwright/releases/tag/v0.3.0
+2. Download `Hiltwright-0.3.0-setup.exe`.
 
 ## 2 Windows warnings when you run the installer
 
@@ -104,9 +104,11 @@ Unsigned files are sometimes flagged by mistake. If Defender or another antiviru
 
 ## 7 Newer versions
 
-0.2.0-beta.1 and 0.2.0-beta.2 can't update themselves. If you're on either, install 0.2.0 by hand, once: download the installer and run it, as in sections 1 and 2. The new version installs over the old one, and your sabers, styles, fonts and backups are kept.
+0.2.0-beta.1 and 0.2.0-beta.2 can't update themselves. If you're on either, install the latest version by hand, once: download the installer and run it, as in sections 1 and 2. The new version installs over the old one, and your sabers, styles, fonts and backups are kept.
 
-From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself. A beta is offered the newest release, beta or full, and from 0.2.0 on, Hiltwright is offered only full releases:
+A beta is offered the newest release, beta or full, and from 0.2.0 on, Hiltwright is offered only full releases. From 0.3.0, the **Get beta updates** switch on the Settings page chooses: with the switch on, Hiltwright is offered betas too, and with it off, full releases only.
+
+From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself:
 
 - A little after Hiltwright starts, and every few hours while it's open, it asks GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page).
 - When a newer version is out, a small chip under the version in the sidebar says "Version ... is available". Nothing is downloaded yet.
@@ -127,4 +129,4 @@ The browser warning and the **Unblock** step in section 2 are only for installer
 
 This guide is for Windows. The Mac disk images (Apple silicon and Intel) are on the same release and the [download page](https://www.hiltwright.com/download.html), and the release notes say how to open the app the first time, since macOS asks before it opens an unsigned app.
 
-Source for this build: https://github.com/safwyls/hiltwright/tree/v0.2.0
+Source for this build: https://github.com/safwyls/hiltwright/tree/v0.3.0

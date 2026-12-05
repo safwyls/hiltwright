@@ -21,7 +21,11 @@ With no fonts yet, the table says: "No fonts yet. Add a font package as you down
 
 ## The font list
 
-Each row shows the font's name, its maker with a logo, what it supports, its size and its status. Use **Search fonts** to find one, the filter buttons **Polyphonic**, **SmoothSwing** and **Has tracks** to narrow the list, and **All**, **By maker** and **By bundle** to group it. A bundle is a set of fonts a maker released together, and in a group heading, **Set maker for all** gives every font in the bundle the same maker.
+Each row shows the font's name, its maker with a logo, what it supports, its size and its status. Use **Search fonts** to find one, the filter buttons **Favourites**, **Polyphonic**, **SmoothSwing** and **Has tracks** to narrow the list, and **All**, **By maker** and **By bundle** to group it. A bundle is a set of fonts a maker released together, and in a group heading, **Set maker for all** gives every font in the bundle the same maker.
+
+### Favourites
+
+Press the heart on a row, or beside the font's name in the panel on the right, to make the font a favourite. A red, filled heart means the font is a favourite, and pressing the heart again takes it off. **Favourites** narrows the list to the fonts you've hearted. With several fonts selected (Ctrl+click, Shift+click or Ctrl+A), **Favourite all** hearts every one of them. Favourites are kept with the library's details, so they travel with a library you export, and **Show favourite fonts first** on the [Settings page](settings.html#settings) puts them at the top wherever you choose a font.
 
 ### What "supports" means
 

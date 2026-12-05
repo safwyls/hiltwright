@@ -6,7 +6,7 @@ order: 3
 ---
 ## What does early access mean?
 
-Hiltwright 0.2.0 is out of beta and in early access. It's ready for early adopters, and we'd encourage you to use it on your own sabers, with the firmware backup before every install as your safety net. It may still have bugs, and some corners still need polish, so if something breaks or feels off, please tell us (see the last question), since that's how it gets fixed.
+Hiltwright is out of beta and in early access. It's ready for early adopters, and we'd encourage you to use it on your own sabers, with the firmware backup before every install as your safety net. It may still have bugs, and some corners still need polish, so if something breaks or feels off, please tell us (see the last question), since that's how it gets fixed.
 
 ## Which boards and systems does it support?
 
@@ -32,7 +32,7 @@ An install or a put back doesn't touch the presets and fonts on the SD card. Whe
 
 Hiltwright reaches the internet for three things. The first-run setup downloads the compiler tools and the ProffieOS source from GitHub and from the ProffieOS author's package index. The first install downloads a small bootloader driver from the ProffieOS author, and Windows asks you once to approve it.
 
-Versions from 0.2.0-beta.3 on also look for a newer Hiltwright: a little after they start, and every few hours, they ask GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). From 0.2.0, a copy is offered only the next full release, never a beta. A new version is only downloaded when you press **Download**, and only installed when you press **Restart to update**. To stop the checks, turn **Check for updates when Hiltwright starts** off on the [About page](settings.html#about); **Check now** still works.
+Versions from 0.2.0-beta.3 on also look for a newer Hiltwright: a little after they start, and every few hours, they ask GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). From 0.2.0, a copy is offered only the next full release, never a beta, unless you turn on **Get beta updates** on the [Settings page](settings.html#settings) (from 0.3.0). A new version is only downloaded when you press **Download**, and only installed when you press **Restart to update**. To stop the checks, turn **Check for updates when Hiltwright starts** off on the [About page](settings.html#about); **Check now** still works.
 
 **Save diagnostics** writes a file on your computer and sends nothing, and you attach the file to a report yourself. Style code, fonts, hilt models and backups are never put in the file, your user name and computer name are replaced, and serial numbers show only their last four characters.
 

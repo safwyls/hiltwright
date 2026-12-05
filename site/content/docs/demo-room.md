@@ -21,7 +21,7 @@ The panel on the left has four tabs: **Blade**, **Sound**, **Saber** and **Help*
 
 Fonts on an SD card aren't a source here. Reading a whole card froze the room for a long time when we tried it, so the room uses the library instead. If you have no fonts yet, the tab says "No fonts to hand. Add a font folder to the Font library to hear it here." The **Add a font folder** link starts the add.
 
-Pick a font and Hiltwright reads and decodes its sounds. Once the font is ready, the room shows whether the font has SmoothSwing, plain swing sounds, or no swing sounds, and a **Volume** slider sits below. If a very large font is trimmed, a note says how many files were left out to stay under the memory cap.
+The arrow buttons on either side of the font list, **Previous font** and **Next font**, step through your fonts with one click each, and they wrap round at the ends of the list. Pick a font and Hiltwright reads and decodes its sounds. Once the font is ready, the room shows whether the font has SmoothSwing, plain swing sounds, or no swing sounds, and a **Volume** slider sits below. If a very large font is trimmed, a note says how many files were left out to stay under the memory cap.
 
 ### From your saber
 

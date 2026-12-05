@@ -1,6 +1,6 @@
 ---
 title: Settings and About
-summary: Pick the app's theme, and see the version, the license, the source and updates.
+summary: Pick the app's theme, favourites first and beta updates, and see the version, the license, the source and updates.
 section: Tools
 order: 1
 ---
@@ -14,6 +14,11 @@ Settings has a **Theme** panel, and choosing one of the themes changes how every
 
 ![The Settings page with its themes](shots/clean-48.png)
 
+Below the themes are two switches:
+
+- **Show favourite fonts first** puts the fonts you've hearted in the [Font library](font-library.html) at the top wherever you choose a font: a preset's font picker, the library list on Install › Fonts, and the demo room. The switch is off unless you turn it on.
+- **Get beta updates** chooses which updates you're offered. With the switch on, Hiltwright offers the newest version, beta or full release; with it off, full releases only. Betas are early versions with the newest features, and they can have rough edges. Turning betas off never takes you back to an older version: you get the next full release newer than the one you have. Until you choose, a beta copy gets betas and a full-release copy doesn't.
+
 ## About
 
 The **About** page shows the version you're running and the license: GPL-3.0-or-later. The About page has **Show the licence** and **Show the third-party notices** buttons, plus **Open the source**, which opens the source code of this exact build on GitHub. The page also says that Hiltwright's own styles were composed from ProffieOS building blocks, taking ideas only from public style descriptions.
@@ -24,7 +29,7 @@ The version is also at the bottom right of the window, in the bar along the bott
 
 ### Updates
 
-Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page. 0.2.0-beta.1 has none, and the one in 0.2.0-beta.2 can't check, so if you're on either, install 0.2.0 by hand once, over the old one. A beta copy is offered the newest release, beta or full; from 0.2.0 on, a copy is offered only full releases.
+Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page. 0.2.0-beta.1 has none, and the one in 0.2.0-beta.2 can't check, so if you're on either, install the latest version by hand once, over the old one. A beta copy is offered the newest release, beta or full; from 0.2.0 on, a copy is offered only full releases, unless you turn on **Get beta updates** on the Settings page (from 0.3.0).
 
 - **Check for updates when Hiltwright starts** is on unless you turn it off. With the setting on, Hiltwright asks GitHub for its list of releases a little after it starts, and every few hours while it's open. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). A check that fails by itself says nothing, and being offline isn't an error.
 - **Check now** checks right away, whether the setting is on or off, and says what it found: "You have the latest version", or "Could not check:" and why.
