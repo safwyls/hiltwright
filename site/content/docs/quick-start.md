@@ -10,7 +10,7 @@ This page walks a first saber from start to finish, and each step links to the p
 
 - A Proffieboard V2.2 or V3, in your hilt or on the bench.
 - A USB data cable. Some cables only charge, so if Hiltwright doesn't find anything, try another cable.
-- The saber's SD card and a card reader for your computer. Fonts go on the card, and we recommend a card reader since it's about 30 times faster than the saber's own USB. Without a reader the saber can share its card over USB, but it's slow.
+- The saber's SD card and a card reader for your computer. Fonts go on the card, and we recommend a card reader since it's about 30 times faster than the saber's own USB. Without a reader your computer can borrow the saber's card over USB, but it's slow.
 - Your installer's wiring notes. You'll check every data pin and power pin against them, and it's worth taking your time here: a wrong power pin can damage hardware.
 - Hiltwright installed. If Windows blocks it, read the [install guide](install.html) first, especially the Smart App Control section.
 

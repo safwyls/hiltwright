@@ -194,7 +194,7 @@ export const TOUR: TourChapter[] = [
         target: 'card-trip',
         text: [
           'Take the SD card out of the saber and put it in a card reader: it is found by itself. "Prepare the card" copies the fonts it lacks, puts on the voice pack and readies it for your preset list.',
-          'Sharing the card over the saber\'s USB works too, but is about 30 times slower.',
+          'Borrowing the card over the saber\'s USB works too, but is about 30 times slower.',
         ],
       },
       {
@@ -289,8 +289,8 @@ export const TOUR: TourChapter[] = [
         title: 'A small fix on the card',
         target: 'fonts-card',
         text: [
-          '"Share the saber\'s card" lends the card over the USB cable for a small fix, such as one font. Sharing is slow: a card reader is about 30 times faster.',
-          'The card shown is the one this computer can see, shared or in a reader.',
+          '"Borrow the saber\'s card" has the saber lend its card over the USB cable, for a small fix such as one font. Borrowing is slow: a card reader is about 30 times faster.',
+          'The card shown is the one this computer can see, borrowed or in a reader.',
         ],
       },
       {

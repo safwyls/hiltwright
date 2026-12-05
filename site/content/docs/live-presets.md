@@ -20,7 +20,7 @@ Every control is off, with a note, when:
 
 - the saber isn't plugged in. The page shows the saber's presets as last read with the card in (a connect with the card out doesn't replace them, since the saber then reports only its firmware's own list), and says "Plug (saber) in to change it";
 - the saber can't read its card. Presets are saved on the SD card, so the note says "has no readable SD card". Put the card back and reconnect;
-- the card is shared with your computer. The chip says "Card shared", so give the card back on [Live › Card](fonts-and-sd.html) first.
+- your computer is borrowing the card. The chip says "Card borrowed", so give the card back on [Live › Card](fonts-and-sd.html) first.
 
 ## What you can change
 

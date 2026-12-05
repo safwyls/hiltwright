@@ -149,7 +149,7 @@ const WAIT_FOR: [WorkKind, string][] = [
   ['driver', 'Wait for the driver install to finish, then restart to update.'],
   ['build', 'Wait for the build to finish, then restart to update.'],
   ['copy', 'Wait for the copy to the card to finish, then restart to update.'],
-  ['share', "Wait for the saber's card to be shared or given back, then restart to update."],
+  ['share', "Wait for the saber's card to be borrowed or given back, then restart to update."],
   ['setup', 'Wait for the build tools to finish installing, then restart to update.'],
 ];
 const GIVE_CARD_BACK = "Give the saber's card back on Live › Card first, then restart to update.";

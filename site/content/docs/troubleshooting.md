@@ -80,15 +80,15 @@ An install only goes to the saber you picked in the [Armory](armory.html), so if
 
 If Build & Flash or Install › Presets says "(saber) has changed since this list was made", the saber's presets were changed after you started your list (for example on Live › Presets), and installing your list would replace those changes. On [Presets](presets.html), choose **Bring in the saber's presets** (your list is kept as a preset set first) or **Keep my list**.
 
-## The card will not share, or will not give back
+## The card can't be borrowed, or won't go back
 
-On Live › Card, **Share the saber's card** makes the card appear as a drive on the computer. The drive can take 10 to 30 seconds to show up, and copying over it is slow, since the saber's USB runs at USB 1.1 speed (about 30 times slower than a card reader). For anything more than a small fix, we recommend taking the card out and using a card reader. While Hiltwright waits for the drive, **Keep waiting** looks again, for up to three minutes. The blade goes off and sound stops until you give the card back.
+On Live › Card, **Borrow the saber's card** makes the card appear as a drive on the computer. The drive can take 10 to 30 seconds to show up, and copying over it is slow, since the saber's USB runs at USB 1.1 speed (about 30 times slower than a card reader). For anything more than a small fix, we recommend taking the card out and using a card reader. While Hiltwright waits for the drive, **Keep waiting** looks again, for up to three minutes. The blade goes off and sound stops until you give the card back.
 
 **Give the card back** is sometimes refused while File Explorer has the card open, so close that window and try again (the second try usually works). If Hiltwright can't tell which drive is the saber's card, Hiltwright asks you to use **Safely Remove** in Windows, then press **Give the card back** again.
 
-A shared card blocks other work on purpose, since the saber saves its settings on the card. Changes on Live › Presets, "Use it in" on the Styles page, and installs all wait until the card is back, so give the card back first.
+A borrowed card blocks other work on purpose, since the saber saves its settings on the card. Changes on Live › Presets, "Use it in" on the Styles page, and installs all wait until the card is back, so give the card back first.
 
-If the page says the firmware can't share the card over USB, the saber needs Hiltwright firmware. Build and install Hiltwright firmware, or put the card in a reader.
+If the page says the firmware can't lend its card over USB, the saber needs Hiltwright firmware. Build and install Hiltwright firmware, or put the card in a reader.
 
 ## The saber says "font directory not found"
 

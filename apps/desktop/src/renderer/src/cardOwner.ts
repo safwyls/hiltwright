@@ -41,5 +41,5 @@ export function saberCardIn(cards: CardInfo[], saber: SaberRecord | null, sabers
 
 /** What to say about how the card is known to be the saber's. */
 export function ownedByText(by: OwnedBy): string {
-  return by === 'shared' ? 'shared by the saber' : by === 'linked' ? 'its own card' : 'its presets match';
+  return by === 'shared' ? 'lent by the saber' : by === 'linked' ? 'its own card' : 'its presets match';
 }

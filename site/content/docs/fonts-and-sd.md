@@ -1,6 +1,6 @@
 ---
 title: Card
-summary: Fix the saber's SD card without a new install. Share the card over the saber's USB, check the card's fonts, and add a font or the voice pack.
+summary: Fix the saber's SD card without a new install. Borrow the card over the saber's USB, check the card's fonts, and add a font or the voice pack.
 section: Live
 order: 3
 ---
@@ -12,19 +12,19 @@ For a full set-up we recommend a card reader instead, since the trip on Install 
 
 **Card reader.** Put the card in a card reader and Hiltwright finds the card. Copying through a reader is about 30 times faster than over the saber's USB link.
 
-**Share the saber's card.** With the saber plugged in, press **Share the saber's card**. The saber lets go of its card and Windows shows the card as a drive. The blade goes off and sound stops until you give the card back.
+**Borrow the saber's card.** With the saber plugged in, press **Borrow the saber's card**. The saber lends its card to your computer, and Windows shows the card as a drive. The blade goes off and sound stops until you give the card back.
 
-> **Note:** The saber's own USB is slow (USB 1.1 speed). In our test, one font took about 4 seconds through a card reader and about 120 seconds over the saber's USB, and listing the card can take 10 to 30 seconds. Before you start, the page shows how long a typical 40 MB font would take each way. Sharing is fine for a small fix, but for anything more we recommend a card reader.
+> **Note:** The saber's own USB is slow (USB 1.1 speed). In our test, one font took about 4 seconds through a card reader and about 120 seconds over the saber's USB, and listing the card can take 10 to 30 seconds. Before you start, the page shows how long a typical 40 MB font would take each way. Borrowing is fine for a small fix, but for anything more we recommend a card reader.
 
-### What sharing looks like
+### What borrowing looks like
 
 1. "Asking the saber…" The saber lets go of its card once any sound has stopped, which can take several seconds.
 2. "Waiting for the drive…" Windows opens the card as a drive, and on a large card this can take a minute or two. Hiltwright keeps looking for up to 3 min and shows the time so far. When we tested on a V3, the drive appeared after 9 s.
 3. The card appears with a heading such as "ProffieOS card at E: (label): (saber)'s own card".
 
-**Cancel** stops waiting and gives the card back. If the 3 minutes pass, the card stays shared and nothing is taken back for you. Press **Look again** if a drive window has opened since, otherwise press **Keep waiting** or **Give the card back**.
+**Cancel** stops waiting and gives the card back. If the 3 minutes pass, the card stays borrowed and nothing is given back for you. Press **Look again** if a drive window has opened since, otherwise press **Keep waiting** or **Give the card back**.
 
-While the card is shared:
+While the card is borrowed:
 
 - The saber can't play.
 - Preset changes and installs are blocked, and [Live › Presets](live-presets.html) and Build & Flash tell you to give the card back first.
@@ -34,9 +34,9 @@ Press **Give the card back** here when you're done. Careful not to just unplug t
 
 > **Warning:** If Windows won't let go of the drive, giving the card back can be refused. We've seen this happen when File Explorer had the card open, so close any File Explorer windows showing the card, then press **Give the card back** again.
 
-If Hiltwright can't tell which drive is the saber's card, Hiltwright asks you to use Safely Remove in Windows for that drive, then press **Give the card back** again. If the connection drops while the card is shared, reconnect the saber to give the card back.
+If Hiltwright can't tell which drive is the saber's card, Hiltwright asks you to use Safely Remove in Windows for that drive, then press **Give the card back** again. If the connection drops while the card is borrowed, reconnect the saber to give the card back.
 
-Sharing is also the slow fallback for a full install if you don't have a card reader. Share the card on Install › [Card](card.html), which gets the card ready the same way as a card in a reader.
+Borrowing is also the slow fallback for a full install if you don't have a card reader. Borrow the card on Install › [Card](card.html), which gets the card ready the same way as a card in a reader.
 
 ## The card status line
 
@@ -44,7 +44,7 @@ The line under the heading shows free and total space, the number of fonts and t
 
 Hiltwright writes only to the card it read. A card put in, taken out, or swapped for another in the same reader is noticed within a few seconds, and a drive that's slow to answer (such as a card the saber is still opening) is checked again about a minute later. If a copy or the voice pack is asked for just as a card is swapped, Hiltwright refuses with "The card in E: is not the one Hiltwright read. Look again." and nothing is written to the other card.
 
-Below the status line, Hiltwright says whose card this is. A card the saber shares over USB is remembered as that saber's by the card's serial number, so the same card in a card reader is known too. A card that holds the presets a saber last reported is taken to be that saber's. The saber saves its presets to two files in turn, `presets.ini` and `presets.tmp`, and Hiltwright reads the list the saber would load (the newer good save). If Hiltwright can't tell which list that is, Hiltwright doesn't guess. To be sure, press **This is (saber)'s card**, and **Not (saber)'s card** undoes that. The saber's own card is chosen first when several are in, and Build & Flash checks it there.
+Below the status line, Hiltwright says whose card this is. A card the saber lends over USB is remembered as that saber's by the card's serial number, so the same card in a card reader is known too. A card that holds the presets a saber last reported is taken to be that saber's. The saber saves its presets to two files in turn, `presets.ini` and `presets.tmp`, and Hiltwright reads the list the saber would load (the newer good save). If Hiltwright can't tell which list that is, Hiltwright doesn't guess. To be sure, press **This is (saber)'s card**, and **Not (saber)'s card** undoes that. The saber's own card is chosen first when several are in, and Build & Flash checks it there.
 
 Headings tell you what Hiltwright found:
 

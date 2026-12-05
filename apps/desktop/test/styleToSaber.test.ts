@@ -155,7 +155,7 @@ describe('ST6: messages match the situation', () => {
       expect(plan).toEqual({ kind: 'blocked', reason: locked });
       const w = putInWords(plan, names);
       expect(w.enabled).toBe(false);
-      expect(w.hint).toMatch(locked === 'no-card' ? /no readable SD card/ : /shared with this computer/);
+      expect(w.hint).toMatch(locked === 'no-card' ? /no readable SD card/ : /borrowed by this computer/);
       expect(modelAfterPutIn(model, plan, ember, 1, 1)).toBeNull();
     }
   });

@@ -22,7 +22,7 @@ The saber saves these settings itself once its speaker goes quiet, so the settin
 
 **Ignite**, **Retract**, **Clash**, **Blast**, **Force** and **Stab** send the same triggers the buttons and motion sensors send. Clash, Blast, Force and Stab only work while the blade is lit. Careful not to ignite the blade near anything breakable!
 
-> **Note:** The saber keeps its settings, and plays its effects, from its SD card. While the card is shared with the computer, the sliders and effects are off and an amber note tells you to give the card back on [Live › Card](fonts-and-sd.html) first.
+> **Note:** The saber keeps its settings, and plays its effects, from its SD card. While the computer is borrowing the card, the sliders and effects are off and an amber note tells you to give the card back on [Live › Card](fonts-and-sd.html) first.
 
 ## The console
 
@@ -51,7 +51,7 @@ The result shows on the **Build & Flash** page and says one of:
 - That a preset does not use the `common` folder, so the saber will say "voice pack not found" on it. Turn on **Also use common sounds** for that preset on the Presets page.
 - "Hiltwright could not check the voice pack on this card", with the reason. That doesn't mean the voice pack is missing.
 
-The check is skipped while the card is shared with the computer.
+The check is skipped while the computer is borrowing the card.
 
 ## Save diagnostics
 

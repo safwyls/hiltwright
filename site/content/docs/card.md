@@ -6,7 +6,7 @@ order: 4
 ---
 Step 4 is Card, which gets the saber's SD card ready for the next flash: the fonts the card should carry, its voice pack, and the presets file when a new preset list is waiting. This page works on the saber picked in the [Armory](armory.html), plugged in or not.
 
-The same page is under Live as [Live › Card](fonts-and-sd.html), for a quick fix on a saber that's already flashed. Everything that page does, this one does too (the fonts on the card with their checks, **Preset fonts**, **Add a font**, the tracks, changing the voice, and sharing the card over USB), and this page adds the trip below.
+The same page is under Live as [Live › Card](fonts-and-sd.html), for a quick fix on a saber that's already flashed. Everything that page does, this one does too (the fonts on the card with their checks, **Preset fonts**, **Add a font**, the tracks, changing the voice, and borrowing the card over USB), and this page adds the trip below.
 
 ## The card, in one trip
 
@@ -34,6 +34,6 @@ Whatever the voice pack replaces is kept on this computer, and the note says whe
 
 Hiltwright writes only to the card it read. If you swap the card in the reader for another one (another saber's, say) before the work is done, Hiltwright stops and says "The card in E: is not the one Hiltwright read. Look again." Nothing is copied to the other card, and that card's presets file stays. Hiltwright also notices the swap by itself within a few seconds and reads the new card.
 
-> **Note:** No card reader? With the saber plugged in, press **Share the saber's card**, and the trip then works on the shared card the same way, just much slower. Give the card back before you flash.
+> **Note:** No card reader? With the saber plugged in, press **Borrow the saber's card**, and the trip then works on the borrowed card the same way, just much slower. Give the card back before you flash.
 
 Next: [Build & Flash](build-and-install.html).

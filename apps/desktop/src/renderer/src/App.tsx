@@ -593,7 +593,7 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
                     {fact('play', 'Playing', playing ? `Preset ${info.currentPreset! + 1} · ${playing.name.replace(/\s*\n\s*/g, ' ') || playing.font}` : 'Preset not known')}
                     {fact('presets', 'Presets', `${info.presets.length} presets on the card`)}
                     {fact('battery', 'Battery', `Battery ${batteryLabel(info.battery)}`)}
-                    {fact('sd', 'Card', info.sdMissing ? 'Card not readable' : board.card.shared ? 'Card shared here' : 'Card in the saber')}
+                    {fact('sd', 'Card', info.sdMissing ? 'Card not readable' : board.card.shared ? 'Card borrowed by this computer' : 'Card in the saber')}
                   </div>
                 )}
                 {ws.live

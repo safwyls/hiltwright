@@ -182,7 +182,7 @@ describe('the words of the tour', () => {
 
   it('covers what confuses newcomers', () => {
     const all = steps.map((s) => [s.title, ...s.text].join(' ')).join(' ');
-    for (const must of ['Live on the saber', 'staged', 'Queued', 'Needs a build', 'On the saber', 'card reader', 'Share the saber', 'TeensySF', 'backup', 'Put back', 'Simple', 'Full', 'approximate', 'Save diagnostics', 'Space', 'Example', 'nothing is sent']) {
+    for (const must of ['Live on the saber', 'staged', 'Queued', 'Needs a build', 'On the saber', 'card reader', 'Borrow the saber', 'TeensySF', 'backup', 'Put back', 'Simple', 'Full', 'approximate', 'Save diagnostics', 'Space', 'Example', 'nothing is sent']) {
       expect(all.toLowerCase().includes(must.toLowerCase()), must).toBe(true);
     }
   });
@@ -278,7 +278,7 @@ describe('nothing reaches a real saber during the tour', () => {
       expect(saves.at(-1)).toEqual({ kind: 'failed', what: 'Select preset 2', error: TOUR_REFUSAL });
     } finally { setTourLock(false); }
     expect(() => assertMaySend('set_preset 2')).not.toThrow();
-    expect(operationRefusal(true, 'Hote')).toMatch(/card is shared/);
+    expect(operationRefusal(true, 'Hote')).toMatch(/card is borrowed/);
     expect(operationRefusal(false, 'Hote')).toBeNull();
   });
 

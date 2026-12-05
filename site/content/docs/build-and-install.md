@@ -54,7 +54,7 @@ Read the notes under the steps, which can include:
 - **Staged presets.** Staged presets replace the saber's presets once the new firmware is on and checked, and a snapshot is kept first. If the saber's firmware already has the staged presets, press **Use the staged presets** to put them on with one restart and no install. With the saber's card in a card reader, the trip on [Card](card.html) removes the card's old presets file there, so put the card back in the saber before you use it. Unless that trip removed the file for this list, the saber removes the file itself and restarts once more. The presets count as installed only when the saber then reports the same names, fonts and tracks. With the card out and not in a reader, the presets stay staged until the card is back.
 - **The saber changed since your list was made.** The same warning as on [Presets](presets.html) is repeated here, with the number of presets that differ. Installing replaces those changes, so go to Presets to bring the saber's presets in, or keep your list.
 - **A different saber is plugged in.** Install refuses while a saber other than the one you picked in the Armory is plugged in, so unplug that saber or pick it.
-- **Shared card.** Give the saber's card back on [Card](card.html) or [Live › Card](fonts-and-sd.html) first, since an install restarts the saber and your computer must not be holding the card.
+- **Borrowed card.** Give the saber's card back on [Card](card.html) or [Live › Card](fonts-and-sd.html) first, since an install restarts the saber and your computer must not be holding the card.
 
 ## Flash, with a backup first
 

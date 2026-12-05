@@ -82,7 +82,7 @@ What happens depends on the saber:
 - **Presets are staged.** The style goes into the staged list and reaches the saber with the next install.
 - **Already in.** The button says **Already in** the preset and is disabled, since that preset already uses this style on that blade, with these colors. Choose another preset or blade, or try other colors.
 
-The button is also disabled when the saber is plugged in but can't take a write. If the saber's SD card is out, the page says the saber has no readable card, since presets are saved on the card. If the card is shared with the computer, give the card back on [Live › Card](fonts-and-sd.html) first. The button is disabled too while the board is busy with something else.
+The button is also disabled when the saber is plugged in but can't take a write. If the saber's SD card is out, the page says the saber has no readable card, since presets are saved on the card. If the computer is borrowing the card, give the card back on [Live › Card](fonts-and-sd.html) first. The button is disabled too while the board is busy with something else.
 
 With no saber yet, the page says: "No saber yet: start one in the Armory, and styles can be put into its presets before it is ever plugged in."
 

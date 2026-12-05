@@ -70,7 +70,7 @@ No. **New saber** in the Armory sets one up ahead of time: wiring, presets and s
 
 ## Why use a card reader?
 
-The saber's own USB is slow, since it runs at USB 1.1 speed. When we tested it, one font took about 4 seconds in a card reader and about 120 seconds over the saber's USB, about 30 times slower. That's why Install › [Card](card.html) asks you to take the card out and put it in a reader for the copy. Sharing the card over the saber's USB still works on [Live › Card](fonts-and-sd.html), and is handy for a small fix.
+The saber's own USB is slow, since it runs at USB 1.1 speed. When we tested it, one font took about 4 seconds in a card reader and about 120 seconds over the saber's USB, about 30 times slower. That's why Install › [Card](card.html) asks you to take the card out and put it in a reader for the copy. Borrowing the card over the saber's USB still works on [Live › Card](fonts-and-sd.html), and is handy for a small fix.
 
 ## What is not in Hiltwright yet?
 

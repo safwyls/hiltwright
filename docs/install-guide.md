@@ -113,7 +113,7 @@ From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself:
 - A little after Hiltwright starts, and every few hours while it's open, it asks GitHub for Hiltwright's list of releases. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page).
 - When a newer version is out, a small chip under the version in the sidebar says "Version ... is available". Nothing is downloaded yet.
 - On the **About** page, press **Download version ...**. You can keep working while the update downloads.
-- Press **Restart to update**. Hiltwright closes, the installer runs, and Hiltwright opens again. Hiltwright won't restart while a build, a firmware install, a **Put back**, a copy to the card or card sharing is running, and says what to wait for.
+- Press **Restart to update**. Hiltwright closes, the installer runs, and Hiltwright opens again. Hiltwright won't restart while a build, a firmware install, a **Put back** or a copy to the card is running, or while the saber's card is borrowed, and says what to wait for.
 - To stop the checks, turn off **Check for updates when Hiltwright starts** on the About page. **Check now** still works.
 
 The browser warning and the **Unblock** step in section 2 are only for installers you download in a browser, since an update Hiltwright downloads itself doesn't carry the mark. Smart App Control still has to stay off, though (section 3).
