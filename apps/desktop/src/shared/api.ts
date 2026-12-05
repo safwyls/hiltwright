@@ -182,7 +182,7 @@ export interface FontEntry {
   report: FontReport;
 }
 
-export interface FontMeta { name: string; maker: string; notes: string; added: string; from?: string; /** A set the maker released together. */ bundle?: string }
+export interface FontMeta { name: string; maker: string; notes: string; added: string; from?: string; /** A set the maker released together. */ bundle?: string; /** Hearted by the owner; absent when not. */ favourite?: true }
 /** Someone credited for a font or a look, with their logo (a data URL) and link when the owner added them. */
 export interface ContributorInfo { name: string; logo: string | null; url: string | null }
 export interface FontSound { path: string; effect: string; kind: 'mono' | 'poly' | 'shared' | 'other'; seconds: number | null; size: number }
@@ -422,7 +422,8 @@ export interface HiltwrightApi {
     list(): Promise<LibraryFont[]>;
     /** One font with every sound and track in it. */
     detail(folder: string): Promise<LibraryFontDetail>;
-    setMeta(folder: string, patch: Partial<Pick<FontMeta, 'name' | 'maker' | 'notes' | 'bundle'>>): Promise<LibraryFont>;
+    /** `favourite`: true hearts the font, false takes the heart off. */
+    setMeta(folder: string, patch: Partial<Pick<FontMeta, 'name' | 'maker' | 'notes' | 'bundle'>> & { favourite?: boolean }): Promise<LibraryFont>;
     /** Moves the font's folder to the recycle bin. */
     remove(folder: string): Promise<void>;
     /** The bytes of one sound or track (a path from detail()), to play. */

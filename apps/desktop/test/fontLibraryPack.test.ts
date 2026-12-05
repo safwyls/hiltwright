@@ -57,6 +57,18 @@ describe('the font library as one file', () => {
     expect((await readdir(other.root)).filter((n) => n.startsWith('.incoming'))).toEqual([]);
   });
 
+  it('carries which fonts are favourites, and only those', async () => {
+    const lib = await filled();
+    await lib.setMeta('Ember', { favourite: true });
+    const file = join(await tmp('out'), 'fonts.hwfonts');
+    await lib.exportTo(file);
+    const other = await newLibrary();
+    await other.importPack(file);
+    const got = await other.list();
+    expect(got.find((f) => f.folder === 'Ember')?.meta.favourite).toBe(true);
+    expect(got.find((f) => f.folder === 'Ash Grey')?.meta).not.toHaveProperty('favourite');
+  });
+
   it('is compressed and cannot be read without the app', async () => {
     const lib = await filled();
     const file = join(await tmp('out'), 'fonts.hwfonts');

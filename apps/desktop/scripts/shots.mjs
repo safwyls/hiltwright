@@ -120,6 +120,19 @@ SERIES['library-export'] = { page: 'library', env: { HILTWRIGHT_DIALOG_FILE: exp
 STATES['library-bundle'] = { page: 'library', env: { HILTWRIGHT_DIALOG_FILE: exportFile }, js: run(`${noteSaid} click('.seg button', 'by bundle'); await sleep(400); click('button[aria-label="Export the bundle Prequel set"]'); await sleep(300); console.log('[shots] form: ' + document.querySelector('form[aria-label="Export fonts"] span span')?.textContent.slice(0, 70)); click('form[aria-label="Export fonts"] button', 'choose where'); await sleep(300); await noteSaid('export bundle');`) };
 // One font exported from its own panel, with no passphrase.
 STATES['library-export-one'] = { page: 'library', env: { HILTWRIGHT_DIALOG_FILE: exportFile }, js: run(`${rowClick} ${noteSaid} rowClick(2); await sleep(300); click('[aria-label="Selected font"] button', 'export'); await sleep(300); console.log('[shots] form: ' + document.querySelector('form[aria-label="Export fonts"] span span')?.textContent.slice(0, 80)); click('form[aria-label="Export fonts"] button', 'choose where'); await sleep(300); await noteSaid('export one');`) };
+// Favourites: three fixture fonts start hearted; the third row's heart is pressed, then the Favourites filter is on
+// and the first favourite is picked. The run log says what each heart is called and whether it is pressed. The
+// fixture library is shared by both window sizes, so the second run starts with the first run's press saved: it finds
+// that heart already on (read back from the details file by a fresh start of the app) and takes it off.
+STATES['library-favourite'] = { page: 'library', js: run(`${rowClick}
+  const h = document.querySelectorAll('[data-tour="library-row"] button.heart')[2]; const label = h.getAttribute('aria-label'); const before = h.getAttribute('aria-pressed'); h.click(); await sleep(500);
+  console.log('[shots] row heart: ' + label + ', pressed ' + before + ' -> ' + document.querySelector('[data-tour="library-row"] button.heart[aria-label="' + label + '"]').getAttribute('aria-pressed') + ', selected font still ' + document.querySelector('[aria-label="Selected font"] h2')?.textContent);
+  click('.toolbar button', 'favourites'); await sleep(400);
+  console.log('[shots] favourites shown: ' + [...document.querySelectorAll('[data-tour="library-row"]')].map((r) => r.querySelector('.ellip').textContent).join(', '));
+  rowClick(0); await sleep(400);
+  const d = document.querySelector('[aria-label="Selected font"] button.heart');
+  console.log('[shots] panel heart: ' + d.getAttribute('aria-label') + ', pressed ' + d.getAttribute('aria-pressed'));
+`) };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }
@@ -153,7 +166,7 @@ const makers = ['Kyberphonic', 'Greyscale Audio', 'Shadowfoil', '', 'Vader’s W
 const index = { version: 1, fonts: {}, makers: {} };
 libFonts.forEach((f, i) => {
   makeFont(fontLibrary, f);
-  index.fonts[f] = { name: f.replace(/_/g, ' '), maker: makers[i], notes: i % 3 === 0 ? 'Needs the volume up a notch; the swings are quiet.' : '', added: '2026-10-0' + (1 + (i % 9)) + 'T10:00:00.000Z', ...(i < 4 ? { bundle: 'Prequel set' } : i < 6 ? { bundle: 'Sequel set' } : {}) };
+  index.fonts[f] = { name: f.replace(/_/g, ' '), maker: makers[i], notes: i % 3 === 0 ? 'Needs the volume up a notch; the swings are quiet.' : '', added: '2026-10-0' + (1 + (i % 9)) + 'T10:00:00.000Z', ...(i < 4 ? { bundle: 'Prequel set' } : i < 6 ? { bundle: 'Sequel set' } : {}), ...([1, 6, 9].includes(i) ? { favourite: true } : {}) };
 });
 writeFileSync(join(fontLibrary, 'hiltwright-fonts.json'), JSON.stringify(index));
 // One maker with a logo and a link, so an export has a maker to carry.

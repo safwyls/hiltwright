@@ -68,7 +68,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   const [bulk, setBulk] = useState<{ head: { tone: 'green' | 'amber' | 'red'; text: string }; lines: BulkLine[] } | null>(null);
   const [detail, setDetail] = useState<LibraryFontDetail | null>(null);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<{ poly?: boolean; smooth?: boolean; tracks?: boolean }>({});
+  const [filter, setFilter] = useState<{ fav?: boolean; poly?: boolean; smooth?: boolean; tracks?: boolean }>({});
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [note, setNote] = useState<{ tone: 'green' | 'amber' | 'red'; text: string } | null>(null);
@@ -155,7 +155,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return fonts.filter((f) => (!needle || `${f.meta.name} ${f.meta.maker} ${f.meta.bundle ?? ''} ${f.folder} ${f.meta.notes}`.toLowerCase().includes(needle))
-      && (!filter.poly || f.support.type === 'polyphonic') && (!filter.smooth || f.support.smoothSwing) && (!filter.tracks || f.support.tracks > 0));
+      && (!filter.fav || f.meta.favourite) && (!filter.poly || f.support.type === 'polyphonic') && (!filter.smooth || f.support.smoothSwing) && (!filter.tracks || f.support.tracks > 0));
   }, [fonts, q, filter]);
   const sel = fonts.find((f) => f.folder === selected) ?? null;
   const toggle = (k: keyof typeof filter) => setFilter((f) => ({ ...f, [k]: !f[k] }));
@@ -174,6 +174,18 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   }, [visible, groupBy]);
   const bundles = useMemo(() => [...new Set(fonts.map((f) => f.meta.bundle?.trim()).filter((b): b is string => !!b))].sort(), [fonts]);
   const onChanged = (f: LibraryFont) => { setFonts((all) => all.map((x) => (x.folder === f.folder ? f : x))); };
+  const hasFavourites = fonts.some((f) => f.meta.favourite);
+  // The heart shows at once; if the details file cannot be written, it goes back and the page says why.
+  const setFavourite = async (folder: string, on: boolean) => {
+    const mark = (v: boolean) => setFonts((all) => all.map((x) => {
+      if (x.folder !== folder) return x;
+      const { favourite: _f, ...meta } = x.meta;
+      return { ...x, meta: v ? { ...meta, favourite: true } : meta };
+    }));
+    mark(on);
+    try { onChanged(await api().fontLibrary.setMeta(folder, { favourite: on })); }
+    catch (err) { mark(!on); setNote({ tone: 'red', text: `Could not ${on ? 'add the font to' : 'take the font off'} your favourites: ${cleanErr(err)}` }); }
+  };
   const setLogo = async (maker: string) => { try { await people.setLogo(maker); } catch (err) { setNote({ tone: 'red', text: cleanErr(err) }); } };
   const clearLogo = async (maker: string) => { await people.clearLogo(maker); };
   // Makers to suggest: those on fonts here, and anyone credited elsewhere (a look author may make fonts too).
@@ -239,7 +251,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
   });
   const row = (f: LibraryFont) => (
     <tr key={f.folder} className={isOn(f.folder) ? 'on' : ''} aria-selected={isOn(f.folder)} data-tour="library-row" onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }} onClick={(e) => clickRow(f.folder, e)} style={{ cursor: 'pointer' }}>
-      <td className="fit"><span className="col" style={{ gap: 0, minWidth: 0 }}><span className="ellip" style={{ fontWeight: 600 }} title={f.meta.name}>{f.meta.name}</span>{(f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) || f.meta.maker) && <span className="hint ellip" style={{ fontSize: 11 }} title={f.meta.bundle}>{f.meta.maker && <span className="maker-sub">{f.meta.maker}{f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) ? ' · ' : ''}</span>}{f.meta.name !== f.folder && <span className="mono">{f.folder}</span>}{f.meta.name !== f.folder && groupBy !== 'bundle' && f.meta.bundle ? ' · ' : ''}{groupBy !== 'bundle' && f.meta.bundle}</span>}</span></td>
+      <td className="fit"><span className="row" style={{ gap: 8, minWidth: 0 }}><Heart font={f} onToggle={() => void setFavourite(f.folder, !f.meta.favourite)} /><span className="col" style={{ gap: 0, minWidth: 0 }}><span className="ellip" style={{ fontWeight: 600 }} title={f.meta.name}>{f.meta.name}</span>{(f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) || f.meta.maker) && <span className="hint ellip" style={{ fontSize: 11 }} title={f.meta.bundle}>{f.meta.maker && <span className="maker-sub">{f.meta.maker}{f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) ? ' · ' : ''}</span>}{f.meta.name !== f.folder && <span className="mono">{f.folder}</span>}{f.meta.name !== f.folder && groupBy !== 'bundle' && f.meta.bundle ? ' · ' : ''}{groupBy !== 'bundle' && f.meta.bundle}</span>}</span></span></td>
       <td className="dim col-maker">{f.meta.maker ? <span className="row" style={{ gap: 8 }}><ContributorLogo name={f.meta.maker} logo={people.logoFor(f.meta.maker)} size={20} /><span>{f.meta.maker}</span></span> : <span className="mute">—</span>}</td>
       <td className="dim small"><span style={{ display: 'block' }}>{TYPE[f.support.type]}{f.support.smoothSwing ? ' · SmoothSwing' : ''}</span><span className="hint" style={{ display: 'block', fontSize: 11 }}>{[f.support.special.length ? `${f.support.special.length} special` : null, f.support.tracks ? `${f.support.tracks} track${f.support.tracks === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || 'no extras'}</span></td>
       <td className="mono dim small nowrap">{mb(f.bytes)}</td>
@@ -293,6 +305,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
       <div className="col" style={{ gap: 12, minHeight: 0 }}>
         <div className="toolbar">
           <label className="input sans" style={{ width: 200, height: 32 }}><Icon name="search" /><input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search fonts" aria-label="Search fonts" style={{ position: 'static', color: 'var(--text)' }} /></label>
+          <button type="button" className={`chip ${filter.fav ? 'sel' : ''}`} aria-pressed={!!filter.fav} title="Show only the fonts you have hearted" onClick={() => toggle('fav')}><Icon name="heart" />Favourites</button>
           <button type="button" className={`chip ${filter.poly ? 'sel' : ''}`} aria-pressed={!!filter.poly} onClick={() => toggle('poly')}>Polyphonic</button>
           <button type="button" className={`chip ${filter.smooth ? 'sel' : ''}`} aria-pressed={!!filter.smooth} onClick={() => toggle('smooth')}>SmoothSwing</button>
           <button type="button" className={`chip ${filter.tracks ? 'sel' : ''}`} aria-pressed={!!filter.tracks} onClick={() => toggle('tracks')}>Has tracks</button>
@@ -369,7 +382,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
                 {groups.map((g) => (groupBy === 'none' ? g.fonts.map(row) : [groupHead(g), ...(folded.has(g.key) ? [] : g.fonts.map(row))]))}
                 {!loaded && <tr><td colSpan={5} className="hint"><LoadingSpace text="Reading your fonts… the first look at a big library takes a few seconds." /></td></tr>}
                 {loaded && fonts.length === 0 && !status?.missing && <tr><td colSpan={5} className="hint" style={{ padding: 24 }}>No fonts yet. Add a font package as you downloaded it (.zip), or a font folder. They are copied into the library; your originals are left alone.</td></tr>}
-                {fonts.length > 0 && visible.length === 0 && <tr><td colSpan={5} className="hint">No fonts match. Clear a filter.</td></tr>}
+                {fonts.length > 0 && visible.length === 0 && <tr><td colSpan={5} className="hint">{filter.fav && !hasFavourites ? 'No favourites yet. Press the heart beside a font to add it here.' : 'No fonts match. Clear a filter.'}</td></tr>}
               </tbody>
             </table>
             <datalist id="hw-makers">{makerNames.map((m) => <option key={m} value={m} />)}</datalist>
@@ -388,9 +401,20 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
       </div>
 
       {multi ? <ManyFonts fonts={many} card={card} askCard={pick.ask} looking={looking} busy={busy} onCopy={(to) => void copyMany(many, to)} onRemove={() => void removeMany(many)} onExport={() => { setUnlock(null); setExporting({ folders: many.map((f) => f.folder), pass: '', again: '' }); }} onClear={clearMany} />
-        : sel ? <FontDetail key={sel.folder} font={sel} detail={detail} card={card} askCard={pick.ask} looking={looking} player={player} onSetLogo={(m) => void setLogo(m)} onClearLogo={(m) => void clearLogo(m)} onDemo={onDemo} onChanged={onChanged} onExport={() => { setUnlock(null); setExporting({ folders: [sel.folder], pass: '', again: '' }); }} onRemoved={() => { player.stop(); void refresh(); }} />
+        : sel ? <FontDetail key={sel.folder} font={sel} detail={detail} card={card} askCard={pick.ask} looking={looking} player={player} onSetLogo={(m) => void setLogo(m)} onClearLogo={(m) => void clearLogo(m)} onFavourite={() => void setFavourite(sel.folder, !sel.meta.favourite)} onDemo={onDemo} onChanged={onChanged} onExport={() => { setUnlock(null); setExporting({ folders: [sel.folder], pass: '', again: '' }); }} onRemoved={() => { player.stop(); void refresh(); }} />
         : <section className="panel" data-tour="library-detail">{loaded ? <div className="pb hint">Pick a font to see and hear what is in it.</div> : <LoadingSpace text="Reading your fonts…" />}</section>}
     </div>
+  );
+}
+
+/** The heart that makes a font a favourite. Its label stays the same; whether the font is one is its pressed state. */
+function Heart({ font, onToggle }: { font: LibraryFont; onToggle: () => void }) {
+  const on = !!font.meta.favourite;
+  return (
+    <button type="button" className={`heart ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`Favourite ${font.meta.name}`} title={on ? 'Remove from your favourites' : 'Add to your favourites'}
+      onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
+      <Icon name="heart" />
+    </button>
   );
 }
 
@@ -446,9 +470,9 @@ function ManyFonts({ fonts, card, askCard, looking, busy, onCopy, onRemove, onEx
   );
 }
 
-function FontDetail({ font, detail, card, askCard, looking, player, onSetLogo, onClearLogo, onDemo, onChanged, onExport, onRemoved }: {
+function FontDetail({ font, detail, card, askCard, looking, player, onSetLogo, onClearLogo, onFavourite, onDemo, onChanged, onExport, onRemoved }: {
   font: LibraryFont; detail: LibraryFontDetail | null; card: CardInfo | null; askCard: boolean; looking: boolean; player: ReturnType<typeof useSoundPlayer>;
-  onSetLogo: (maker: string) => void; onClearLogo: (maker: string) => void;
+  onSetLogo: (maker: string) => void; onClearLogo: (maker: string) => void; onFavourite: () => void;
   onDemo: (folder: string) => void; onChanged: (f: LibraryFont) => void; onExport: () => void; onRemoved: () => void;
 }) {
   const [name, setName] = useState(font.meta.name);
@@ -511,7 +535,10 @@ function FontDetail({ font, detail, card, askCard, looking, player, onSetLogo, o
           {font.meta.maker && <ContributorLogo name={font.meta.maker} logo={people.logoFor(font.meta.maker)} size={36} />}
           <div className="col" style={{ gap: 2, minWidth: 0 }}><h2 className="ellip">{font.meta.name}</h2><span className="hint ellip">{font.meta.maker ? `by ${font.meta.maker} · ` : ''}{font.meta.bundle ? `${font.meta.bundle} · ` : ''}folder <span className="mono">{font.folder}</span></span></div>
         </div>
-        <button type="button" className="chip" title="Hear it on a saber in the demo room" onClick={() => onDemo(font.folder)}><Icon name="play" />Demo room</button>
+        <span className="row" style={{ gap: 6, flex: 'none' }}>
+          <Heart font={font} onToggle={onFavourite} />
+          <button type="button" className="chip" title="Hear it on a saber in the demo room" onClick={() => onDemo(font.folder)}><Icon name="play" />Demo room</button>
+        </span>
       </div>
       <div className="pb col scroll" style={{ gap: 14, overflowX: 'hidden' }}>
         <div className="grid2" style={{ gap: 10 }}>

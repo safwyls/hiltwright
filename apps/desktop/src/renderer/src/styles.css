@@ -299,6 +299,12 @@ td.fit{width:100%;max-width:0}
 .ft td,.ft th{padding-left:10px;padding-right:10px}
 .ft .maker-sub{display:none}
 @container (max-width:560px){.ft .col-maker{display:none}.ft .maker-sub{display:inline}}
+/* The heart that makes a font a favourite: an outline when off, filled when on. */
+.heart{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;color:var(--mute)}
+.heart svg{width:17px;height:17px}
+.heart:hover{color:var(--hi)}
+.heart.on{color:var(--red)}
+.heart.on svg{fill:currentColor}
 
 .note{padding:12px 14px;background:color-mix(in srgb,var(--holo) 6%,transparent);border:1px solid color-mix(in srgb,var(--holo) 25%,transparent);border-radius:var(--r-panel);font-size:13px;color:var(--dim);display:flex;gap:10px;align-items:flex-start}
 .note svg{width:16px;height:16px;flex:none;color:var(--holo);margin-top:2px}

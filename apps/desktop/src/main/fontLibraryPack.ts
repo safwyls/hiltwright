@@ -137,6 +137,7 @@ function cleanList(raw: unknown): LibraryPackList | null {
     const meta: FontMeta = { name: text(m.name), maker: text(m.maker), notes: text(m.notes), added: text(m.added) };
     if (typeof m.from === 'string') meta.from = m.from;
     if (typeof m.bundle === 'string' && m.bundle) meta.bundle = m.bundle;
+    if (m.favourite === true) meta.favourite = true;
     fonts.push({ folder: f.folder, meta, files });
   }
   // Makers are an extra: one that is not shaped right is left out (with every maker after it, since the logo

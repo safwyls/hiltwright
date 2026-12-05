@@ -48,6 +48,7 @@ const P: Record<string, string> = {
   power: '<path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1011.4 0"/>',
   fullscreen: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   exitfull: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
+  heart: '<path d="M12 20s-7.6-4.7-9.3-9.5C1.6 7.4 3.6 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3.2 1.6-2 3.1-3.2 5.2-3.2 3.2 0 5.2 2.9 4.1 6C19.6 15.3 12 20 12 20z"/>',
   grip: '',
 };
 

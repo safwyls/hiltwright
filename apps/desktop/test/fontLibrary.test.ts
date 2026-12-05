@@ -167,6 +167,52 @@ describe('the font details file (SF2)', () => {
   });
 });
 
+describe('favourite fonts', () => {
+  it('keeps a heart in the details file, across a restart and a rename, and takes it off cleanly', async () => {
+    const root = await tmp('lib');
+    await font(join(root, 'Ben_Solo'));
+    await font(join(root, 'Kylo'));
+    const lib = new FontLibrary(root, trash);
+    expect((await lib.list()).map((f) => f.meta.favourite)).toEqual([undefined, undefined]);
+
+    expect((await lib.setMeta('Ben_Solo', { favourite: true })).meta.favourite).toBe(true);
+    await lib.setMeta('Ben_Solo', { name: 'Ben Solo', maker: 'Kyberphonic' });
+    // A fresh library on the same folder is what the app sees after a restart.
+    const again = await new FontLibrary(root, trash).list();
+    expect(again.find((f) => f.folder === 'Ben_Solo')?.meta).toMatchObject({ name: 'Ben Solo', maker: 'Kyberphonic', favourite: true });
+    expect(again.find((f) => f.folder === 'Kylo')?.meta.favourite).toBeUndefined();
+    // The font folder itself is left alone: the heart is only in the details file.
+    expect((await readdir(join(root, 'Ben_Solo'))).sort()).toEqual(['clash1.wav', 'hum.wav', 'in.wav', 'out.wav']);
+
+    // A patch that says nothing about the heart leaves it as it is.
+    await lib.setMeta('Ben_Solo', { notes: 'Crossguard swings' });
+    expect((await lib.detail('Ben_Solo')).meta.favourite).toBe(true);
+
+    expect((await lib.setMeta('Ben_Solo', { favourite: false })).meta).not.toHaveProperty('favourite');
+    const stored = JSON.parse(await readFile(join(root, INDEX_FILE), 'utf8'));
+    expect(stored.fonts.Ben_Solo).not.toHaveProperty('favourite');
+    expect((await new FontLibrary(root, trash).list()).every((f) => !f.meta.favourite)).toBe(true);
+  });
+
+  it('reads only true as a favourite from a details file', async () => {
+    const root = await tmp('lib');
+    for (const n of ['A', 'B', 'C']) await font(join(root, n));
+    await writeFile(join(root, INDEX_FILE), JSON.stringify({ version: 1, fonts: { A: { ...meta('A'), favourite: true }, B: { ...meta('B'), favourite: 'yes' }, C: { ...meta('C'), favourite: 1 } }, makers: {} }));
+    const got = await new FontLibrary(root, trash).list();
+    expect(got.map((f) => [f.folder, f.meta.favourite ?? null])).toEqual([['A', true], ['B', null], ['C', null]]);
+  });
+
+  it('moves with the library to another folder', async () => {
+    const root = await tmp('lib');
+    await font(join(root, 'Alpha'));
+    await font(join(root, 'Beta'));
+    const lib = new FontLibrary(root, trash);
+    await lib.setMeta('Beta', { favourite: true });
+    await lib.moveTo(await tmp('lib2'), true);
+    expect((await lib.list()).map((f) => [f.folder, !!f.meta.favourite])).toEqual([['Alpha', false], ['Beta', true]]);
+  });
+});
+
 describe('a missing library folder (SF1)', () => {
   it('is reported, not recreated, when the owner chose it', async () => {
     const base = await tmp('gone');

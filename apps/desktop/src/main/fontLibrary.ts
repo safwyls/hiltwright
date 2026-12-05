@@ -30,6 +30,11 @@ export interface FontMeta {
   from?: string;
   /** A set the maker released together. Filled in when one package brings several fonts. */
   bundle?: string;
+  /**
+   * Hearted by the owner. Kept here with the name and maker rather than in the app's settings, so a favourite moves
+   * with the library and travels in an export. Only ever stored as true; a font that is not a favourite has no key.
+   */
+  favourite?: true;
 }
 
 /** What older versions kept about a maker: their logo, a file name in MAKERS_DIR. */
@@ -126,6 +131,7 @@ export function cleanIndex(raw: unknown): { value: IndexFile; dropped: number } 
     if (isObj(v) && typeof v.name === 'string') {
       const m = v as Partial<FontMeta>;
       fonts[k] = { ...m, name: v.name, maker: m.maker ?? '', notes: m.notes ?? '', added: m.added ?? '' };
+      if (fonts[k].favourite !== true) delete fonts[k].favourite;
     }
     else dropped++;
   }
@@ -203,10 +209,13 @@ export class FontLibrary {
     return d;
   }
 
-  async setMeta(folder: string, patch: Partial<Pick<FontMeta, 'name' | 'maker' | 'notes' | 'bundle'>>): Promise<LibraryFont> {
+  async setMeta(folder: string, patch: Partial<Pick<FontMeta, 'name' | 'maker' | 'notes' | 'bundle'>> & { favourite?: boolean }): Promise<LibraryFont> {
     const d = await this.detail(folder);
-    const next: FontMeta = { ...d.meta, ...patch };
+    const { favourite, ...words } = patch;
+    const next: FontMeta = { ...d.meta, ...words };
     if (!next.bundle) delete next.bundle;
+    if (favourite === true) next.favourite = true;
+    else if (favourite === false) delete next.favourite;
     await this.store.update((f) => { f.fonts[folder] = next; });
     const { sounds: _s, tracks: _t, ...rest } = d;
     return { ...rest, meta: next };

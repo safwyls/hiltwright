@@ -285,11 +285,12 @@ export function registerIpc(): void {
   fontHandle('fontlib:detail', (_e, f: unknown) => fontLib.detail(folder(f)));
   fontHandle('fontlib:setMeta', (_e, f: unknown, patch: unknown) => {
     const p = (patch ?? {}) as Record<string, unknown>;
-    const out: { name?: string; maker?: string; notes?: string; bundle?: string } = {};
+    const out: { name?: string; maker?: string; notes?: string; bundle?: string; favourite?: boolean } = {};
     if (typeof p.name === 'string') out.name = str(p.name, 120).trim() || folder(f);
     if (typeof p.maker === 'string') out.maker = str(p.maker, 120).trim();
     if (typeof p.notes === 'string') out.notes = str(p.notes, 4000);
     if (typeof p.bundle === 'string') out.bundle = str(p.bundle, 120).trim();
+    if (typeof p.favourite === 'boolean') out.favourite = p.favourite;
     return fontLib.setMeta(folder(f), out);
   });
   // Contributors: font makers and look authors, with a logo and a link each. Logos the font library kept for its
