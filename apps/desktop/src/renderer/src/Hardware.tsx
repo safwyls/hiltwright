@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 import { Loader } from './Loader';
 import { BladeBar, Crystal, Hilt } from './Saber';
 
-import { KIND_LABEL, ROLES, ROLE_META, bladeSummary, dataPins, freeDataPins, kindOf, pinLabel, pinTable, powerOptions, powerPinsOf, withBladeCount, withContinuation, withKind, type Kind } from './hardwareModel';
+import { KIND_LABEL, KIND_TITLE, ROLES, ROLE_META, bladeSummary, dataPins, freeDataPins, kindOf, pinLabel, pinTable, powerOptions, powerPinsOf, withBladeCount, withContinuation, withKind, type Kind } from './hardwareModel';
 import { Select } from './Select';
 
 export interface SwapProps {
@@ -96,12 +96,13 @@ export function HardwareEditor({ blades, board, detected, locked, onChange, swap
                     <div className="col" style={{ gap: 6 }}>
                       <span className="label">Built from</span>
                       <div className="seg" role="radiogroup" aria-label="Type">
-                        {(['pixel', 'single', 'star'] as Kind[]).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} disabled={locked} onClick={() => { if (kind !== k) set(b.id, withKind(b, k, board, othersPower(b.id))); }}><Icon name={k === 'pixel' ? 'strip' : 'led'} />{KIND_LABEL[k]}</button>)}
+                        {(['pixel', 'single', 'star'] as Kind[]).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} title={KIND_TITLE[k]} disabled={locked} onClick={() => { if (kind !== k) set(b.id, withKind(b, k, board, othersPower(b.id))); }}><Icon name={k === 'pixel' ? 'strip' : 'led'} />{KIND_LABEL[k]}</button>)}
                       </div>
                     </div>
                   )}
                 </div>
 
+                {kind === 'pixel' && <span className="hint">Addressable LEDs, such as a NeoPixel strip (WS2812B or SK6812): a data pin sets every LED on its own, so the blade can show any colour along its length.</span>}
                 {kind === 'pixel' && (
                   <div className="grid3">
                     <label className="field"><span className="label">Pixels</span><span className="input"><input type="number" min={1} max={400} value={b.pixels} disabled={locked} aria-label="Pixel count" onChange={(e) => set(b.id, { pixels: Math.max(0, Math.round(Number(e.target.value) || 0)) })} /></span></label>
@@ -110,8 +111,8 @@ export function HardwareEditor({ blades, board, detected, locked, onChange, swap
                     {b.parallel > 1 && <span className="hint" style={{ gridColumn: '1 / -1' }}>Strips soldered to the same data wire show the same thing and cannot be controlled separately, so they count as one blade with one strip's pixel count.</span>}
                   </div>
                 )}
-                {kind === 'star' && <span className="hint">A tri-colour star LED on three power pins, red, green and blue in that order. The resistor values are the stock ProffieOS examples; ask the installer if the colours look wrong.</span>}
-                {kind === 'single' && <span className="hint">One LED on one power pin. Shown white in previews; its style decides the brightness.</span>}
+                {kind === 'star' && <span className="hint">A tri-colour star LED, not addressable, on three power pins, red, green and blue in that order. The resistor values are the stock ProffieOS examples; ask the installer if the colours look wrong.</span>}
+                {kind === 'single' && <span className="hint">One single-colour LED that isn{'’'}t addressable (no data wire), on one power pin. Shown white in previews; its style decides the brightness. For NeoPixels, even a single one, choose Pixel strip.</span>}
                 {kind === 'motor' && <span className="hint">Runs from one power pin at full power while its style is on.</span>}
                 {/* Read from the installer's config (issue #16); the build keeps it as DimBlade. */}
                 {b.dim !== undefined && <span className="hint">Brightness limited to {b.dim}%, as the installer{'’'}s config set it, often to spare the battery or keep the LEDs cool. Builds keep the limit.</span>}

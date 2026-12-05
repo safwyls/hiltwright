@@ -78,7 +78,7 @@ Each blade shows as a row with a tick, or a warning if the blade has a problem. 
 | Side blade | A quillon or second emitter |
 | Motor | Spins a crystal chamber component |
 
-**Built from.** For every role except Motor, choose "Pixel strip", "Single LED" or "Star LED". A star LED is a tri-color LED on three power pins (red, green and blue, in that order), and a single LED uses one power pin.
+**Built from.** For every role except Motor, choose "Pixel strip", "Single LED" or "Star LED". A pixel strip is addressable LEDs, such as a NeoPixel strip (WS2812B or SK6812), on a data pin, which sets every LED on its own; choose Pixel strip even for a single NeoPixel. A single LED is one single-colour LED that isn't addressable, on one power pin. A star LED is a tri-color LED that isn't addressable either, on three power pins (red, green and blue, in that order).
 
 For a pixel strip you also set:
 

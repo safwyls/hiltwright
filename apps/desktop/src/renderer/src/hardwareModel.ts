@@ -14,6 +14,13 @@ export const ROLE_META: Record<BladeRole, { label: string; hint: string; kind: K
 };
 export const ROLES: BladeRole[] = ['main', 'crystal', 'accent', 'side', 'motor'];
 export const KIND_LABEL: Record<Kind, string> = { pixel: 'Pixel strip', single: 'Single LED', star: 'Star LED', motor: 'Motor' };
+/** What each kind is, for the Built from buttons' tooltips: addressable or not is the difference owners mix up. */
+export const KIND_TITLE: Record<Kind, string> = {
+  pixel: 'Addressable LEDs on a data pin, such as a NeoPixel strip (WS2812B or SK6812)',
+  single: 'One single-colour LED that isn’t addressable, on one power pin',
+  star: 'A tri-colour star LED that isn’t addressable, on three power pins',
+  motor: 'A motor on one power pin',
+};
 
 /** Data pins per board (core's BOARD_PINS). V3 adds Free 1–3, which can also drive small LEDs by PWM. */
 export function dataPins(board: BoardModel): string[] {

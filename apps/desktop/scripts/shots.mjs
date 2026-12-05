@@ -161,6 +161,15 @@ STATES['card-borrow'] = { page: 'live-card', js: run(`window.hiltwrightGoto('fak
   console.log('[shots] card buttons: ' + [...document.querySelectorAll('button')].map((b) => b.textContent.trim()).filter((t) => /card/i.test(t)).join(' | '));`) };
 STATES['card-borrowed'] = { page: 'live-presets', js: run(`window.hiltwrightGoto('fake-shared:live-presets'); await sleep(1200);
   console.log('[shots] borrowed: ' + [...document.querySelectorAll('.chip.warn, .note.amber')].map((e) => e.textContent.trim()).join(' | '));`) };
+// Wiring's Built from: one more blade, opened, built from a Single LED or a Pixel strip. The run log quotes the hint
+// and the buttons' tooltips.
+const builtFrom = (kind) => run(`document.querySelector('[aria-label="More blades"]')?.click(); await sleep(600);
+  const shut = [...document.querySelectorAll('button.bcard.sum')]; shut[shut.length - 1]?.click(); await sleep(500);
+  click('[role=radiogroup][aria-label="Type"] button', '${kind}'); await sleep(500);
+  console.log('[shots] built from: ' + [...document.querySelectorAll('[role=radiogroup][aria-label="Type"] button')].map((b) => b.textContent + ' = ' + b.title).join(' | '));
+  console.log('[shots] hint: ' + [...document.querySelectorAll('.hint')].map((h) => h.textContent).filter((t) => /addressable/i.test(t)).join(' | '));`);
+STATES['wiring-single-led'] = { page: 'wiring', js: builtFrom('single led') };
+STATES['wiring-pixel-strip'] = { page: 'wiring', js: builtFrom('pixel strip') };
 // The demo room's previous and next font buttons: Next twice, then Previous three times (round past the first font),
 // each press waiting for the font to load. The run log names the font after each press.
 STATES['demo-font-step'] = { page: 'demo', js: run(`try { click('button', 'sound'); await sleep(800);
