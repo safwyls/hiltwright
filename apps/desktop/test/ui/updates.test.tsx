@@ -253,17 +253,42 @@ describe('UpdateChip', () => {
   });
 
   it.each([
-    at({ phase: 'available', version: '1.2.0' }),
     at({ phase: 'downloading', version: '1.2.0', percent: 30 }),
-    at({ phase: 'ready', version: '1.2.0', percent: 100 }),
     at({ phase: 'failed', failedAt: 'download', error: 'x' }),
   ])('is a button with the chip\'s words for the $phase state, and opens the About page when pressed', async (s) => {
     const onOpen = vi.fn();
-    render(<UpdateChip view={view(s)} onOpen={onOpen} />);
+    const v = view(s);
+    render(<UpdateChip view={v} onOpen={onOpen} />);
     const button = screen.getByRole('button');
     expect(button.textContent).toContain(chipText(s)!);
     await userEvent.click(button);
     expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(v.run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [at({ phase: 'available', version: '1.2.0' }), 'download'],
+    [at({ phase: 'ready', version: '1.2.0', percent: 100 }), 'restart'],
+  ] as const)('does the update itself when pressed: %s.phase runs %s, without opening About', async (s, action) => {
+    const onOpen = vi.fn();
+    const v = view(s);
+    render(<UpdateChip view={v} onOpen={onOpen} />);
+    const button = screen.getByRole('button');
+    expect(button.textContent).toContain(chipText(s)!);
+    await userEvent.click(button);
+    expect(v.run).toHaveBeenCalledWith(action);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('opens About, saying why, when a restart was refused', async () => {
+    const onOpen = vi.fn();
+    const v = view(at({ phase: 'ready', version: '1.2.0', percent: 100 }), { refused: 'Wait for the build to finish, then restart to update.' });
+    render(<UpdateChip view={v} onOpen={onOpen} />);
+    const button = screen.getByRole('button');
+    expect(button.getAttribute('title')).toContain('Wait for the build to finish');
+    await userEvent.click(button);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(v.run).not.toHaveBeenCalled();
   });
 });
 

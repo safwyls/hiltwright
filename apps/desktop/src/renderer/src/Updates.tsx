@@ -62,13 +62,23 @@ export function useUpdates(opts: { tourOn: boolean; cardShared: boolean; beforeR
   return { state, auto, setAuto, run, refused };
 }
 
-/** Beside the version in the sidebar: shown only when there is something to press. Opens the About page. */
+/**
+ * Beside the version in the sidebar: shown only when there is something to press. A version found downloads, and one
+ * downloaded restarts to update, from the chip itself (with the same checks as on About). While it downloads, after
+ * a failure, or when a restart was refused (a build running, say), it opens the About page, which says why.
+ */
 export function UpdateChip({ view, onOpen }: { view: UpdatesView; onOpen: () => void }) {
-  const text = chipText(view.state);
+  const { state, refused, run } = view;
+  const text = chipText(state);
   if (!text) return null;
-  const tone = view.state.phase === 'failed' ? 'warn' : view.state.phase === 'ready' ? 'ok' : 'live';
+  const action: UpdateAction | null = refused ? null : state.phase === 'available' ? 'download' : state.phase === 'ready' ? 'restart' : null;
+  const tone = state.phase === 'failed' || refused ? 'warn' : state.phase === 'ready' ? 'ok' : 'live';
+  const title = refused ? `${refused} Open About to try again.`
+    : action === 'download' ? `Download version ${state.version}. Nothing is installed until you press Restart to update.`
+    : action === 'restart' ? 'Hiltwright closes, the installer runs, and Hiltwright opens again. Your sabers, styles and fonts are kept.'
+    : 'Open About for the update';
   return (
-    <button type="button" className={`chip ${tone} updchip`} title="Open About to update" onClick={onOpen}>
+    <button type="button" className={`chip ${tone} updchip`} title={title} onClick={() => (action ? run(action) : onOpen())}>
       <span className="dot" /><span>{text}</span>
     </button>
   );

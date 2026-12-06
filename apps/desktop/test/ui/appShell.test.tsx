@@ -60,7 +60,7 @@ import { App } from '../../src/renderer/src/App';
 const DATA = 'C:\\Users\\owner\\AppData\\Roaming\\Hiltwright';
 const api = {
   setActive: vi.fn(), draftsGet: vi.fn(), draftsClear: vi.fn(), pageCrash: vi.fn(), storeProblems: vi.fn(), userDataPath: vi.fn(), openPath: vi.fn(),
-  fontsOpen: vi.fn(), remove: vi.fn(), exportShare: vi.fn(), importShare: vi.fn(), updState: vi.fn(), updCheck: vi.fn(), looksList: vi.fn(),
+  fontsOpen: vi.fn(), remove: vi.fn(), exportShare: vi.fn(), importShare: vi.fn(), updState: vi.fn(), updCheck: vi.fn(), updDownload: vi.fn(), looksList: vi.fn(),
 };
 
 function installApi() {
@@ -72,7 +72,7 @@ function installApi() {
     app: { pageCrash: api.pageCrash, storeProblems: api.storeProblems, userDataPath: api.userDataPath, openPath: api.openPath, boardAccess: vi.fn(async () => true) },
     fontLibrary: { open: api.fontsOpen, list: vi.fn(async () => []) },
     library: { remove: api.remove, exportShare: api.exportShare, importShare: api.importShare, list: vi.fn(async () => []) },
-    updates: { state: api.updState, onChange: vi.fn(() => () => undefined), check: api.updCheck, download: vi.fn(), install: vi.fn(), beta: vi.fn(async () => false), setBeta: vi.fn() },
+    updates: { state: api.updState, onChange: vi.fn(() => () => undefined), check: api.updCheck, download: api.updDownload, install: vi.fn(), beta: vi.fn(async () => false), setBeta: vi.fn() },
     usb: { proffieBoards: vi.fn(async () => []) },
   });
 }
@@ -625,16 +625,27 @@ describe('data files that could not be read', () => {
 // ---------------- 11. updates ----------------
 
 describe('updates', () => {
-  it('shows the chip\'s words in the status bar, and opens About with the updates view', async () => {
-    const s: UpdateState = { ...initialState('9.8.7', true), phase: 'available', version: '0.4.0' };
+  it('shows the chip\'s words in the status bar, and opens About with the updates view while it downloads', async () => {
+    const s: UpdateState = { ...initialState('9.8.7', true), phase: 'downloading', version: '0.4.0', percent: 40 };
     api.updState.mockResolvedValue(s);
     const { user } = await start();
     const chip = within(footer()).getByRole('button', { name: new RegExp(chipText(s)!) });
-    expect(chipText(s)).toBe('Version 0.4.0 is available');
+    expect(chipText(s)).toBe('Downloading, 40%');
     await user.click(chip);
     await settle();
     expect(heading()).toBe('About');
     expect(shown('About', 'updates')).toBe('view');
+  });
+
+  it('starts the download from the chip when a version is available, staying on the page', async () => {
+    const s: UpdateState = { ...initialState('9.8.7', true), phase: 'available', version: '0.4.0' };
+    api.updState.mockResolvedValue(s);
+    api.updDownload.mockResolvedValue({ ...s, phase: 'downloading', percent: 0 });
+    const { user } = await start();
+    await user.click(within(footer()).getByRole('button', { name: /Version 0\.4\.0 is available/ }));
+    await settle();
+    expect(api.updDownload).toHaveBeenCalledTimes(1);
+    expect(heading()).toBe('Armory');
   });
 
   it('shows no chip when there is nothing to say', async () => {
