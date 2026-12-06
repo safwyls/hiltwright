@@ -161,7 +161,7 @@ describe('firmware-install audit', () => {
     const f = world([hote2()], { write: async () => { throw new Error('dfu-util crashed'); } });
     await installSequence(f.deps, jobFor());
     expect(f.shown().step).toBe('failed');
-    expect(f.shown().note).toEqual({ tone: 'red', text: 'Error: dfu-util crashed' });
+    expect(f.shown().note).toEqual({ tone: 'red', text: 'dfu-util crashed' });
     expect(STOPPED_HINT).toMatch(/hold BOOT, tap RESET, release BOOT/);
     expect(STOPPED_HINT).toMatch(/backup can always be put back from the Backups tab/);
   });

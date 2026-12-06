@@ -77,6 +77,8 @@ export function NodeCard({ node, kind, label, hint, index, depth, onChange, onMo
             <Select value={node.name} aria-label={label} onChange={(e) => onChange({ name: e.target.value, args: [] })}>{(kind === 'EFFECT' ? EFFECT_VALUES : LOCKUP_VALUES).map((v) => <option key={v} value={v}>{friendlyEnum(v)}</option>)}{![...EFFECT_VALUES, ...LOCKUP_VALUES].includes(node.name) && <option value={node.name}>{node.name}</option>}</Select></span>
         )}
         {(kind === 'COLOR' || kind === 'FUNCTION' || kind === 'TRANSITION') && !isEnum && <span style={{ marginLeft: 'auto' }}>{picker}</span>}
+        {/* A plain colour or number in a growing list (a Gradient's colours) can go, as a nested template can. */}
+        {onRemove && <button type="button" className="chip" aria-label={`Remove ${label}`} onClick={onRemove}><Icon name="x" /></button>}
       </div>
     );
   }

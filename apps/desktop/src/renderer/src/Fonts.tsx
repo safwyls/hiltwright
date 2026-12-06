@@ -21,6 +21,7 @@ import { ownedByText, ownerOfCard } from './cardOwner';
 import { cachedCards, cachedRead, lastCardRead, rememberCards, sharedLook, sharedRead } from './cardCache';
 import { Select } from './Select';
 import { duringWork } from './work';
+import { errorText } from './errorText';
 import { aboutTime, copySeconds } from './copyRate';
 import { rememberVoiceOn, voiceNeedText } from './voiceChoice';
 import { useCardCheck } from './useCardCheck';
@@ -167,7 +168,7 @@ export function Fonts({ board, ws, go, mode }: { board: Board; ws: Workspace; go
     setWait(null);
     if (out.kind === 'unsupported') { setUsb('unsupported'); setUsbNote('This firmware cannot lend its card over USB. Hiltwright firmware can: build and install it, or put the card in a reader.'); return; }
     if (out.kind === 'refused') { setUsb('idle'); setUsbNote(`The saber answered "${out.answer}" instead of turning card access on.`); return; }
-    if (out.kind === 'failed') { setUsb('idle'); setUsbNote(out.detail); return; }
+    if (out.kind === 'failed') { setUsb('idle'); setUsbNote(errorText(out.detail)); return; }
     if (out.kind === 'cancelled') { setUsb('idle'); afterGiveBack(out.giveBack); await scan(); return; }
     beforeRef.current = out.before;
     setUsb('idle');
@@ -309,7 +310,7 @@ export function Fonts({ board, ws, go, mode }: { board: Board; ws: Workspace; go
       setPicked(null);
       await scan();
     } catch (err) {
-      const text = String(err).replace(/^Error: /, '');
+      const text = errorText(err);
       setMessage({ tone: /already on the card/.test(text) ? 'amber' : 'red', text });
     } finally { setBusy(false); setProgress(null); }
   };

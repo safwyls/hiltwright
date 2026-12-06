@@ -22,6 +22,7 @@ import { SaveDiagnostics } from './SaveDiagnostics';
 import { readTransfer } from './transfer';
 import { toolchainBlockers } from '../../shared/toolchainChecks';
 import { duringWork } from './work';
+import { errorText } from './errorText';
 import { BOOTLOADER_WAIT_MS, STOPPED_HINT, applyStagedPresets, installSequence, restoreSequence, writeFromBootloader as writeFromBootloaderFlow, type InstallDeps, type InstallNote } from './installFlow';
 
 const api = () => window.hiltwright;
@@ -89,7 +90,13 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
   const canInstall = ((status === 'connected' && !otherPlugged) || inBootloader) && !cardShared;
   const [elapsed, setElapsed] = useState(0);
 
-  useEffect(() => { void api().toolchain.status().then(setTool).catch((err) => console.log(`[build] compiler status failed: ${String(err)}`)); }, []);
+  // A status check that fails says so, with a way to ask again, rather than "Checking…" for ever.
+  const [toolError, setToolError] = useState<string | null>(null);
+  const checkTool = () => {
+    setToolError(null);
+    void api().toolchain.status().then(setTool, (err) => { console.log(`[build] compiler status failed: ${String(err)}`); setToolError(errorText(err)); });
+  };
+  useEffect(checkTool, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Transfer progress from the flasher: percentage of the current read (backup) or write.
   const [xfer, setXfer] = useState<number | null>(null);
   useEffect(() => api().onJobEvent((e) => {
@@ -127,14 +134,14 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
   const [installStarted, setInstallStarted] = useState<number | null>(null);
   const install = async () => {
     setInstalling(true); setInstallError(null); setInstallStarted(Date.now());
-    try { setTool(await duringWork('setup', () => api().toolchain.install())); } catch (err) { setInstallError(String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')); } finally { setInstalling(false); }
+    try { setTool(await duringWork('setup', () => api().toolchain.install())); } catch (err) { setInstallError(errorText(err)); } finally { setInstalling(false); }
   };
   // Locking a toolchain folder other Windows users can change (toolchain-integrity).
   const [repairing, setRepairing] = useState(false);
   const [repairNote, setRepairNote] = useState<string | null>(null);
   const repair = async () => {
     setRepairing(true); setRepairNote(null);
-    try { const r = await api().toolchain.repair(); setTool(r.status); if (!r.ok) setRepairNote(r.text); } catch (err) { setRepairNote(String(err)); } finally { setRepairing(false); }
+    try { const r = await api().toolchain.repair(); setTool(r.status); if (!r.ok) setRepairNote(r.text); } catch (err) { setRepairNote(errorText(err)); } finally { setRepairing(false); }
   };
 
   const build = useCallback(async (force = false) => {
@@ -193,7 +200,7 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
     try {
       const r = await duringWork('driver', () => api().flash.installDriver());
       if (r.ok) { setDriverCheck(null); await resumeAfterDriver(); } else setDriverCheck(r.text);
-    } catch (err) { setDriverCheck(String(err)); } finally { setDriverBusy(false); }
+    } catch (err) { setDriverCheck(errorText(err)); } finally { setDriverBusy(false); }
   };
 
   /** After the owner installed the driver: check the bootloader again and carry on. */
@@ -321,8 +328,10 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
 
   const toolStep = (now: boolean) => (
     <div className={`stepc ${tool?.ready ? 'done' : now ? 'now' : ''}`} data-tour="build-compiler">
-      <div className="head"><span className="nbox">{tool?.ready ? <Icon name="check" /> : 2}</span><b>Compiler</b><span className="what">{tool?.ready ? `ProffieOS ${tool.proffieOSVersion ?? ''} ready` : installing ? `installing, ${installStarted ? Math.round((Date.now() - installStarted) / 1000) : 0} s` : tool ? 'one-time download' : 'checking'}</span></div>
-      {!tool && <span className="row hint" style={{ gap: 10 }}><Loader size="sm" />Checking the compiler…</span>}
+      <div className="head"><span className="nbox">{tool?.ready ? <Icon name="check" /> : 2}</span><b>Compiler</b><span className="what">{tool?.ready ? `ProffieOS ${tool.proffieOSVersion ?? ''} ready` : installing ? `installing, ${installStarted ? Math.round((Date.now() - installStarted) / 1000) : 0} s` : tool ? 'one-time download' : toolError ? 'not checked' : 'checking'}</span></div>
+      {!tool && (toolError
+        ? <div className="note red"><Icon name="x" /><span className="col" style={{ gap: 6 }}><span>The compiler could not be checked: {toolError}</span><span><button type="button" className="holo" onClick={checkTool}>Check again</button></span></span></div>
+        : <span className="row hint" style={{ gap: 10 }}><Loader size="sm" />Checking the compiler…</span>)}
       {tool?.ready && <span className="hint">arduino-cli {tool.versions.cli} · board support {tool.versions.core} · ProffieOS {tool.versions.proffieOS}</span>}
       {tool?.open && (
         <div className="note amber"><Icon name="warn" /><span className="col" style={{ gap: 8 }}>
@@ -411,8 +420,8 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
                 <div key={b.file} className="li" style={{ minHeight: 48, gap: 8 }}>
                   <span className="col grow" style={{ gap: 0 }}><span className="small">{new Date(b.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}, {b.label}</span><span className="hint mono" style={{ fontSize: 11 }}>{Math.round(b.bytes / 1024)} KB{b.valid ? '' : ', not a usable image'}</span></span>
                   {restoreArmed === b.file
-                    ? <><button type="button" className="btn sm danger" disabled={busy} onClick={() => void restore(b)}><span className="b"><span className="i">Yes, put it back</span></span></button><button type="button" className="chip" onClick={() => setRestoreArmed(null)}>Cancel</button></>
-                    : <button type="button" className="btn sm" disabled={busy || !b.valid || !canInstall} title={!canInstall ? 'Connect the saber first' : undefined} onClick={() => setRestoreArmed(b.file)}><span className="b"><span className="i"><Icon name="undo" />Put back</span></span></button>}
+                    ? <><button type="button" className="btn sm danger" disabled={busy || !canInstall} onClick={() => void restore(b)}><span className="b"><span className="i">Yes, put it back</span></span></button><button type="button" className="chip" onClick={() => setRestoreArmed(null)}>Cancel</button></>
+                    : <button type="button" className="btn sm" disabled={busy || !b.valid || !canInstall} title={!canInstall ? (cardShared ? 'Give the card back first' : 'Connect the saber first') : undefined} onClick={() => setRestoreArmed(b.file)}><span className="b"><span className="i"><Icon name="undo" />Put back</span></span></button>}
                 </div>
               ))}
             </div>
@@ -527,15 +536,16 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
               <button type="button" className="btn sm full" onClick={() => go('wiring')}><span className="b"><span className="i"><Icon name="blade" />Look at the wiring</span></span></button>
             </div>
           ) : step === 'bootloader' || step === 'backup' || step === 'writing' || step === 'verifying' ? null : !armed ? (
-            <button type="button" className={`btn full ${nowStep === 4 ? 'warn' : ''}`} disabled={busy || step !== 'built' || stale || !confirmedWiring || !canInstall} onClick={() => setArmed(true)}><span className="b"><span className="i"><Icon name="bolt" />Flash {saber.name}</span></span></button>
+            <button type="button" className={`btn full ${nowStep === 4 ? 'warn' : ''}`} disabled={busy || !built || (step !== 'built' && step !== 'failed') || !confirmedWiring || !canInstall} onClick={() => setArmed(true)}><span className="b"><span className="i"><Icon name="bolt" />Flash {saber.name}</span></span></button>
           ) : (
             <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn danger grow" disabled={busy || stale} onClick={() => { setArmed(false); void install2(); }}><span className="b"><span className="i"><Icon name="bolt" />Yes, write the firmware</span></span></button>
+              {/* Checked again on the Yes: the card may have been borrowed, or the saber unplugged, since the first press. */}
+              <button type="button" className="btn danger grow" disabled={busy || stale || !canInstall} onClick={() => { setArmed(false); void install2(); }}><span className="b"><span className="i"><Icon name="bolt" />Yes, write the firmware</span></span></button>
               <button type="button" className="btn ghost" onClick={() => setArmed(false)}><span className="b"><span className="i">Cancel</span></span></button>
             </div>
           )}
           {cardShared && <div className="note amber"><Icon name="warn" /><span>{saber.name}'s card is borrowed by this computer. Give it back on Live › Card first: installing restarts the saber, and this computer must not be holding its card when it does. Putting back a backup waits for the same.</span></div>}
-          {step !== 'driver' && !busy && !(built && !confirmedWiring) && <span className="hint">{stale ? 'The setup changed after this build. Build again to install it.' : !built ? (confirmedWiring ? 'Build first.' : 'Build first. The wiring also needs confirming before anything is written.') : !canInstall ? (otherPlugged ? `${otherPlugged.name} is plugged in, not ${saber.name}. Plug ${saber.name} in to install it.` : offline ? 'Plug the saber in to install. Everything up to here works without it.' : 'Reconnect the saber to install.') : inBootloader ? 'The board is in bootloader mode and ready to write.' : 'The whole flash is read to a backup file before anything is written.'}</span>}
+          {step !== 'driver' && !busy && !(built && !confirmedWiring) && <span className="hint">{stale ? 'The setup changed after this build. Build again to install it.' : !built ? (confirmedWiring ? 'Build first.' : 'Build first. The wiring also needs confirming before anything is written.') : !canInstall ? (otherPlugged ? `${otherPlugged.name} is plugged in, not ${saber.name}. Plug ${saber.name} in to install it.` : offline ? 'Plug the saber in to install. Everything up to here works without it.' : cardShared ? `Give ${saber.name}'s card back on Live › Card to install.` : 'Reconnect the saber to install.') : inBootloader ? 'The board is in bootloader mode and ready to write.' : 'The whole flash is read to a backup file before anything is written.'}</span>}
         </div>
 
         {note && <div className={`note ${note.tone}`}><Icon name={note.tone === 'green' ? 'check' : note.tone === 'red' ? 'x' : 'warn'} /><span className="col" style={{ gap: 8 }}><span>{note.text}</span>{(note.tone === 'red' || step === 'failed') && <SaveDiagnostics small />}</span></div>}
@@ -571,7 +581,8 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
             : <button type="button" className="holo" onClick={() => go('presets')}>Presets</button>}
         </span></span>}</div>}
         {preview?.warnings.map((w) => <div key={w} className="note"><Icon name="info" /><span>{w}</span></div>)}
-        {step === 'failed' && <span className="hint">{STOPPED_HINT}</span>}
+        {/* The bootloader advice is for an install that stopped, not a compile that failed. */}
+        {step === 'failed' && built && <span className="hint">{STOPPED_HINT}</span>}
       </aside>
     </div>
   );

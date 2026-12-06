@@ -25,6 +25,7 @@ import { FontPicker } from './FontPicker';
 import { TrackPicker } from './TrackPicker';
 import { Select } from './Select';
 import { joinFont, splitFont } from './presetFields';
+import { errorText } from './errorText';
 import { chosenFonts, fontsWithoutPreset, presetForFont, withPresetFonts, withPresetPerFont } from './saberFonts';
 import { withSlotChoice } from './slotModel';
 import { draftModel, presetBase, presetDrift, withPresetRenamed } from './saberModel';
@@ -267,7 +268,7 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
   const bringIn = async () => {
     const name = `${saber.name}, my list before bringing in the saber's (${when(new Date().toISOString())})`;
     const bank = bankFromSaber(name, presets.map((p) => ({ name: p.name, font: p.font, track: p.track, styles: model.blades.map((_b, k) => (p.looks?.[k] ? `builtin 0 ${k + 1}${p.lookArgs?.[k] ? ` ${p.lookArgs[k]}` : ''}` : '')), variation: 0 })), model.blades, { hash: '', os: '', at: '', looks: [], presets: presets.map((p) => ({ name: p.name, looks: model.blades.map((_b, k) => p.looks?.[k] ?? '') })) });
-    try { setSets(await api().banks.save(bank)); } catch (err) { setNote({ tone: 'red', text: `Your list could not be kept as a set, so the saber's presets were not brought in: ${String(err)}` }); return; }
+    try { setSets(await api().banks.save(bank)); } catch (err) { setNote({ tone: 'red', text: `Your list could not be kept as a set, so the saber's presets were not brought in: ${errorText(err)}` }); return; }
     const { presetsFrom: _drop, ...rest } = model;
     await ws.saveModel(rest);
     setIx(0);
@@ -278,7 +279,7 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
 
   // ---- history: what a restore changes is worked out against the list as it is now, and shown first (F33) ----
   const showRestore = async (meta: SnapshotMeta) => {
-    try { setRestoring({ meta, presets: await board.readSnapshot(meta) }); } catch (err) { setNote({ tone: 'red', text: `That snapshot could not be read: ${String(err)}` }); }
+    try { setRestoring({ meta, presets: await board.readSnapshot(meta) }); } catch (err) { setNote({ tone: 'red', text: `That snapshot could not be read: ${errorText(err)}` }); }
   };
   const restorePlan = restoring ? planRestore(restoring.presets, info.presets) : null;
   const dropStaged = async () => { const { presetsFrom: _drop, ...rest } = model; await ws.saveModel(rest); setNote(null); };

@@ -107,7 +107,8 @@ function Workshop() {
 
   const setPage = (p: Page, then?: () => void) => {
     const move = () => { then?.(); setPageNow(p); history.replaceState(null, '', HASH[p]); };
-    if (p !== page && leaveGuard.current) leaveGuard.current(move); else move();
+    // Staying on the page with something to do (Style editor pressed in the editor opens a new style) asks too.
+    if ((p !== page || then) && leaveGuard.current) leaveGuard.current(move); else move();
   };
   // A style the tab lost before it was saved (a reload, a page fault, the browser bringing the tab back): offered back.
   const draftOffer = useDraftOffer();
@@ -125,7 +126,8 @@ function Workshop() {
   };
   const openEditor = (l: LookDef | null) => { setRestoring(null); setEditing(l); setEditorOpen((n) => n + 1); };
   // Styles made earlier in this tab preview like the built-in ones.
-  useEffect(() => { void window.hiltwright.looks.list().then((ls) => { for (const l of ls) registerLookSim(l); }); }, []);
+  // Storage the browser refuses leaves them without a preview; the Styles page says so itself.
+  useEffect(() => { void window.hiltwright.looks.list().then((ls) => { for (const l of ls) registerLookSim(l); }, (err: unknown) => console.warn(`[looks] styles not read for previews: ${String(err)}`)); }, []);
   const pickTheme = (id: string) => { const t = applyTheme(id); setTheme(t.id); void window.hiltwright.theme.set(t.id); };
   // Full screen: the whole workshop, so the demo room and the editor get the browser's chrome back as room. Esc, or
   // the same button, leaves it; the browser's own way out (F11, its bar) is followed too.

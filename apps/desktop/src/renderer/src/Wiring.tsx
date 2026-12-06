@@ -177,17 +177,18 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           )}
           {/* Top-aligned: the board's hint under its control must not lift it above the others. */}
           <div className="row wrap" style={{ gap: 14, alignItems: 'flex-start' }} data-tour="wiring-basics">
-            <label className="field"><span className="label">Board</span>
+            {/* Not a <label>: one would name, and pass its clicks to, the first choice inside it. */}
+            <div className="field"><span className="label">Board</span>
               <div className="seg" role="radiogroup" aria-label="Proffieboard model" style={{ height: 32 }}>
                 {(['V2', 'V3'] as BoardModel[]).map((b) => <button key={b} type="button" role="radio" aria-checked={boardChosen && draft.board === b} className={boardChosen && draft.board === b ? 'on' : ''} style={{ height: 30 }} disabled={fromBootloader && draft.board !== b} title={fromBootloader && draft.board !== b ? `The saber's bootloader showed a Proffieboard ${draft.board}` : undefined} onClick={() => { if (!fromBootloader) change({ board: b, boardFrom: 'owner' }); }}>Proffieboard {b}</button>)}
               </div>
               {fromBootloader && <span className="hint">Read from the saber at its last install.</span>}
-            </label>
-            <label className="field"><span className="label">Buttons</span>
+            </div>
+            <div className="field"><span className="label">Buttons</span>
               <div className="seg" role="radiogroup" aria-label="How many buttons" style={{ height: 32 }}>
                 {([1, 2, 3] as const).map((n) => <button key={n} type="button" role="radio" aria-checked={draft.buttons === n} className={draft.buttons === n ? 'on' : ''} style={{ height: 30 }} onClick={() => change({ buttons: n })}>{n}</button>)}
               </div>
-            </label>
+            </div>
             <label className="field grow" style={{ minWidth: 260 }}><span className="label">Prop file (how the buttons behave)</span>
               <span className="input sans" style={{ height: 32 }}><span className="ellip">{propLabel(draft)}</span><span className="caret"><Icon name="down" /></span>
                 <Select value={draft.prop} aria-label="Prop file" onChange={(e) => chooseProp(e.target.value as Prop)}>{PROPS.map((p) => <option key={p.value} value={p.value}>{p.value === 'custom' && draft.customProp ? `Custom · ${draft.customProp.file}` : p.label}</option>)}</Select></span>

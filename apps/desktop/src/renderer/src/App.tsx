@@ -223,7 +223,7 @@ export function App() {
             <div key={g.section} className={`col${(g.section === 'Install' && focus === 'live') || (g.section === 'Live' && focus === 'setup') ? ' aside' : ''}`} style={{ gap: 2 }} data-tour={`nav-${g.section.toLowerCase() || 'top'}`}>
               {g.section && <span className={`sec${(g.section === 'Install' && focus === 'setup') || (g.section === 'Live' && focus === 'live') ? ' focus' : ''}`}>{g.section}{g.section === 'Live' && ws.live && <span className="livedot" title={`${ws.saber?.name ?? 'A saber'} is plugged in`} />}</span>}
               {g.pages.map((p) => (
-                <a key={p.id} href="#" className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined} title={`Ctrl+${PAGES.indexOf(p) + 1}`} onClick={(e) => { e.preventDefault(); setPage(p.id, () => setStyleCreator(null)); }}>
+                <a key={p.id} href="#" className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined} title={PAGES.indexOf(p) < 9 ? `Ctrl+${PAGES.indexOf(p) + 1}` : undefined} onClick={(e) => { e.preventDefault(); setPage(p.id, () => setStyleCreator(null)); }}>
                   {p.step ? <span className="stepn">{p.step}</span> : <Icon name={p.icon} />}<span>{p.title}</span>
                   {p.id === 'build' && (queued > 0 ? <span className="badge" title={`${queued} ${queued === 1 ? 'style is' : 'styles are'} waiting for a build`} aria-label={`${queued} queued`}>{queued}</span> : null)}
                 </a>
@@ -336,6 +336,9 @@ function StatusChip({ status, port }: { status: ReturnType<typeof useBoard>['sta
  * picked saber on the right with its two ways forward, each explained: adjust it live (plugged in, any firmware), or
  * change its setup for the next install. A saber plugged in is picked on its own; another can be picked meanwhile.
  */
+/** Store-problem notes the owner dismissed, by the file kept aside: gone until the app starts again, not until the next visit. */
+const dismissedProblems = new Set<string>();
+
 function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof useBoard>; ws: Workspace; go: (p: Page) => void; focus: Focus; setFocus: (f: Focus) => void }) {
   const { status, error } = board;
   const [editing, setEditing] = useState(false);
@@ -403,7 +406,7 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
   };
   // Stores that could not be read at start were kept aside (jsonStore.ts); say so until dismissed.
   const [problems, setProblems] = useState<Awaited<ReturnType<typeof window.hiltwright.app.storeProblems>>>([]);
-  useEffect(() => { void window.hiltwright.app.storeProblems().then(setProblems, () => setProblems([])); }, []);
+  useEffect(() => { void window.hiltwright.app.storeProblems().then((ps) => setProblems(ps.filter((p) => !dismissedProblems.has(p.keptAs))), () => setProblems([])); }, []);
   const openFolder = async (place: 'data' | 'fonts') => {
     try { if (place === 'fonts') await window.hiltwright.fontLibrary.open(); else await window.hiltwright.app.openPath(await window.hiltwright.app.userDataPath()); } catch { /* nothing to open */ }
   };
@@ -468,7 +471,7 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
         {problems.map((p) => (
           <div key={p.keptAs} className="note amber" role="alert"><Icon name="warn" /><span className="col" style={{ gap: 8 }}>
             <span>Your {p.store} could not be read. The file was kept as <b className="mono">{p.keptAs}</b> in {p.place === 'fonts' ? 'the font library folder' : "Hiltwright's data folder"}, and Hiltwright started {p.startedFrom === 'backup' ? 'from its backup copy' : p.startedFrom === 'readable records' ? 'with the entries it could read' : 'with an empty one'}.</span>
-            <span className="row" style={{ gap: 8 }}><button type="button" className="btn sm" onClick={() => void openFolder(p.place)}><span className="b"><span className="i">Open folder</span></span></button><button type="button" className="btn sm ghost" onClick={() => setProblems((ps) => ps.filter((x) => x !== p))}><span className="b"><span className="i">Dismiss</span></span></button></span>
+            <span className="row" style={{ gap: 8 }}><button type="button" className="btn sm" onClick={() => void openFolder(p.place)}><span className="b"><span className="i">Open folder</span></span></button><button type="button" className="btn sm ghost" onClick={() => { dismissedProblems.add(p.keptAs); setProblems((ps) => ps.filter((x) => x !== p)); }}><span className="b"><span className="i">Dismiss</span></span></button></span>
           </span></div>
         ))}
         <section className="panel" aria-label="Your sabers" style={{ minHeight: 0, flex: 1, display: 'flex', flexDirection: 'column' }} data-tour="armory-sabers">

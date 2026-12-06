@@ -17,6 +17,7 @@ import { PasteStyle, TreeEditor } from './TreeEditor';
 import { Select } from './Select';
 import { saveTarget, type EditorMode } from './styleSave';
 import { useKeepDraft, type EditorDraft, type StyleDraft } from './styleDraft';
+import { errorText } from './errorText';
 
 const api = () => window.hiltwright;
 
@@ -79,7 +80,7 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
   // What the check before saving found wrong with a full-editor style, by layer (ST33). Cleared by the next edit.
   // Where the style started, so saving keeps its author and header (ST16): from the style being edited, or from a paste
   // here (which applies to the full editor's half only).
-  const [origin, setOrigin] = useState<{ o: StyleOrigin; pasted: boolean } | null>(() => (restored ? restored.origin : ownStyle ? { o: { by: editing!.by, header: editing!.header, editedBy: editing!.editedBy }, pasted: false } : null));
+  const [origin, setOrigin] = useState<StyleDraft['origin']>(() => (restored ? restored.origin : ownStyle ? { o: { by: editing!.by, header: editing!.header, editedBy: editing!.editedBy }, pasted: false } : null));
   // While there is unsaved work, it is kept on disk a moment after each change, so a crash does not lose it (styleDraft.ts).
   const keep = useKeepDraft(unsaved ? { version: 1, draft: history.present, editingId, savedMode, origin, docChanged, treeChanged } : null, !keepDrafts, [history.present, unsaved, editingId, savedMode, origin]);
   const [problems, setProblems] = useState<StyleProblem[] | null>(null);
@@ -128,7 +129,7 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
   const cpp = useMemo(() => (mode === 'tree' ? treeToCpp(tree, 'HwYourLook') : styleToCpp(doc, 'HwYourLook')), [mode, tree, doc]);
 
   const openAsTree = () => history.edit((s) => ({ ...s, tree: treeFromCpp(styleToCpp(s.doc, 'X'), s.doc.name), mode: 'tree', keys: undefined }), true);
-  const openParsed = (t: Node, from: StyleOrigin) => { history.edit((s) => ({ ...s, tree: { ...s.tree, tree: t, labels: [] }, mode: 'tree', keys: undefined }), true); setOrigin({ o: from, pasted: true }); setPasting(false); };
+  const openParsed = (t: Node, from: StyleOrigin) => { history.edit((s) => ({ ...s, tree: { ...s.tree, tree: t, labels: [] }, mode: 'tree', keys: undefined }), true); setOrigin((prev) => ({ o: from, pasted: true, kept: prev ? (prev.pasted ? prev.kept ?? null : prev.o) : null })); setPasting(false); };
 
   /** Save what the owner changed (see `target`). One at a time; a failure is shown and rethrown for the leave dialog. */
   const save = async (anyway = false) => {
@@ -147,7 +148,8 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
       const id = editingId ?? newId.current;
       const built = write === 'tree' ? treeToLook(tree, id, aliasFor(id)) : styleToLook(doc, id);
       // The author set on Styles stays, and a pasted style keeps its author and header, edited by the owner; a new style is the owner's own.
-      const look: LookDef = withOrigin(built, origin && (!origin.pasted || write === 'tree') ? origin.o : null);
+      // A paste lands in Full only, so saving the Simple half keeps whoever the style was by before the paste.
+      const look: LookDef = withOrigin(built, !origin ? null : !origin.pasted || write === 'tree' ? origin.o : origin.kept ?? null);
       registerStyleSim(id, write === 'tree' ? treeToSim(tree) : styleToSim(doc));
       const sabers = editingId ? (await api().looks.update(id, look)).sabersUpdated : ((await api().looks.add(look)), 0);
       setSaved({ id, sabers }); setEditingId(id); setSavedMode(write); history.markSaved(); keep.saved();
@@ -275,7 +277,7 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
               <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" className="chip" onClick={() => setLeaving(null)}>Stay</button>
                 <button type="button" className="btn sm danger" onClick={() => { const go = leaving.proceed; setLeaving(null); keep.discard(); go(); }}><span className="b"><span className="i">Leave without saving</span></span></button>
-                <button type="button" className="btn sm pri" autoFocus disabled={!name.trim()} onClick={() => { const go = leaving.proceed; void save().then(() => { setLeaving(null); go(); }, (err: unknown) => setLeaving({ proceed: go, error: String(err).replace(/^Error: /, '') })); }}><span className="b"><span className="i"><Icon name="check" />Save and leave</span></span></button>
+                <button type="button" className="btn sm pri" autoFocus disabled={!name.trim()} onClick={() => { const go = leaving.proceed; void save().then(() => { setLeaving(null); go(); }, (err: unknown) => setLeaving({ proceed: go, error: errorText(err) })); }}><span className="b"><span className="i"><Icon name="check" />Save and leave</span></span></button>
               </div>
             </div>
           </section>

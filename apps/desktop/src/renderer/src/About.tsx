@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { LoadingSpace } from './Loader';
+import { errorText } from './errorText';
 import { LICENCE_NAME, STYLE_STATEMENT, sourceUrl } from '../../shared/about';
 import type { LegalTexts } from '../../shared/about';
 import { UpdatesPanel, type UpdatesView } from './Updates';
@@ -17,7 +18,7 @@ export function About({ updates }: { updates: UpdatesView | null }) {
   const [linkError, setLinkError] = useState<string | null>(null);
   useEffect(() => { void window.hiltwright.app.legal().then(setLegal, () => setFailed(true)); }, []);
   const url = sourceUrl(version);
-  const open = async () => { setLinkError(null); try { await window.hiltwright.app.openSource(); } catch (err) { setLinkError(String(err).replace(/^Error: /, '')); } };
+  const open = async () => { setLinkError(null); try { await window.hiltwright.app.openSource(); } catch (err) { setLinkError(errorText(err)); } };
   const toggle = (what: 'licence' | 'notices') => setShow((s) => (s === what ? null : what));
   const text = show && legal ? legal[show] : null;
 

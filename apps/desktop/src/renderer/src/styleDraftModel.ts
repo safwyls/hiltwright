@@ -17,7 +17,8 @@ export interface StyleDraft {
   /** The saved style being edited, or null for a new one. */
   editingId: string | null;
   savedMode: EditorMode;
-  origin: { o: StyleOrigin; pasted: boolean } | null;
+  /** Whose the style is. `kept`: after a paste into Full, whose it was before, which the Simple half still is. */
+  origin: { o: StyleOrigin; pasted: boolean; kept?: StyleOrigin | null } | null;
   /** Which halves had changes, so a restored draft is unsaved in the same halves as before. */
   docChanged: boolean;
   treeChanged: boolean;

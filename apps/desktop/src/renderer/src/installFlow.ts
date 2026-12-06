@@ -18,6 +18,7 @@
 
 import type { PresetRecord, SaberConfigModel, VersionInfo } from '@hiltwright/core';
 import type { BackupInfo, BuildResult, FlashTarget, HiltwrightApi, SaberPatch, SaberRecord } from '../../shared/api';
+import { errorText } from './errorText';
 import { BACK_ON_FIRMWARE, IGNORED_REBOOT, LEAVE_BOOTLOADER, NOTHING_TO_BACK_UP, NO_BOOTLOADER, NO_DRIVER_FOR_CHECK, SEVERAL_BOOTLOADERS, backupSizeMismatch, otherSaber, unknownBoard, wrongBoard, type BoardType } from '../../shared/boards';
 
 export type InstallStep = 'backup' | 'bootloader' | 'driver' | 'writing' | 'verifying' | 'done' | 'failed' | 'built';
@@ -296,7 +297,7 @@ export async function writeFromBootloader(deps: InstallDeps, job: InstallJob, gi
       report({ notes: [...notes, await applyStagedPresets(deps, saber, model, cameBackAs ? own : serial)] });
     }
   } catch (err) {
-    report({ step: 'failed', note: { tone: 'red', text: String(err) } });
+    report({ step: 'failed', note: { tone: 'red', text: errorText(err) } });
   }
 }
 
@@ -314,7 +315,7 @@ export async function installSequence(deps: InstallDeps, job: InstallJob): Promi
     if (!target) return;
     await writeFromBootloader(deps, job, target);
   } catch (err) {
-    report({ step: 'failed', note: { tone: 'red', text: String(err) } });
+    report({ step: 'failed', note: { tone: 'red', text: errorText(err) } });
   }
 }
 
@@ -410,7 +411,7 @@ export async function applyStagedPresets(deps: Pick<InstallDeps, 'flash' | 'snap
     }
     return { tone: 'green', text: card.where === 'reader' ? `${STAGED_ON} Their old presets file is gone from the card in the reader (${card.root}): put the card back in the saber before you use it.` : STAGED_ON };
   } catch (err) {
-    return keepStaged(`Putting the staged presets on the saber stopped: ${String(err)}.`);
+    return keepStaged(`Putting the staged presets on the saber stopped: ${errorText(err)}.`);
   }
 }
 
@@ -453,7 +454,7 @@ export async function checkBoard(deps: Pick<InstallDeps, 'flash' | 'noteBootload
       ? { tone: 'green', text: `${found} Nothing was written.`, board: t.board }
       : { tone: 'amber', text: `${found} Choose the board yourself.`, board: null };
   } catch (err) {
-    return { tone: 'red', text: `${String(err)} ${LEAVE_BOOTLOADER}`, board: null };
+    return { tone: 'red', text: `${errorText(err)} ${LEAVE_BOOTLOADER}`, board: null };
   }
 }
 
@@ -503,5 +504,5 @@ export async function restoreSequence(deps: InstallDeps, saber: SaberRecord, b: 
         ? { tone: 'amber', text: `The backup from ${when} was written, but the saber reports ${check.reports} instead of ${b.configName}.` }
         : { tone: 'green', text: check ? `Restored the backup from ${when}, and checked: the saber reports ${check.reports}.` : `Restored the backup from ${when}.` };
     report({ step: 'done', note, notes });
-  } catch (err) { report({ step: 'failed', note: { tone: 'red', text: String(err) } }); }
+  } catch (err) { report({ step: 'failed', note: { tone: 'red', text: errorText(err) } }); }
 }
