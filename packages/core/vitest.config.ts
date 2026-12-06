@@ -6,6 +6,9 @@ export default defineConfig({
     root: '.',
     include: ['test/**/*.test.ts'],
     environment: 'node',
+    // The style audits run every library style through the simulator: about 2 s here, but over 5 s (vitest's default)
+    // on a GitHub Windows runner with coverage on. A real hang still fails, just later.
+    testTimeout: 20_000,
     // npm run coverage: lines and branches the tests run, in coverage/ (index.html, and coverage-summary.json).
     coverage: {
       provider: 'v8',
