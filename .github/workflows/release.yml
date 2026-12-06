@@ -1,0 +1,134 @@
+# Makes every Hiltwright release, so cutting one takes a merge or a tag and nothing else (docs/releasing.md).
+#
+#   A push to main (a merge)   a beta: the next 0.3.1-beta.N after the newest full release, published as a pre-release.
+#   A pushed vX.Y.Z tag        a full release: published as the repository's Latest release, and the website rebuilt
+#                              so its Download page offers it. Tag a commit that is on main.
+#
+# Versions and notes come from the tags and commit messages (scripts/release/). The version is set in the build only:
+# nothing is committed back to main. Pushes that change only the website or docs make no beta (paths-ignore below).
+#
+# Run by hand (Actions, Release, Run workflow) on any branch, it plans and builds a beta and publishes nothing, unless
+# "Publish" is ticked on main.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    # Full releases only: the beta tags this workflow makes are pushed with its own token, which starts no workflow.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    # Path filters apply to the branch only; a tag push always runs.
+    paths-ignore:
+      - 'site/**'
+      - 'docs/**'
+      - 'design/**'
+      - '.impeccable/**'
+      - '**.md'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the beta (main only). Unticked, it only plans and builds.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time, in order, so two quick merges can't both take the same beta number. GitHub keeps one run
+# waiting at most: a newer push replaces a waiting one, and its beta carries both changes.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      skip: ${{ steps.plan.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Every tag and commit: the version is counted from the tags, the notes from the commits since the last one.
+          fetch-depth: 0
+      # Fetched again so an annotated tag keeps its message, which opens a full release's notes.
+      - run: git fetch --force --tags origin
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Release rules tests
+        run: node --test "scripts/release/*.test.mjs"
+      - id: plan
+        name: Work out the version and the notes
+        run: node scripts/release/plan.mjs --notes notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+  builds:
+    name: Build
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    uses: ./.github/workflows/builds.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
+  publish:
+    name: Publish ${{ needs.plan.outputs.tag }}
+    needs: [plan, builds]
+    if: needs.plan.outputs.skip != 'true' && (github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Check the files, then publish the release
+        working-directory: files
+        run: |
+          set -euo pipefail
+          ls -l
+          assets=("Hiltwright-$VERSION-setup.exe" "Hiltwright-$VERSION-setup.exe.blockmap" latest.yml "Hiltwright-$VERSION-mac-arm64.dmg" "Hiltwright-$VERSION-mac-x64.dmg")
+          for f in "${assets[@]}"; do test -s "$f" || { echo "::error::$f is missing from the builds."; exit 1; }; done
+          # latest.yml is what an installed copy reads: it must name this version and this installer.
+          grep -qx "version: $VERSION" latest.yml && grep -qx "path: Hiltwright-$VERSION-setup.exe" latest.yml || { echo "::error::latest.yml is not for $VERSION."; cat latest.yml; exit 1; }
+          # A beta is a pre-release and never Latest, or every full-release copy would be offered it (main/updates.ts).
+          if [ "$PRERELEASE" = true ]; then flags=(--prerelease --latest=false); else flags=(--prerelease=false --latest); fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Made by hand, or left by a run that stopped part way: its files are replaced and its notes kept.
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            # A draft first, so no installed copy sees the release before its files are there.
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Hiltwright $VERSION" --notes-file notes.md "${assets[@]}"
+          fi
+          gh release edit "$TAG" --draft=false "${flags[@]}"
+          gh release view "$TAG" --json url,isPrerelease,assets --jq '"Published " + .url + (if .isPrerelease then " (pre-release)" else " (Latest)" end) + ", " + (.assets | length | tostring) + " files"'
+
+  website:
+    name: Website
+    needs: [plan, publish]
+    if: needs.plan.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # The site reads the newest full release from the tags (site/build.mjs). Started on main, since only main may
+      # deploy to GitHub Pages.
+      - run: gh workflow run pages.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

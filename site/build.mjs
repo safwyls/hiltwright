@@ -12,13 +12,25 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { marked } from 'marked';
 import { buildWorkshop } from './workshop.mjs';
+import { latestFull } from '../scripts/release/lib.mjs';
+import { fullNotes, tagsIn } from '../scripts/release/git.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
 const dist = join(here, 'dist');
 const read = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
-const VERSION = JSON.parse(read(join(repo, 'package.json'))).version;
+// The version offered is the newest full release, read from the repository's tags (the Release workflow makes the
+// releases; main's package.json is not bumped for them). A checkout without tags falls back to package.json's.
+let releaseTags = [];
+try { releaseTags = tagsIn(repo); } catch { /* not a git checkout */ }
+const newestFull = latestFull(releaseTags);
+if (!newestFull) console.warn('No release tags here (git fetch --tags): the site shows package.json\'s version.');
+const VERSION = newestFull ? newestFull.tag.slice(1) : JSON.parse(read(join(repo, 'package.json'))).version;
+// Its notes: a hand-written docs/release-notes-<version>.md when there is one, otherwise the notes the Release
+// workflow put on the release, made the same way from the tags and commits.
+const notesFile = join(repo, 'docs', `release-notes-${VERSION}.md`);
+const RELEASE_NOTES = existsSync(notesFile) || !newestFull ? read(notesFile) : fullNotes(repo, VERSION, releaseTags);
 const REPO_URL = 'https://github.com/safwyls/hiltwright';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const ISSUES_URL = `${REPO_URL}/issues`;
@@ -165,12 +177,12 @@ for (const f of readdirSync(join(here, 'content/docs')).filter((x) => x.endsWith
   docs.push({ slug: f.replace(/\.md$/, ''), ...meta, order: Number(meta.order ?? 99), md: body });
 }
 // Two pages come straight from the repo's docs, so there is one copy of each to keep right.
-const fromRepo = (file, extra) => {
-  const md = read(join(repo, 'docs', file)).replace(/^# .*\n+/, '').replace(/\]\(images\//g, '](img/');
+const fromRepo = (text, extra) => {
+  const md = text.replace(/^# .*\n+/, '').replace(/\]\(images\//g, '](img/');
   docs.push({ md, ...extra });
 };
-fromRepo('install-guide.md', { slug: 'install', title: 'Install guide', summary: 'From the download to your first firmware install, including every Windows warning for unsigned software.', section: 'Getting started', order: 2 });
-fromRepo('release-notes-0.3.0.md', { slug: 'release-notes', title: `Release notes: ${VERSION}`, summary: 'What is new, what Hiltwright promises, and what is not in it yet.', section: 'Help', order: 9 });
+fromRepo(read(join(repo, 'docs/install-guide.md')), { slug: 'install', title: 'Install guide', summary: 'From the download to your first firmware install, including every Windows warning for unsigned software.', section: 'Getting started', order: 2 });
+fromRepo(RELEASE_NOTES, { slug: 'release-notes', title: `Release notes: ${VERSION}`, summary: 'What is new, what Hiltwright promises, and what is not in it yet.', section: 'Help', order: 9 });
 docs.sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.order - b.order);
 for (const d of docs) if (!SECTIONS.includes(d.section)) throw new Error(`${d.slug}: unknown section "${d.section}"`);
 

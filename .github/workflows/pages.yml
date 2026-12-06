@@ -9,6 +9,9 @@ on:
       - 'site/**'
       - 'docs/install-guide.md'
       - 'docs/release-notes-*.md'
+      # The version and notes of the newest full release, from the tags. A new full release starts this workflow
+      # itself (release.yml).
+      - 'scripts/release/**'
       - 'docs/images/**'
       # The workshop (site/workshop.mjs) is the app's own Styles page and style editor, with core underneath.
       - 'packages/core/src/**'
@@ -39,6 +42,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Every tag and commit: the site offers the newest full release and writes its notes from them.
+          fetch-depth: 0
+      - run: git fetch --force --tags origin
       - uses: actions/setup-node@v7
         with:
           node-version: 24

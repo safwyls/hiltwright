@@ -1,82 +1,63 @@
 # Releasing
 
-How to cut a Hiltwright release, full or beta, and how an installed copy then finds it. Every release is a GitHub release on `safwyls/hiltwright`, tagged `v<version>` (`v0.2.0`, `v0.3.0-beta.1`).
+How Hiltwright releases are made, full or beta, and how an installed copy then finds them. Every release is a GitHub release on `safwyls/hiltwright`, tagged `v<version>` (`v0.3.0`, `v0.3.1-beta.3`), and GitHub Actions makes all of them: nobody builds or uploads anything by hand.
 
-**Full releases and betas.** 0.2.0 was the first full release. A full release (no pre-release part in its version) is published as the repository's **Latest** release and is not a pre-release. A beta (`-beta.N`) is published as a pre-release and is never marked Latest. This matters to the updater: a copy on a full release asks GitHub for the Latest release and so is offered only full releases, while a beta copy reads the release feed and is offered the newest of either (main/updates.ts). Marking a beta Latest would offer it to every full-release copy.
+## Cutting a release
 
-**0.2.0-beta.1 has no updater, and the one in 0.2.0-beta.2 cannot check** (it failed to load electron-updater; that release was withdrawn). Anyone on either must install a newer beta by hand once: download the installer from the release page and run it (it installs over the old one and keeps their data). Every copy from 0.2.0-beta.3 on finds later betas itself.
+- **A beta: merge into `main`.** Every push to `main` (a merged pull request, or a commit pushed straight to it) makes the next beta and publishes it as a pre-release. Betas number on from the newest full release: after `v0.3.0` they are `0.3.1-beta.1`, `0.3.1-beta.2` and so on, until `v0.3.1` is tagged, after which they are `0.3.2-beta.N`. A push that changes only the website, the docs or Markdown files (`site/`, `docs/`, `design/`, `*.md`) makes no beta.
+- **A full release: push a `vX.Y.Z` tag** on a commit that is on `main`:
 
-**Before publishing, run a real check.** Unit tests stand in a fake for electron-updater, which is how 0.2.0-beta.2 shipped unable to check. After step 6, install the new build (or keep the previous one installed) and do step 7 every time.
+  ```
+  git tag -a v0.3.1 -m "Presets for a whole batch of fonts at once."
+  git push origin v0.3.1
+  ```
 
-## Steps
+  The tag's message (with `-a`) opens the release notes, above the list of changes; a plain `git tag v0.3.1` works too, without that opening. The release is published as **Latest**, and the website is rebuilt so its Download page offers it. A tag that isn't newer than the newest full release, or isn't on `main`, is refused, and nothing is published.
+- **To aim the betas at a bigger version** (0.4.0 rather than 0.3.2), set the root `package.json`'s version to it in a commit on `main`. Betas are then `0.4.0-beta.N` until `v0.4.0` is tagged. Otherwise `package.json`'s version is left alone: no release changes it on `main`.
 
-0. **Write the release notes** as `docs/release-notes-<version>.md` (the betas before 0.2.0 used `release-notes-beta-N.md`), point `site/build.mjs` at that file, and update the version in `docs/install-guide.md` (its title, the download link and file name, and the source link).
+Then check from an installed copy: About, **Check now** (a beta copy, or a full one with **Get beta updates** on, for a beta). GitHub's release feed can lag a few minutes behind a new release.
 
-1. **Bump the version** in all three package files and the lockfile, on a branch:
+**Full releases and betas.** A full release (no pre-release part in its version) is published as the repository's **Latest** release and is not a pre-release. A beta (`-beta.N`) is published as a pre-release and is never marked Latest. This matters to the updater: a copy on a full release asks GitHub for the Latest release and so is offered only full releases, unless **Get beta updates** is on, while a beta copy reads the release feed and is offered the newest of either (main/updates.ts). Marking a beta Latest would offer it to every full-release copy.
 
-   ```
-   npm version 0.2.0-beta.2 --workspaces --include-workspace-root --no-git-tag-version
-   ```
+**0.2.0-beta.1 has no updater, and the one in 0.2.0-beta.2 cannot check** (it failed to load electron-updater; that release was withdrawn). Anyone on either must install a newer version by hand once: download the installer from the release page and run it (it installs over the old one and keeps their data). Every copy from 0.2.0-beta.3 on finds later releases itself.
 
-   The app's version is `apps/desktop/package.json`'s. It must be valid semver, with the pre-release part `beta.N` for a beta (`0.2.0-beta.2`, not `0.2.0b2`): the updater compares versions by semver, and the tag must be the version with a `v` in front.
+## What the workflow does
 
-2. **Font packs.** The six `.hwpack` files in `apps/desktop/resources/packs/` are in git, so a checkout has them. Only if a font changes, rebuild them (see [font-packs.md](font-packs.md)):
+`.github/workflows/release.yml` ("Release") runs on every push to `main` and every pushed `vX.Y.Z` tag, one run at a time in order (a newer push replaces a run still waiting, and its beta carries both changes):
 
-   ```
-   npm run fontpacks --workspace @hiltwright/desktop -- "<folder of the default SD card>"
-   ```
+1. **Plan** (`scripts/release/plan.mjs`): works out the version from the tags and writes the release notes from the commit messages. For a beta: the changes since the release before it, then what the earlier betas since the last full release brought. For a full release: the tag's message, then every change since the last full release. The wording around the lists is `docs/release-notes-template.md`. Commits whose subject starts with `CI:`, `Site:` or `Docs:` are left out of the lists, so a commit's subject is what users read: write it for them. A commit that is already a release (a run started again) makes nothing. The rules are tested in `scripts/release/lib.test.mjs` (`node --test "scripts/release/*.test.mjs"`), and the plan job runs those tests first.
+2. **Build** (`.github/workflows/builds.yml`, below), on Windows and on a Mac, with the version set in the three package files and the lockfile for the build only. Nothing is committed back.
+3. **Publish**: checks that all five files are there and that `latest.yml` names this version, creates the release as a **draft** with the files (a draft is invisible to installed copies), then publishes it: a beta as a pre-release, a full release as Latest. If the release already exists (made by hand on GitHub, or left by a run that stopped part way), its files are replaced and its notes kept.
+4. **Website**, full releases only: starts `pages.yml` on `main`. The site reads the newest full release from the tags (`site/build.mjs`), so a beta never reaches its Download page.
 
-3. **Check and build** at the repo root:
+The five files on every release, with the names electron-builder gives them:
 
-   ```
-   npm ci
-   npm test
-   npm run typecheck
-   npm run dist
-   ```
+| File | What it is for |
+|---|---|
+| `Hiltwright-<version>-setup.exe` | The Windows installer, for people who install by hand and for the updater, which downloads it. |
+| `latest.yml` | What an installed copy reads: the version, the installer's file name, its size and SHA-512. Without it the release is not seen as an update. |
+| `Hiltwright-<version>-setup.exe.blockmap` | Lets the copy after this one download only the parts of its installer that changed. |
+| `Hiltwright-<version>-mac-arm64.dmg`, `Hiltwright-<version>-mac-x64.dmg` | The Mac disk images, Apple silicon and Intel. They don't update themselves. |
 
-   `dist` never publishes anything (`--publish never`). It writes into `apps/desktop/release/`. It also sets Electron's fuses; see [Electron fuses](#electron-fuses-and-the-packaged-page).
+There is no `beta.yml`: electron-builder writes only `latest.yml` for a GitHub build, whatever the version, and that is the file an installed beta falls back to.
 
-4. **Make the GitHub release**, by hand, on https://github.com/safwyls/hiltwright/releases/new:
+**If a run fails**, nothing is published, and no version number is used up: fix the cause on `main` (the next push makes the beta), or for a full release, start the failed run again from the Actions tab. **To try a change to the release process** without publishing, run Release by hand from the Actions tab on a branch: it plans and builds, shows the notes in the run's summary, and attaches the builds and notes to the run.
 
-   - Tag: `v0.2.0-beta.2`, on the commit the build was made from.
-   - A beta: tick **Set as a pre-release**, and do not tick "Set as the latest release". A full release: leave pre-release unticked and tick **Set as the latest release**. With `gh`: `gh release create v<version> --draft --prerelease --latest=false` for a beta, `--latest` for a full release.
-   - Save it as a **draft** first, attach the files below, then publish. A draft is invisible to installed copies, so none of them sees the release before its files are there.
+**Font packs.** The six `.hwpack` files in `apps/desktop/resources/packs/` are in git, so every build has them. Only if a font changes, rebuild them (see [font-packs.md](font-packs.md)):
 
-5. **Attach exactly these three files** from `apps/desktop/release/`, with their names unchanged:
+```
+npm run fontpacks --workspace @hiltwright/desktop -- "<folder of the default SD card>"
+```
 
-   | File | What it is for |
-   |---|---|
-   | `Hiltwright-0.2.0-beta.2-setup.exe` | The installer, for testers who install by hand and for the updater, which downloads it. |
-   | `latest.yml` | What an installed copy reads: the version, the installer's file name, its size and SHA-512. Without it the release is not seen as an update. |
-   | `Hiltwright-0.2.0-beta.2-setup.exe.blockmap` | Lets the copy after this one download only the parts of its installer that changed. Optional, but attach it every time: the next update looks for this release's blockmap. |
-
-   A build writes only these and `builder-debug.yml` and the `win-unpacked` folder (checked with the 0.2.0-beta.1 version number on 2026-11-18). Do not attach the last two. There is no `beta.yml`: electron-builder writes only `latest.yml` for a GitHub build, whatever the version, and that is the file an installed beta falls back to.
-
-   `latest.yml` looks like this; its `url` must match the installer's name on the release exactly:
-
-   ```
-   version: 0.2.0-beta.2
-   files:
-     - url: Hiltwright-0.2.0-beta.2-setup.exe
-       sha512: ...
-       size: ...
-   path: Hiltwright-0.2.0-beta.2-setup.exe
-   sha512: ...
-   releaseDate: '...'
-   ```
-
-6. **Publish** the draft (a beta as a pre-release, a full release as Latest). Push the release commit to `main` only after this: the website's Download page links straight to the files of the version in `package.json` (`.../releases/download/v<version>/...`), so until the release is published those links are dead. Keep a beta's version bump off `main` for the same reason, or the site would offer the beta.
-
-7. **Check from an installed copy** of the previous beta: About, **Check now**. It should say "Version 0.2.0-beta.2 is available".
+**Before 0.3.1-beta.3**, releases were built on the owner's PC and uploaded by hand, with a release commit on a branch off `main`, and hand-written notes in `docs/release-notes-<version>.md`. The website still uses such a file for a version that has one (0.3.0).
 
 ## Builds on GitHub
 
-`.github/workflows/builds.yml` ("Test builds") is run by hand from the repository's Actions tab. It has a Windows job and a macOS job. Each runs the tests, does the real first-time toolchain setup, compiles real firmware with it, packages the app and attaches the result to the run. Nothing is published.
+`.github/workflows/builds.yml` ("Builds") has a Windows job and a macOS job. Each runs the tests, does the real first-time toolchain setup, compiles real firmware with it, and packages the app with the six free font packs (from the repository) and the bundled voice pack (downloaded from its release). The Release workflow calls it with the release's version. Run by hand from the Actions tab, it makes test builds and attaches them to the run (`hiltwright-windows`, `hiltwright-macos`); nothing is published.
 
-- **The macOS disk images of a release come from it.** Run it on the release commit, download the `hiltwright-macos-test-build` artifact, and attach the two `.dmg` files to the release beside the Windows files. They are unsigned and do not update themselves.
-- **Both jobs carry the six free font packs** (from the repository) **and the bundled voice pack** (downloaded from its release), as the installer a release ships does. Builds before 0.2.0's were made without them.
-- **The Windows job is a check, not the release build.** The installer a release ships is still built on the owner's PC (step 3). A green Windows job says the release commit installs, tests, sets up its toolchain and compiles firmware on a clean Windows machine.
+The Windows job runs the tests with coverage (`npm run coverage`) and puts a table of it, by workspace and folder, on the run's summary page (`scripts/coverage-summary.mjs`). Locally, `npm run coverage` writes `coverage/index.html` in each workspace.
+
+Neither build is signed with a certificate. The macOS one is signed ad hoc, so macOS asks before it opens it. To build on a PC instead (`npm ci`, `npm test`, `npm run typecheck`, `npm run dist`, which writes into `apps/desktop/release/` and never publishes), see the checks below; it's for trying a build, not for releasing.
 
 Node.js: the build tools, the tests, the site and every workflow use Node.js 24 (`.nvmrc`, and `engines` in the root and site `package.json`). The app itself runs on the Node.js that its Electron version carries (Electron 45 carries Node.js 24 and Chromium 156), which changes only with an Electron upgrade; `@types/node` and the build targets in `apps/desktop/electron.vite.config.ts` follow that one. An Electron upgrade can also raise the oldest system the app runs on (Electron 45 needs macOS 13; Windows 10 and 11, 64-bit): check the download page and the FAQ.
 

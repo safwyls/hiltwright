@@ -1,5 +1,6 @@
-# Checks Hiltwright on Windows and on a Mac, and builds a test build for each. Run it by hand (Actions, "Test builds",
-# Run workflow). The builds are attached to the run as artifacts; nothing is published and no release is made.
+# Checks Hiltwright on Windows and on a Mac, and builds the app for each. The Release workflow (release.yml) calls it
+# for every release with the release's version, and publishes what it builds. Run by hand (Actions, "Builds", Run
+# workflow) it makes test builds: they are attached to the run as artifacts, and nothing is published.
 #
 # What each job proves on its runner: the tests pass, the first-time toolchain setup works (arduino-cli, the
 # Proffieboard core with its compiler and dfu-util, ProffieOS), and real firmware compiles with it. What no runner can
@@ -7,12 +8,25 @@
 #
 # Both builds carry what a release ships: the six free ProffieOS font packs (in the repository, docs/font-packs.md)
 # and the bundled voice pack (downloaded from its release by scripts/voicepacks.ts --check, as npm run dist does).
-# A release's macOS disk images come from here; its Windows installer is built on the owner's PC (docs/releasing.md).
 # Neither build is signed with a certificate; the macOS one is signed ad hoc, so macOS asks before it opens it.
-name: Test builds
+#
+# Each job uploads one artifact: hiltwright-windows (the installer, its blockmap and latest.yml, what an installed copy
+# updates from) and hiltwright-macos (the two disk images).
+name: Builds
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build as (such as 0.3.1-beta.3). Empty keeps the one in package.json.
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      version:
+        description: Version to build as. Empty keeps the one in package.json.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -35,14 +49,23 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # A release's version goes into the three package files and the lockfile here only; nothing is committed.
+      - name: Build as version ${{ inputs.version }}
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --workspaces --include-workspace-root --no-git-tag-version --allow-same-version
       # The exact set of packages a release is built from.
       - run: npm ci
       - name: Third-party notices match the installed packages
         run: npm run notices --workspace @hiltwright/desktop -- --check
       - name: Typecheck
         run: npm run typecheck
-      - name: Tests
-        run: npm test
+      # The same tests as npm test, measuring which lines they run; the table goes on the run's summary page.
+      - name: Tests, with coverage
+        run: npm run coverage
+      - name: Coverage summary
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       - name: First-time toolchain setup, for real
         working-directory: apps/desktop
         run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
@@ -59,9 +82,11 @@ jobs:
           npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v7
         with:
-          name: hiltwright-windows-test-build
+          name: hiltwright-windows
           path: |
             apps/desktop/release/*-setup.exe
+            apps/desktop/release/*-setup.exe.blockmap
+            apps/desktop/release/latest.yml
           if-no-files-found: error
           retention-days: 14
 
@@ -77,6 +102,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Build as version ${{ inputs.version }}
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --workspaces --include-workspace-root --no-git-tag-version --allow-same-version
       # The lockfile records the builds of esbuild and rollup for every system, so a Mac installs the same versions
       # a Windows release is built from.
       - run: npm ci
@@ -110,7 +140,7 @@ jobs:
           npx electron-builder --mac --publish never
       - uses: actions/upload-artifact@v7
         with:
-          name: hiltwright-macos-test-build
+          name: hiltwright-macos
           path: |
             apps/desktop/release/*.dmg
           if-no-files-found: error

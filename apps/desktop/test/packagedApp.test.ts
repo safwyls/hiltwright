@@ -1,6 +1,6 @@
 // Issue #30: a packaged app loads only its own page, its page opens no WebSocket, and its Electron fuses are set so
 // the launch environment cannot turn it into Node.js, slip code in, or swap its app.asar. The fuse hook is run here
-// against stand-ins; only a real packaged build (npm run dist, or the Test builds workflow) shows it on Electron itself.
+// against stand-ins; only a real packaged build (npm run dist, or the Builds workflow) shows it on Electron itself.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
