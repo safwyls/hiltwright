@@ -1,5 +1,7 @@
 spike/.cache/
 node_modules/
+# npm run coverage
+coverage/
 
 # design canvas build output (regenerate with: node design/build.mjs)
 design/*.dc.html

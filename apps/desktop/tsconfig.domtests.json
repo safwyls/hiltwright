@@ -1,0 +1,17 @@
+{
+  // The page and hook tests (test/ui) and the integration test that renders a hook: browser APIs and JSX, run in jsdom,
+  // with Node's types too for the temp folders and the main-process side of the bridge.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["node", "vite/client", "w3c-web-serial"]
+  },
+  "include": ["src/preload/api.d.ts", "test/ui", "test/integration/sharedList.test.tsx"]
+}

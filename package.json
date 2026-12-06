@@ -15,6 +15,7 @@
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "test:core": "npm run test --workspace @hiltwright/core",
+    "coverage": "npm run coverage --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev": "npm run dev --workspace @hiltwright/desktop",
     "dist": "npm run dist --workspace @hiltwright/desktop",
