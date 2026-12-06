@@ -255,7 +255,10 @@ export class FontLibrary {
 
   async copyToCard(folder: string, cardRoot: string, options: CopyOptions | boolean): Promise<FontEntry> {
     await this.ready();
-    return copyFont(this.folderPath(folder), cardRoot, options);
+    const from = this.folderPath(folder);
+    // A name that is no folder in the library gets the same words as a path, not the file system's error and its path.
+    if (!(await isDir(from))) throw new Error('Not a font in the library');
+    return copyFont(from, cardRoot, options);
   }
 
   private async freeName(want: string): Promise<string> {

@@ -104,13 +104,17 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
         presetsClearedFor.set(saber.id, model.presetsFrom.at);
         done.push('removed its presets file, so it starts with your list after the flash');
       }
+      // Each font is counted as it lands, so a failure part way still says which fonts reached the card.
+      const copied: string[] = [];
+      const at = done.length;
       for (const f of work.fonts) {
         setPrepping(`Copying ${f.folder}…`);
         const t0 = Date.now();
         if (f.from === 'pack' && f.packId) await api().packs.copyFontToCard(f.packId, c.root, { replace: false, volumeId: vol });
         else { await api().fontLibrary.copyToCard(f.folder, c.root, false, vol); recordCopy(work.route, f.bytes, Date.now() - t0); }
+        copied.push(f.folder);
+        done[at] = `copied ${copied.length === 1 ? copied[0] : `${copied.length} fonts`}`;
       }
-      if (work.fonts.length) done.push(`copied ${work.fonts.length === 1 ? work.fonts[0].folder : `${work.fonts.length} fonts`}`);
       if (work.voice) {
         setPrepping(`Putting the ${work.voice.name} voice pack on…`);
         const r = await api().sd.installVoicePack(c.root, { pack: work.voice.pack }, vol);

@@ -83,7 +83,9 @@ void main() {
  * centre line and the deeper edge. The editor's "on the blade" chips use it so they match the preview. Keep the two in
  * step if the shader changes.
  */
-export function litColour([r, g, b]: readonly number[]): string {
+export function litColour(rgb: readonly number[]): string {
+  // Duty runs 0 to 1: anything outside it (a sum that overshoots, a negative from a subtraction) is taken as its end.
+  const [r, g, b] = [0, 1, 2].map((i) => Math.max(0, Math.min(1, Number(rgb[i]) || 0)));
   const peak = Math.max(r, g, b);
   const t = 0.75; const limb = 0.55 + 0.45 * Math.sqrt(t);
   const tone = (x: number) => Math.pow(1 - Math.exp(-(x * limb * 1.6 + peak * 0.035 * t * t) * 2.4), 1 / 2.2);

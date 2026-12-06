@@ -87,7 +87,7 @@ function identity(v: unknown): SaberIdentity {
   return {
     usbSerial: s(o.usbSerial), configName: s(o.configName), version: s(o.version), prop: s(o.prop),
     buttons: Number.isFinite(o.buttons) ? Number(o.buttons) : null, installed: s(o.installed),
-    pixelBlades: Array.isArray(o.pixelBlades) ? o.pixelBlades.map(Number).filter(Number.isFinite).slice(0, 16) : [],
+    pixelBlades: Array.isArray(o.pixelBlades) ? o.pixelBlades.filter((n): n is number => typeof n === 'number' && Number.isFinite(n)).slice(0, 16) : [],
     bladeConfig: Number.isFinite(o.bladeConfig) ? Number(o.bladeConfig) : null,
   };
 }
@@ -429,7 +429,8 @@ export function registerIpc(): void {
   // A font's sounds, for playing in the app, from a known card.
   handle('sd:readFont', async (e, r: unknown, fontName: unknown) => {
     const name = String(fontName);
-    if (!/^[^\\/:*?"<>|]+$/.test(name)) throw new Error('Bad font name');
+    // A plain folder name on the card: `.` and `..` would read the card root or the folder above it.
+    if (!/^[^\\/:*?"<>|]+$/.test(name) || name === '.' || name === '..') throw new Error('Bad font name');
     return readFontSounds(join(root(r), name), (file, done, total) => e.sender.send('sd:readFont:progress', { file, done, total }));
   });
   // The demo room's hilts, pack fit adjustments and scene settings, in the data folder so every build shares them.
@@ -808,7 +809,8 @@ export function registerIpc(): void {
   // False in a development run started with HILTWRIGHT_NO_BOARD (packaged builds never have it).
   handle('app:boardAccess', () => !process.env.HILTWRIGHT_NO_BOARD);
   handle('app:openHelp', async (_e, url: unknown) => {
-    const u = new URL(str(url, 500));
+    let u: URL;
+    try { u = new URL(str(url, 500)); } catch { throw new Error('Only ProffieOS help pages can be opened'); }
     if (u.protocol !== 'https:' || !['pod.hubbe.net', 'fredrik.hubbe.net'].includes(u.hostname)) throw new Error('Only ProffieOS help pages can be opened');
     await shell.openExternal(u.toString());
   });

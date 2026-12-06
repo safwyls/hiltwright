@@ -25,7 +25,9 @@ function write(store: () => Storage, key: string, value: unknown): void {
 }
 
 // Kept in memory too, so a browser that refuses storage still keeps the styles while the page is open.
-let styles: LookDef[] = read(() => sessionStorage, STYLES_KEY, [] as LookDef[]).filter((l) => l && typeof l.id === 'string' && typeof l.code === 'string');
+// Whatever was stored is checked: anything but a list (another version's data, a hand edit) is no styles.
+const stored: unknown = read(() => sessionStorage, STYLES_KEY, [] as LookDef[]);
+let styles: LookDef[] = (Array.isArray(stored) ? (stored as LookDef[]) : []).filter((l) => l && typeof l.id === 'string' && typeof l.code === 'string');
 const saveStyles = (next: LookDef[]): LookDef[] => { styles = next; write(() => sessionStorage, STYLES_KEY, next); return [...next]; };
 
 const looks: HiltwrightApi['looks'] = {
