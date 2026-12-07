@@ -355,6 +355,43 @@ export function samePresets(
 export const STAGED_ON = 'Your staged presets are on the saber now; its previous presets are kept as a snapshot.';
 
 /**
+ * The saber's installed firmware carries the staged presets: the same names, in the same order. Then they can be put
+ * on the saber without another install ("Use the staged presets", safe-staged-install D3).
+ */
+export function firmwareHasStaged(model: SaberConfigModel | null | undefined, firmware: SaberRecord['firmware']): boolean {
+  if (!model?.presetsFrom || !firmware) return false;
+  return firmware.presets.length === model.presets.length && firmware.presets.every((p, i) => p.name === model.presets[i].name);
+}
+
+/**
+ * The saber's saved setup with its staged list settled, when a reading shows the saber already running that list: its
+ * firmware carries the staged presets and the saber reports exactly them (an apply whose check could not read the
+ * saber back, or a presets file removed by hand). Null: nothing to settle. A saber that cannot read its card reports
+ * its firmware's list whatever the card holds, so such a reading never settles anything.
+ */
+export function settledByReading(rec: Pick<SaberRecord, 'model' | 'firmware'>, reading: { presets: PresetRecord[]; sdMissing?: boolean }): SaberConfigModel | null {
+  const model = rec.model;
+  if (!model?.presetsFrom || reading.sdMissing || !firmwareHasStaged(model, rec.firmware)) return null;
+  if (!samePresets(reading.presets, model.presets)) return null;
+  const { presetsFrom: _applied, ...settled } = model;
+  return settled;
+}
+
+/** How long a restarted saber is given to come back, and be read, through the app's own reconnect. */
+export const SELF_RECONNECT_MS = 12_000;
+const SELF_RECONNECT_STEP_MS = 500;
+
+/** The presets this saber reports once the app has reconnected to it by itself after its restart; null if it has not. */
+async function readAfterRestart(deps: Pick<InstallDeps, 'board' | 'sleep'>, saber: SaberRecord): Promise<PresetRecord[] | null> {
+  for (let waited = 0; ; waited += SELF_RECONNECT_STEP_MS) {
+    const now = deps.board.currentPresets();
+    if (now && deps.board.currentSaber()?.id === saber.id) return now;
+    if (waited >= SELF_RECONNECT_MS) return null;
+    await deps.sleep(SELF_RECONNECT_STEP_MS);
+  }
+}
+
+/**
  * Put staged presets on a saber whose firmware already carries them (safe-staged-install D1): snapshot what it has,
  * remove its presets files, restart it so it starts with the compiled presets, and read them back. Only when the
  * saber reports the staged list is the list settled. Anything else leaves it staged, and says why.
@@ -397,14 +434,19 @@ export async function applyStagedPresets(deps: Pick<InstallDeps, 'flash' | 'snap
       await board.send('del presets.tmp', { idleMs: 400 });
     }
     if (!(await board.restartSaber())) return keepStaged('The saber could not be restarted to pick up the staged presets.');
-    // Let the USB device go before waiting for it to come back.
-    await deps.sleep(1500);
-    if (serial) await board.reachNext(serial);
-    if (!(await flash.waitForRuntime(RUNTIME_WAIT_MS, serial))) return keepStaged('The saber has not come back after its restart. Unplug and replug it, then press Connect.');
-    await deps.sleep(1500);
-    await board.connect(false, { serial });
-    const now = board.currentPresets();
-    if (!now || !samePresets(now, model.presets)) return keepStaged('The saber still reports its own presets after its restart.');
+    // ProffieOS restarts in about a second and Hiltwright reconnects to the saber by itself: that reading is the check.
+    // Only a saber that has not come back that way is waited for and reached here. Reaching it while Windows was still
+    // listing it again used to cut off the port the app had just opened to it, and the staged list stayed staged.
+    let now = await readAfterRestart(deps, saber);
+    if (!now) {
+      if (serial) await board.reachNext(serial);
+      if (!(await flash.waitForRuntime(RUNTIME_WAIT_MS, serial))) return keepStaged('The saber has not come back after its restart. Unplug and replug it, then press Connect.');
+      await deps.sleep(1500);
+      await board.connect(false, { serial });
+      now = board.currentSaber()?.id === saber.id ? board.currentPresets() : null;
+    }
+    if (!now) return keepStaged(`${saber.name}'s presets could not be read after the restart, so the staged list could not be checked. Unplug and replug the saber, then press Connect: once the saber reports the staged list, Hiltwright settles the staged list by itself.`);
+    if (!samePresets(now, model.presets)) return keepStaged('The saber still reports its own presets after its restart.');
     const { presetsFrom: _applied, ...settled } = model;
     try { await board.updateSaber({ model: settled }, saber.id); } catch (err) {
       return { tone: 'amber', text: `Your staged presets are on the saber now, but Hiltwright could not update its record of the saber: ${String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')}` };

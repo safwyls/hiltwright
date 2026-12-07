@@ -12,8 +12,9 @@ import { openFailureText } from '../../shared/openFailure';
 import { PROFFIE_FILTER, WebSerialTransport, describePort, grantedProffiePorts } from './serial';
 import { setConnectionSnapshot } from './support';
 import { workNow } from './work';
+import { settledByReading } from './installFlow';
 import { assertMaySend, holdConnect, operationRefusal, tourLocked } from './tourLock';
-import { INCOMPLETE_SNAPSHOT, connectGate, createRecovery, deleteShown, duplicateShown, moveShown, parseSdAccess, readBattery, runOperation, sdFailureIn, sendOptionsFor, serialQueue, storedLayout, withNewSnapshot, type SaveState } from './boardOps';
+import { INCOMPLETE_SNAPSHOT, connectGate, createRecovery, deleteShown, duplicateShown, moveShown, parseSdAccess, reachSerial, readBattery, runOperation, sdFailureIn, sendOptionsFor, serialQueue, storedLayout, withNewSnapshot, type SaveState } from './boardOps';
 
 export interface BoardInfo {
   version: VersionInfo | null;
@@ -39,6 +40,8 @@ export type { SaveState } from './boardOps';
 class NotAnswering extends Error {}
 const NOT_ANSWERING = 'The saber is not answering. Unplug it and plug it back in.';
 const STOPPED_ANSWERING = 'The saber stopped answering. Unplug it and plug it back in.';
+/** Further looks, a second apart, for a board main did not find on USB before it is given up on (reachNext without hold). */
+const REACH_RETRIES = 3;
 
 const api = () => window.hiltwright;
 
@@ -83,6 +86,8 @@ export function useBoard() {
   // The one board to reach next, by USB serial: the saber an install or restore is bringing back. Main lets only that
   // board through meanwhile, so the port opened is it, and the saber read is known by that serial.
   const wanted = useRef<string | null>(null);
+  // The saber was restarted and has not been read since (staged presets are applied this way).
+  const restarted = useRef(false);
   // A stalled link gets one reopen of its port (usb-power-connect D3). `pauses` counts them for this connection.
   const [pauses, setPauses] = useState(0);
   const silentInRecovery = useRef(false);
@@ -222,13 +227,20 @@ export function useBoard() {
     client.current?.close();
     client.current = null;
     transport.current = null;
+    // What the saber said before its restart no longer describes it: nothing is reported until it has been read again.
+    restarted.current = true;
+    infoRef.current = null;
+    setInfo(null);
     await t.close();
     setStatus('idle');
     setPortName(null);
     return true;
   }, [log]);
-  /** The presets the saber reported at its last reading (read after a connect, before React has re-rendered). */
-  const currentPresets = useCallback(() => infoRef.current?.presets ?? null, []);
+  /**
+   * The presets the saber reported at its last reading (read after a connect, before React has re-rendered). Null after
+   * a restart until the saber has been read again, its record included, so a reading from before the restart is never taken.
+   */
+  const currentPresets = useCallback(() => (restarted.current ? null : infoRef.current?.presets ?? null), []);
 
   /** Send now, outside the queue: only while the saber is first read, before anything else can be queued. */
   const sendNow = useCallback(async (command: string, opts?: Parameters<BoardClient['send']>[1]): Promise<Response> => {
@@ -330,6 +342,16 @@ export function useBoard() {
       if (ex) console.log(`[library] expected ${ex.id} (${ex.configName}) after the install; matched ${rec.id}${rec.id === ex.id ? '' : ' instead, still expecting it'}`);
       saberRef.current = rec; setSaber(rec);
       console.log(`[library] saber ${rec.id} "${rec.name}" serial=${rec.identity.usbSerial ?? 'none'} firstSeen=${rec.firstSeen}`);
+      // The saber already runs its staged presets (an apply whose check could not read it back): settle the list now
+      // rather than have Build & Flash offer to put on the saber what it already has.
+      const settled = settledByReading(rec, next);
+      if (settled) {
+        try {
+          const done = await api().library.update(rec.id, { model: settled });
+          saberRef.current = done; setSaber(done);
+          console.log(`[library] saber ${rec.id} reports its staged presets: settled`);
+        } catch (err) { console.log(`[library] settling the staged presets failed: ${String(err)}`); }
+      }
       // A card found shared: its drive is the one that belongs to this saber's USB connection (D3).
       if (access === true && usbSerial) {
         void api().sd.locate().then((cards) => {
@@ -347,6 +369,7 @@ export function useBoard() {
     } catch (err) {
       console.log(`[library] upsert failed: ${String(err)}`);
     }
+    restarted.current = false;
     return next;
   }, [sendNow, refreshLibrary, refreshSnapshots]);
 
@@ -465,10 +488,17 @@ export function useBoard() {
    * cannot be found is given up on: reaching any board beats reaching none, and the page then says which one it was.
    */
   const reachNext = useCallback(async (serial: string | null, hold = true): Promise<boolean> => {
-    wanted.current = serial;
-    const found = (await api().usb.wantSerial(serial)) > 0;
-    if (serial && !found && !hold) { wanted.current = null; await api().usb.wantSerial(null); }
-    return found;
+    if (!serial) { wanted.current = null; await api().usb.wantSerial(null); return false; }
+    const connectedSerial = client.current ? saberRef.current?.identity.usbSerial ?? null : null;
+    if (connectedSerial !== serial) wanted.current = serial;
+    const r = await reachSerial(serial, {
+      connectedSerial, hold, retries: REACH_RETRIES,
+      want: (s) => api().usb.wantSerial(s), wait: () => new Promise((res) => setTimeout(res, 1000)), stillWanted: () => wanted.current === serial,
+    });
+    // Already connected to it (it came back by itself after a restart): every board may be reached, as after a reading.
+    if (r === 'connected' && wanted.current) { wanted.current = null; await api().usb.wantSerial(null); }
+    if (r === 'lost' && wanted.current === serial) { wanted.current = null; await api().usb.wantSerial(null); }
+    return r === 'connected' || r === 'found';
   }, []);
 
   /** Connect. `serial`: the saber an install is bringing back; only that board is opened, when main can tell which it is. */

@@ -1,7 +1,7 @@
 // board-connection 3.3 and 3.14 (baseline audit), on the rules useBoard uses.
 
 import { describe, expect, it } from 'vitest';
-import { NOT_MADE_AFTER_PAUSE, DISCONNECTED_DURING, NO_SD_CARD, connectGate, createRecovery, deleteShown, duplicateShown, moveShown, parseSdAccess, readBattery, runOperation, storedLayout, sdFailureIn, serialQueue, withNewSnapshot, type OpDeps, type SaveState } from '../src/renderer/src/boardOps';
+import { NOT_MADE_AFTER_PAUSE, DISCONNECTED_DURING, NO_SD_CARD, connectGate, createRecovery, deleteShown, duplicateShown, moveShown, parseSdAccess, reachSerial, readBattery, runOperation, storedLayout, sdFailureIn, serialQueue, withNewSnapshot, type OpDeps, type SaveState } from '../src/renderer/src/boardOps';
 import type { PresetRecord } from '@hiltwright/core';
 
 const later = () => { let done!: () => void; const p = new Promise<void>((r) => { done = r; }); return { p, done }; };
@@ -309,5 +309,58 @@ describe('History takes a snapshot just saved without reading the list again (is
   });
   it('the newest one handed back again (nothing changed since) is not shown twice', () => {
     expect(withNewSnapshot([meta('b'), meta('a')], meta('b')).map((m) => m.file)).toEqual(['b', 'a']);
+  });
+});
+
+// HW 2026-12-07: after a staged-presets restart the saber was back and reconnected before it was reached by its serial,
+// and the lookup, made while Windows was still listing it again, found nothing: main shut its open port off.
+describe('reaching one saber by its USB serial', () => {
+  const world = (finds: number[], over: { connectedSerial?: string | null; hold?: boolean } = {}) => {
+    const asked: string[] = [];
+    let waits = 0;
+    const deps = {
+      connectedSerial: over.connectedSerial ?? null, hold: over.hold ?? false, retries: 3,
+      want: async (s: string) => { asked.push(s); return finds.shift() ?? 0; },
+      wait: async () => { waits++; }, stillWanted: () => true,
+    };
+    return { deps, asked, waits: () => waits };
+  };
+
+  it('the saber connected now is that one: main is not asked, so its open port is never cut off', async () => {
+    const w = world([0], { connectedSerial: 'A1' });
+    expect(await reachSerial('A1', w.deps)).toBe('connected');
+    expect(w.asked).toEqual([]);
+  });
+
+  it('another saber connected: main is narrowed to the one asked for', async () => {
+    const w = world([2], { connectedSerial: 'B2' });
+    expect(await reachSerial('A1', w.deps)).toBe('found');
+    expect(w.asked).toEqual(['A1']);
+  });
+
+  it('not listed yet: looked for again, a second apart, and found once Windows lists it', async () => {
+    const w = world([0, 0, 2]);
+    expect(await reachSerial('A1', w.deps)).toBe('found');
+    expect(w.asked).toEqual(['A1', 'A1', 'A1']);
+    expect(w.waits()).toBe(2);
+  });
+
+  it('still not there after the retries: given up on', async () => {
+    const w = world([]);
+    expect(await reachSerial('A1', w.deps)).toBe('lost');
+    expect(w.asked).toHaveLength(4);
+  });
+
+  it('held (a board still in its bootloader): asked once, no retries, and left waiting', async () => {
+    const w = world([], { hold: true });
+    expect(await reachSerial('A1', w.deps)).toBe('waiting');
+    expect(w.asked).toEqual(['A1']);
+    expect(w.waits()).toBe(0);
+  });
+
+  it('another board wanted meanwhile: the retries stop', async () => {
+    const w = world([]);
+    expect(await reachSerial('A1', { ...w.deps, stillWanted: () => false })).toBe('lost');
+    expect(w.asked).toEqual(['A1']);
   });
 });

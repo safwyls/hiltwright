@@ -34,6 +34,29 @@ export function connectGate(isOpen: () => boolean): (attempt: () => Promise<void
   };
 }
 
+/**
+ * What the board link needs to reach the saber with this USB serial next. Main lets only that board's interfaces through
+ * while it is wanted, and a lookup that finds none of them lets none through, so a port already open to the saber
+ * would be cut off: Chromium drops a port whose permission is taken away, and opening it again needs a click.
+ * - `connected`: that saber is the one connected now; main is not narrowed to it.
+ * - `found`: main found that board's interfaces. A board that has just come back takes Windows a moment to list, so
+ *   without `hold` it is looked for again, a second apart, before it is given up on (`lost`).
+ * - `waiting`: not found but held, as for a board still in its bootloader; main looks again as its ports appear.
+ */
+export async function reachSerial(serial: string, deps: {
+  connectedSerial: string | null; hold: boolean; retries: number;
+  want: (serial: string) => Promise<number>; wait: () => Promise<void>; stillWanted: () => boolean;
+}): Promise<'connected' | 'found' | 'waiting' | 'lost'> {
+  if (deps.connectedSerial === serial) return 'connected';
+  let found = (await deps.want(serial)) > 0;
+  for (let i = 0; !found && !deps.hold && i < deps.retries; i++) {
+    await deps.wait();
+    if (!deps.stillWanted()) return 'lost';
+    found = (await deps.want(serial)) > 0;
+  }
+  return found ? 'found' : deps.hold ? 'waiting' : 'lost';
+}
+
 /** Board operations run one after another, in the order they were asked for. A failure does not stop the next one. */
 export function serialQueue(): <T>(op: () => Promise<T>) => Promise<T> {
   let tail: Promise<unknown> = Promise.resolve();

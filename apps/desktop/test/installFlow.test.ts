@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SaberConfigModel } from '@hiltwright/core';
 import type { BackupInfo, BuildResult, SaberRecord, UsbState } from '../src/shared/api';
 import { BackupProofs, NO_FRESH_READ } from '../src/main/backupProof';
-import { STOPPED_HINT, applyStagedPresets, checkBoard, installSequence, samePresets, restoreSequence, writeFromBootloader, type InstallDeps, type InstallJob, type InstallReport } from '../src/renderer/src/installFlow';
+import { STOPPED_HINT, applyStagedPresets, checkBoard, installSequence, samePresets, restoreSequence, settledByReading, writeFromBootloader, type InstallDeps, type InstallJob, type InstallReport } from '../src/renderer/src/installFlow';
 
 const HOTE2 = '209133815232';
 const V3 = '207A349A5430';
@@ -739,6 +739,83 @@ describe('staged presets', () => {
     const f = world([hote2()], { compiled: staged, restartFails: true });
     await installSequence(f.deps, job());
     expect(f.extra().at(-1)?.text).toMatch(/^The saber could not be restarted to pick up the staged presets\./);
+  });
+
+  // HW 2026-12-07 (Darksaber 2): the saber was back and reconnected in under a second, and reaching it again by its
+  // serial, while Windows still listed it afresh, cut off the port the app had just opened. The list stayed staged.
+  it('the saber comes back by itself after its restart: that reading settles the list, and the saber is not reached again', async () => {
+    const f = world([hote2()], { compiled: staged });
+    let sinceRestart = -1;
+    const deps: typeof f.deps = {
+      ...f.deps,
+      // Unread for three waits after the restart, as the real board is until the app has read the saber again.
+      board: {
+        ...f.deps.board,
+        restartSaber: vi.fn(async () => { const ok = await f.deps.board.restartSaber(); sinceRestart = 0; return ok; }),
+        currentPresets: vi.fn(() => (sinceRestart >= 0 && sinceRestart < 3 ? null : f.deps.board.currentPresets())),
+        currentSaber: vi.fn(() => (sinceRestart >= 3 ? saberRec() : null)),
+      },
+      sleep: async () => { if (sinceRestart >= 0) sinceRestart++; },
+    };
+    const note = await applyStagedPresets(deps, saberRec(), stagedModel, HOTE2);
+    expect(note).toEqual({ tone: 'green', text: 'Your staged presets are on the saber now; its previous presets are kept as a snapshot.' });
+    expect(f.calls.slice(f.calls.indexOf('restart'))).toEqual(['restart', 'updateSaber']);
+  });
+
+  it('another saber answering after the restart is not taken for this one: it is reached and read', async () => {
+    const f = world([hote2(), theV3()], { compiled: staged });
+    let restarted = false;
+    const deps: typeof f.deps = {
+      ...f.deps,
+      board: {
+        ...f.deps.board,
+        restartSaber: vi.fn(async () => { restarted = true; return f.deps.board.restartSaber(); }),
+        // The V3 reconnected first; only the connect made here reaches this saber.
+        currentSaber: vi.fn(() => (restarted && !f.calls.includes(`connect ${HOTE2}`) ? v3Rec : f.deps.board.currentSaber())),
+      },
+    };
+    const note = await applyStagedPresets(deps, saberRec(), stagedModel, HOTE2);
+    expect(f.calls.slice(f.calls.indexOf('restart'))).toEqual(['restart', `reach ${HOTE2}`, `waitForRuntime ${HOTE2}`, `connect ${HOTE2}`, 'updateSaber']);
+    expect(note.tone).toBe('green');
+  });
+
+  it('the saber cannot be read after its restart: still staged, and says it was not read rather than that it kept its own', async () => {
+    const f = world([hote2()], { compiled: staged });
+    let restarted = false;
+    const deps: typeof f.deps = {
+      ...f.deps,
+      board: {
+        ...f.deps.board,
+        restartSaber: vi.fn(async () => { restarted = true; return f.deps.board.restartSaber(); }),
+        currentPresets: vi.fn(() => (restarted ? null : f.deps.board.currentPresets())),
+      },
+    };
+    const note = await applyStagedPresets(deps, saberRec(), stagedModel, HOTE2);
+    expect(f.calls).toContain(`connect ${HOTE2}`);
+    expect(note).toEqual({ tone: 'amber', text: 'hote2\'s presets could not be read after the restart, so the staged list could not be checked. Unplug and replug the saber, then press Connect: once the saber reports the staged list, Hiltwright settles the staged list by itself. Your staged presets are still waiting; press "Use the staged presets" on Build & Flash to try again.' });
+    expect(f.deps.board.updateSaber).not.toHaveBeenCalled();
+  });
+
+  describe('settledByReading: a saber found already running its staged list', () => {
+    const fw = (list: { font: string; track: string; name: string }[]) => list.map((p, i) => ({ ...p, styles: [`builtin ${i} 1`], variation: 0 }));
+    const firmware = { hash: 'abc', os: 'v8.10', at: '2026-12-07T14:00:00.000Z', looks: [], presets: staged.map((p) => ({ name: p.name })) } as unknown as SaberRecord['firmware'];
+    const rec = { model: stagedModel, firmware };
+
+    it('its firmware carries the staged list and the saber reports exactly that: settled, everything else kept', () => {
+      const settled = settledByReading(rec, { presets: fw(staged) });
+      expect(settled).toEqual({ ...model, presets: staged });
+      expect(settled && 'presetsFrom' in settled).toBe(false);
+    });
+
+    it('nothing settled when the saber reports its own presets, cannot read its card, or runs other firmware, or nothing is staged', () => {
+      expect(settledByReading(rec, { presets: fw([staged[1], staged[0]]) })).toBeNull();
+      // A presets file with the same names: its styles are named, not the firmware's own.
+      expect(settledByReading(rec, { presets: staged.map((p) => ({ ...p, styles: ['rainbow'], variation: 0 })) })).toBeNull();
+      expect(settledByReading(rec, { presets: fw(staged), sdMissing: true })).toBeNull();
+      expect(settledByReading({ model: stagedModel, firmware: { ...firmware!, presets: [{ name: 'Old' }] } as unknown as SaberRecord['firmware'] }, { presets: fw(staged) })).toBeNull();
+      expect(settledByReading({ model: stagedModel }, { presets: fw(staged) })).toBeNull();
+      expect(settledByReading({ model: { ...model, presets: staged } as SaberConfigModel, firmware }, { presets: fw(staged) })).toBeNull();
+    });
   });
 
   it('applied later, on its own, with no install: the same steps', async () => {
