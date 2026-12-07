@@ -138,7 +138,8 @@ export function modelFormProblems(raw: unknown): string[] {
   if (!Array.isArray(m.presets) || m.presets.length > 200) out.push('The presets are not in the expected form.');
   else if (!m.presets.every((p) => isObj(p) && isStr(p.font) && isStr(p.track) && isStr(p.name)
     && (p.looks === undefined || (Array.isArray(p.looks) && p.looks.every((x) => x === null || isStr(x))))
-    && (p.lookArgs === undefined || (Array.isArray(p.lookArgs) && p.lookArgs.every((x) => x === null || isStr(x)))))) out.push('A preset is not in the expected form.');
+    && (p.lookArgs === undefined || (Array.isArray(p.lookArgs) && p.lookArgs.every((x) => x === null || isStr(x))))
+    && (p.compiledArgs === undefined || (Array.isArray(p.compiledArgs) && p.compiledArgs.every((x) => x === null || isStr(x)))))) out.push('A preset is not in the expected form.');
   if (m.looks !== undefined) {
     if (!Array.isArray(m.looks)) out.push('The styles are not in the expected form.');
     else for (const l of m.looks) out.push(...lookProblems(l));

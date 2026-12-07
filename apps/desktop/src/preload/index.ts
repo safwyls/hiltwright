@@ -137,7 +137,7 @@ const api: HiltwrightApi = {
   },
   build: {
     run: (saberId, model, force) => ipcRenderer.invoke('build:run', saberId, model, force),
-    preview: (model) => ipcRenderer.invoke('build:preview', model),
+    preview: (model, saberId) => ipcRenderer.invoke('build:preview', model, saberId),
     pickProp: () => ipcRenderer.invoke('props:pick'),
   },
   flash: {

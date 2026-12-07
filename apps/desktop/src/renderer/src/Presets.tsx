@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList } from './sharedLists';
-import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, formatBuiltin, formatStyleArgs, hexToColorWord, lookSlots, parseStyleArgs, planRestore, registerLookSim, singleWords, starterLookFor, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, formatBuiltin, formatStyleArgs, hexToColorWord, lookSlots, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, singleWords, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
 import { BladePreview, canSimulate } from './BladePreview';
 import { LookPreviewNote } from './PreviewNote';
 import { SaberControls } from './Controls';
@@ -417,7 +417,12 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
                   const liveStyle = liveRec?.styles[k];
                   const liveLook = isLive && saber.firmware && liveStyle ? (() => { const m = /^builtin\s+(\d+)\s+(\d+)/.exec(liveStyle); return m ? saber.firmware!.looks.find((l) => l.id === saber.firmware!.presets[Number(m[1])]?.looks[Number(m[2]) - 1]) ?? null : null; })() : null;
                   const shownLook = look ?? (liveLook ? lookById(liveLook.id) : null);
-                  const args = parseStyleArgs(cur.lookArgs?.[k] ?? (liveStyle ? liveStyle.replace(/^builtin\s+\d+\s+\d+\s*/, '') : ''));
+                  // The colours the slot shows: those still waiting, else the saber's own over the ones its firmware compiled in.
+                  const ownArgs = cur.lookArgs?.[k] ?? (liveStyle ? liveStyle.replace(/^builtin\s+\d+\s+\d+\s*/, '') : '');
+                  const args = parseStyleArgs(cur.lookArgs?.[k] ?? styleArgsOnSaber(liveStyle, saber?.firmware) ?? ownArgs);
+                  // Built into the firmware for this slot: "no colours of its own" then means these, not the style's own.
+                  const slot = liveStyle ? parseBuiltin(liveStyle) : null;
+                  const builtIn = !cur.lookArgs?.[k] && !!slot && !!saber?.firmware?.presets[slot.preset]?.args?.[slot.blade - 1];
                   const choices = allLooks.filter((l) => l.roles.includes(b.role));
                   const onSaber = shownLook ? compiled.has(shownLook.id) : true;
                   const label = ROLE_META[b.role].label;
@@ -452,7 +457,7 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
                               </label>
                             );
                           })}
-                          {args.size > 0 && <button type="button" className="holo small" disabled={busy} onClick={() => void setLook(k + 1, shownLook, null)}>Style's own colours</button>}
+                          {parseStyleArgs(ownArgs).size > 0 && <button type="button" className="holo small" disabled={busy} onClick={() => void setLook(k + 1, shownLook, null)}>{builtIn ? 'Colours from the last build' : "Style's own colours"}</button>}
                         </div>
                       )}
                     </div>

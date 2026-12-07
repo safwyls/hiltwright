@@ -118,7 +118,10 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
   }, [step]);
 
   const queuedLooks = queuedLookIds(model ?? undefined, saber?.firmware);
-  useEffect(() => { if (model) void api().build.preview(model).then(setPreview); }, [model]);
+  // With the saber's colours compiled in, as its build has them; they leave the hash, and so "out of date", alone.
+  const previewFor = saber?.id;
+  const saberRead = saber?.presets;
+  useEffect(() => { if (model) void api().build.preview(model, previewFor).then(setPreview); }, [model, previewFor, saberRead]);
   // For the development aids, which are set up once: the preview and model as they are now.
   const previewRef = useRef(preview);
   previewRef.current = preview;

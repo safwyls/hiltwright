@@ -98,9 +98,11 @@ export interface SaberConfigModel {
   /**
    * `looks`: the look compiled into each blade slot of this preset. `lookArgs`: style arguments (colours, timings)
    * chosen with a look before it was installed, per blade; the app writes them to the saber after the install and
-   * then drops them. The generator ignores them: arguments live in the saber's presets, not in firmware.
+   * then drops them. `compiledArgs`: the arguments the saber runs that slot with now, filled in for a build only
+   * (compiledColours) and never saved. Either is compiled in as the slot's defaults, `lookArgs` first, so a saber
+   * without its presets file still shows its colours; its presets file still overrides them, argument by argument.
    */
-  presets: { font: string; track: string; name: string; looks?: (string | null)[]; lookArgs?: (string | null)[] }[];
+  presets: { font: string; track: string; name: string; looks?: (string | null)[]; lookArgs?: (string | null)[]; compiledArgs?: (string | null)[] }[];
   /** Set when the presets came from a bank rather than the saber: the draft keeps them, and the install replaces the saber's own. */
   presetsFrom?: {
     bank?: string; name: string; at: string;
@@ -305,7 +307,11 @@ export function bladeRowsFor(m: SaberConfigModel): { id: string; name: string; b
 
 /** The config lines (1-based, inclusive) holding one preset slot's style, and which look it is. */
 export interface SlotLines { line: number; endLine: number; preset: number; blade: number; lookId: string; lookName: string }
-export interface GeneratedConfig { text: string; hash: string; sharedPower: string[]; warnings: string[]; manifest: Omit<FirmwareManifest, 'os' | 'at'>; slotLines: SlotLines[] }
+/**
+ * `hash`: the config without the colours compiled in (which firmware this is; a build is out of date when it changes).
+ * `textHash`: the whole text, colours included (the build cache).
+ */
+export interface GeneratedConfig { text: string; hash: string; textHash: string; sharedPower: string[]; warnings: string[]; manifest: Omit<FirmwareManifest, 'os' | 'at'>; slotLines: SlotLines[] }
 
 export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   // The last line of defence (issue #5): nothing in the wrong form is ever printed as C++, whoever calls this.
@@ -353,10 +359,17 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   if (m.extraDefines) defines.push(...m.extraDefines);
 
   const slotLooks = m.presets.map((_p, pi) => m.blades.map((_b, bi) => lookForSlot(m, pi, bi)));
-  const presets = m.presets.map((p, pi): PresetSource => ({
+  // Each slot's colours, compiled in as its style's defaults where the style takes them (StylePtr<…>("…")).
+  const slotArgs = m.presets.map((p, pi) => slotLooks[pi].map((l, bi) => (takesDefaults(l.code) ? defaultArgs(p.lookArgs?.[bi] ?? p.compiledArgs?.[bi]) : null)));
+  const presetsWith = (withArgs: boolean) => m.presets.map((p, pi): PresetSource => ({
     font: p.font, track: p.track, name: p.name,
-    styles: slotLooks[pi].map((l) => ({ kind: 'raw', code: l.source === 'starter' ? l.code : `/* ${commentSafe(l.name, 'block')} */ ${l.code}` })),
+    styles: slotLooks[pi].map((l, bi) => {
+      const args = withArgs ? slotArgs[pi][bi] : null;
+      const code = args ? l.code.replace(/\(\s*\)\s*$/, `(${quote(args)})`) : l.code;
+      return { kind: 'raw', code: l.source === 'starter' ? code : `/* ${commentSafe(l.name, 'block')} */ ${code}` };
+    }),
   }));
+  const presets = presetsWith(true);
   const usedLooks = modelLooks(m).filter((l) => slotLooks.some((row) => row.some((x) => x.id === l.id)));
   const pastedHeaders = usedLooks.filter((l) => l.source !== 'starter' && l.header).map((l) => `// Look "${commentSafe(l.name, 'line')}" (${commentSafe(l.by, 'line')}):\n${l.header}`);
   // Special abilities (EFFECT_USER1..4) are gestures the prop raises: Fett263 needs a define for them, sa22c has none.
@@ -371,7 +384,7 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     hash: '',
     bladeId: swapping,
     looks: usedLooks.map((l) => ({ id: l.id, name: l.name, args: l.args, ...(l.defaults ? { defaults: l.defaults } : {}), hash: lookFingerprint(l) })),
-    presets: slotLooks.map((row, pi) => ({ name: m.presets[pi].name, looks: row.map((l) => l.id) })),
+    presets: slotLooks.map((row, pi) => ({ name: m.presets[pi].name, looks: row.map((l) => l.id), ...(slotArgs[pi].some(Boolean) ? { args: slotArgs[pi] } : {}) })),
     wiring: { board: m.board, blades: m.blades },
   };
 
@@ -433,7 +446,12 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     '#endif',
     '',
   ].join('\n');
-  const hash = contentHash(body);
+  // `hash` says which firmware this is, and whether a build is out of date: the colours compiled in are left out of it,
+  // as they only stand in for a missing presets file and every one of them can be changed live. The build cache uses
+  // `textHash`, over the whole text, so a build is never reused with other colours compiled in.
+  const plainPresets = emitPresetArray({ name: 'presets', presets: presetsWith(false) }).trimEnd();
+  const hash = contentHash(body.replace(presetText, () => plainPresets));
+  const textHash = contentHash(body);
   const header = [
     '/*',
     ` * ${m.name}.h · generated by Hiltwright. Do not edit by hand; edit the saber in Hiltwright and rebuild.`,
@@ -461,7 +479,20 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     });
     line++; // the name
   });
-  return { text: header + body, hash, sharedPower: shared, warnings, manifest, slotLines };
+  return { text: header + body, hash, textHash, sharedPower: shared, warnings, manifest, slotLines };
+}
+
+/** A style expression that can carry default arguments: `StylePtr<…>()`, which becomes `StylePtr<…>("…")`. */
+const takesDefaults = (code: string) => /^\s*StylePtr<[\s\S]*>\s*\(\s*\)\s*$/.test(code);
+
+/**
+ * Style arguments fit to compile in: numbers, colours (`r,g,b`) and `~` (the style's own), as a presets file holds
+ * them. Anything else, or nothing but `~`, compiles no defaults.
+ */
+export function defaultArgs(args: string | null | undefined): string | null {
+  const words = (args ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length || words.every((w) => w === '~')) return null;
+  return words.every((w) => /^(~|-?\d+(,-?\d+)*)$/.test(w)) ? words.join(' ') : null;
 }
 
 /** Recover the summary a generated config carries in its header. */

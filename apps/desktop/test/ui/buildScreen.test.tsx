@@ -337,7 +337,8 @@ describe('the Config tab', () => {
     await act(async () => { held.resolve({ text: '#define NUM_BLADES 2', hash: 'h', warnings: [], errors: [] }); });
     await advance(50);
     expect(text()).toContain('#define NUM_BLADES 2');
-    expect(p.api.build.preview).toHaveBeenCalledWith(p.m);
+    // For this saber: its colours are compiled in, as its build has them.
+    expect(p.api.build.preview).toHaveBeenCalledWith(p.m, p.saber.id);
   });
 
   it('waits for the wiring when there is no model', async () => {

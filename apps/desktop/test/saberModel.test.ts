@@ -27,10 +27,13 @@ describe('queuing a look with the colours chosen for it', () => {
     expect(b.presets[0].lookArgs).toBeUndefined();
   });
 
-  it('never reaches the firmware: colours live in the saber\'s presets, not the config', () => {
+  // HW 2026-12-07: compiled in as the slot's defaults, so a saber without its presets file still shows them. They are
+  // left out of the hash, so choosing a colour never makes a build out of date.
+  it('reaches the firmware as the slot\'s defaults, and leaves the hash alone', () => {
     const plain = generateConfig(withLookInSlot(model, fire, 1, 1));
     const coloured = generateConfig(withLookInSlot(model, fire, 1, 1, '0,65535,0'));
-    expect(coloured.text).toBe(plain.text);
+    expect(coloured.text).toContain('StylePtr<HwFire>("0,65535,0")');
+    expect(plain.text).not.toContain('StylePtr<HwFire>("');
     expect(coloured.hash).toBe(plain.hash);
   });
 });

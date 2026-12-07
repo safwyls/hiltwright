@@ -517,7 +517,8 @@ export interface HiltwrightApi {
     /** Generate config.h for the model and compile it. Progress arrives through onJobEvent. */
     run(saberId: string, model: SaberConfigModel, force: boolean): Promise<BuildResult>;
     /** The generated config text, without compiling. */
-    preview(model: SaberConfigModel): Promise<{ text: string; hash: string; warnings: string[]; errors: string[] }>;
+    /** The config a build would write. With `saberId`, with that saber's colours compiled in, as its build has them. */
+    preview(model: SaberConfigModel, saberId?: string): Promise<{ text: string; hash: string; warnings: string[]; errors: string[] }>;
     /** Ask for a ProffieOS prop file (.h), check it, and keep a copy; null when the owner cancels. */
     pickProp(): Promise<CustomProp | null>;
   };

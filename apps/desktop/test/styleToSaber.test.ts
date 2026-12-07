@@ -121,6 +121,15 @@ describe('ST5: the blade\'s own colours', () => {
     expect(coloursText(plan, 1)).toBe('Blade 1 keeps its own base colour.');
   });
 
+  // HW 2026-12-07: colours compiled into the firmware are the slot's colours too, where the saber gives none of its own.
+  it("counts the colours compiled into the slot, under the saber's own, as the blade's colours", () => {
+    const built: FirmwareManifest = { ...firmware, presets: firmware.presets.map((p, i) => (i === 2 ? { ...p, args: [`${BLUE} ${WHITE}`, null] } : p)) };
+    // Preset 3 reports `builtin 2 1` with nothing of its own: it runs the blue base compiled into its slot.
+    const plan = planPutIn(input({ firmware: built, preset: 2, tried: new Map([[9, RED]]) }));
+    expect(plan.kind === 'live' && plan.style).toBe(`builtin 0 1 ${BLUE} ~ ~ ~ ~ ~ ~ ~ ${RED}`);
+    expect(plan.kind === 'live' && plan.kept).toEqual([1]);
+  });
+
   it('merges by argument number', () => {
     expect(mergeArgs(ember, new Map([[1, RED], [2, WHITE], [10, GREEN]]), new Map([[10, BLUE]]))).toEqual({ args: `${RED} ~ ~ ~ ~ ~ ~ ~ ~ ${BLUE}`, kept: [1], replaced: [10] });
   });

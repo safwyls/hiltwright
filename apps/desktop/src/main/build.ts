@@ -229,7 +229,8 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
   const saberDir = join(buildRoot, opts.saberId.replace(/[^A-Za-z0-9_-]/g, '_'));
   // Every file the build writes stays inside the saber's own build folder.
   const inside = (path: string) => { if (!resolve(path).startsWith(resolve(saberDir) + sep)) throw new Error(`Refusing to write outside the build folder: ${path}`); return path; };
-  const cacheKey = createHash('sha256').update(`${gen.hash}|${PROFFIEOS_TAG}|${fqbn}`).digest('hex').slice(0, 16);
+  // The whole text, colours compiled in included: `hash` leaves them out, and a build must not be reused with other colours.
+  const cacheKey = createHash('sha256').update(`${gen.textHash}|${PROFFIEOS_TAG}|${fqbn}`).digest('hex').slice(0, 16);
   const cacheDir = inside(join(saberDir, 'cache', cacheKey));
   const configPath = inside(join(saberDir, `${opts.model.name}.h`));
   await ensureBuildRoot(buildRoot);

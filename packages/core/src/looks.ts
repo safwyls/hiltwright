@@ -7,6 +7,7 @@
 
 import type { BladeRole, BoardModel, ModelBlade } from './config/generate';
 import { LIBRARY_LOOKS, LOOK_FX } from './lookLibrary';
+import { parseBuiltin } from './protocol/presets';
 
 export type ArgKind = 'color' | 'option' | 'time' | 'size';
 export interface StyleArgInfo { n: number; name: string; kind: ArgKind }
@@ -345,8 +346,11 @@ export interface FirmwareManifest {
   looks: { id: string; name: string; args: number[]; defaults?: Record<number, string>; hash?: string }[];
   /** Built with Blade ID scanning on, so `scanid` readings from this firmware are the ones the rows must use. */
   bladeId?: boolean;
-  /** Per preset, the look id compiled into each blade slot (index 0 = blade 1). */
-  presets: { name: string; looks: string[] }[];
+  /**
+   * Per preset, the look id compiled into each blade slot (index 0 = blade 1), and the style arguments (colours)
+   * compiled in as that slot's defaults, where there are any. Absent `args` on records from before 2026-12-07.
+   */
+  presets: { name: string; looks: string[]; args?: (string | null)[] }[];
   /** The board and blade layout this firmware was built for. Absent on records from before 2026-09-24. */
   wiring?: { board: BoardModel; blades: ModelBlade[] };
 }
@@ -356,6 +360,20 @@ export function lookSlots(manifest: FirmwareManifest, lookId: string): { preset:
   const out: { preset: number; blade: number }[] = [];
   manifest.presets.forEach((p, pi) => p.looks.forEach((id, bi) => { if (id === lookId) out.push({ preset: pi, blade: bi + 1 }); }));
   return out;
+}
+
+/**
+ * The arguments (colours) a saber's `builtin P B …` style runs with: each one its presets file gives, else the one
+ * compiled into that slot as its default. ProffieOS reads every argument in that order, one by one. Null: none known.
+ */
+export function styleArgsOnSaber(style: string | null | undefined, manifest: FirmwareManifest | null | undefined): string | null {
+  const b = style ? parseBuiltin(style) : null;
+  if (!b) return null;
+  const compiled = manifest?.presets[b.preset]?.args?.[b.blade - 1];
+  if (!compiled) return b.args;
+  const merged = parseStyleArgs(compiled);
+  for (const [n, v] of parseStyleArgs(b.args)) merged.set(n, v);
+  return formatStyleArgs(merged) || null;
 }
 
 /** The look compiled into a `builtin P B` slot, if the manifest knows it. */

@@ -2,7 +2,7 @@
 // happens, decided here as pure functions so it can be tested under node. The page only shows the result and makes
 // the one write or save it names, through the same board and model paths the Presets page uses.
 
-import { argInfo, formatBuiltin, formatStyleArgs, lookAtSlot, lookSlots, parseBuiltin, parseStyleArgs, type FirmwareManifest, type LookDef, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
+import { argInfo, formatBuiltin, formatStyleArgs, lookAtSlot, lookSlots, parseBuiltin, parseStyleArgs, styleArgsOnSaber, type FirmwareManifest, type LookDef, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
 import { installedVersion, withSlotChoice } from './slotModel';
 
 export interface PutInInput {
@@ -33,13 +33,14 @@ export type PutInPlan =
   /** Saved in the plan for the next Build & Flash: into the staged list (ST3), or the saber's own list. */
   | { kind: 'plan'; staged: boolean; installed: boolean; args: string | null; kept: number[]; replaced: number[] };
 
-/** The settings a blade slot holds now: those still to be written from the plan, else those on the saber's preset. */
-export function slotArgs(model: SaberConfigModel, saberPresets: PresetRecord[] | null, preset: number, blade: number): Map<number, string> {
+/**
+ * The settings a blade slot holds now: those still to be written from the plan, else those on the saber's preset,
+ * over the ones its firmware compiled into that slot.
+ */
+export function slotArgs(model: SaberConfigModel, saberPresets: PresetRecord[] | null, preset: number, blade: number, firmware?: FirmwareManifest | null): Map<number, string> {
   const queued = model.presets[preset]?.lookArgs?.[blade - 1];
   if (queued) return parseStyleArgs(queued);
-  const style = saberPresets?.[preset]?.styles[blade - 1];
-  const b = style ? parseBuiltin(style) : null;
-  return parseStyleArgs(b?.args ?? null);
+  return parseStyleArgs(styleArgsOnSaber(saberPresets?.[preset]?.styles[blade - 1], firmware));
 }
 
 /**
@@ -83,7 +84,7 @@ export function planPutIn(input: PutInInput): PutInPlan {
   // A staged list is the one shown and the one installed next: its positions are not the saber's (ST3).
   const staged = !!model.presetsFrom;
   const saberPresets = staged ? null : input.saberPresets;
-  const existing = slotArgs(model, saberPresets, preset, blade);
+  const existing = slotArgs(model, saberPresets, preset, blade, firmware);
   const merged = mergeArgs(look, existing, tried);
   // Nothing would change: the tried settings, if any, are the ones the slot has.
   const same = merged.args === mergeArgs(look, existing, new Map()).args;

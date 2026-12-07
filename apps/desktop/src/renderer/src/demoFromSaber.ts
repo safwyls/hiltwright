@@ -54,7 +54,7 @@ export function presetBladeLoad(input: BladeLoadInput): BladeLoad {
   const look = shown.find((l) => l.id === found.id);
   if (!look) return keep(`${name} runs ${found.name} on blade ${blade}, which the demo room cannot show yet, so the blade still shows ${current}.`);
   // The same rule as the Styles page: colours still waiting in the plan, else those on the saber's preset.
-  const words = slotArgs(plan(input.model) ?? ({ presets: [] } as unknown as SaberConfigModel), saberPresets, preset, blade);
+  const words = slotArgs(plan(input.model) ?? ({ presets: [] } as unknown as SaberConfigModel), saberPresets, preset, blade, input.firmware);
   const colours: Record<number, string> = {};
   for (const n of look.args) {
     if (argInfo(n).kind !== 'color') continue;

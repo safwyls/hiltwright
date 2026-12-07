@@ -4,7 +4,7 @@ import { app, dialog, ipcMain, shell, BrowserWindow } from 'electron';
 import { arch, release, version as osVersion } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-import { SABER_SHARE_EXTENSION, SABER_SHARE_MAX_BYTES, STYLE_SHARE_EXTENSION, STYLE_SHARE_MAX_BYTES, placeImportedStyles, readStyleShare, generateConfig, importedModel, isBank, isStyleDoc, isTreeDoc, makeSaberShare, readSaberShare, shareFonts, shareStylesToAdd, validateModel, wiringFingerprint, type PresetBank, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
+import { SABER_SHARE_EXTENSION, SABER_SHARE_MAX_BYTES, STYLE_SHARE_EXTENSION, STYLE_SHARE_MAX_BYTES, placeImportedStyles, readStyleShare, compiledColours, generateConfig, importedModel, isBank, isStyleDoc, isTreeDoc, makeSaberShare, readSaberShare, shareFonts, shareStylesToAdd, validateModel, wiringFingerprint, type PresetBank, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
 import { Library, libraryPath } from './library';
 import { planProblems } from './planCheck';
 import { LooksStore, cleanLook, looksPath } from './looksStore';
@@ -658,8 +658,18 @@ export function registerIpc(): void {
     if (r.canceled || !r.filePaths[0]) return null;
     return importPropFile(r.filePaths[0], customPropsDir(userData));
   });
-  handle('build:preview', (_e, m: unknown) => {
-    const mm = model(m);
+  /**
+   * The model as it is built for this saber: each preset slot's colours as the saber runs them now are compiled in as
+   * its defaults (compiledColours), from the saber's record. Unknown saber: the model as it is.
+   */
+  const withSaberColours = async (mm: SaberConfigModel, saberId: string | null): Promise<SaberConfigModel> => {
+    if (!saberId) return mm;
+    const rec = (await library.list()).find((s) => s.id === saberId);
+    return rec ? compiledColours(mm, rec) : mm;
+  };
+  const coloursIn = (mm: SaberConfigModel) => mm.presets.reduce((n, p) => n + (p.lookArgs ?? []).concat(p.compiledArgs ?? []).filter(Boolean).length, 0);
+  handle('build:preview', async (_e, m: unknown, saberId: unknown) => {
+    const mm = await withSaberColours(model(m), typeof saberId === 'string' ? str(saberId, 40) : null);
     const errors = validateModel(mm);
     const g = generateConfig(mm);
     return { text: g.text, hash: g.hash, warnings: g.warnings, errors };
@@ -672,7 +682,8 @@ export function registerIpc(): void {
     const id = str(saberId, 40);
     const at = new Date().toISOString();
     try {
-      const mm = model(m);
+      const mm = await withSaberColours(model(m), id);
+      console.log(`[build] colours compiled in for ${coloursIn(mm)} preset slot(s)`);
       const r = await buildFirmware({ toolchainRoot, saberId: id, model: mm, force: force === true, customPropsDir: customPropsDir(userData), onLine: (l) => emit('build', l) });
       if (r.ok && r.dfuPath) lastBuildBySaber.set(id, { dfuPath: r.dfuPath, board: r.board, layout: wiringFingerprint(mm.board, mm.blades) });
       lastBuild = { at, saberId: id, ok: r.ok, cached: r.cached, ms: r.ms, textBytes: r.textBytes, flashBytes: r.flashBytes, flashPct: r.flashPct, warnings: r.warnings, problems: r.problems };
