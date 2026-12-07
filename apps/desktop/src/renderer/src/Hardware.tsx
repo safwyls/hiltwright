@@ -2,7 +2,7 @@
 // Produces core ModelBlades directly, so what the owner confirms is exactly what generateConfig compiles.
 
 import { useState, type CSSProperties } from 'react';
-import { chainRanges, chainRoots, type BladeVariant, type BoardModel, type ModelBlade } from '@hiltwright/core';
+import { BUTTON_NAMES, chainRanges, chainRoots, type BladeVariant, type BoardModel, type ModelBlade } from '@hiltwright/core';
 import { Icon } from './Icon';
 import { Loader } from './Loader';
 import { BladeBar, Crystal, Hilt } from './Saber';
@@ -19,10 +19,16 @@ export interface SwapProps {
   measureBlocked: string | null;
 }
 
-export function HardwareEditor({ blades, board, detected, locked, onChange, swap }: { blades: ModelBlade[]; board: BoardModel; detected: number[]; locked: boolean; onChange: (b: ModelBlade[]) => void; swap?: SwapProps }) {
+export function HardwareEditor({ blades, board, detected, locked, onChange, swap, buttonPins = [] }: { blades: ModelBlade[]; board: BoardModel; detected: number[]; locked: boolean; onChange: (b: ModelBlade[]) => void; swap?: SwapProps; buttonPins?: string[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState<string | null>(null);
   const pins = pinTable(blades, board);
+  // A button moved onto a data or Free pad holds that pin too, so the table does not call the pin free.
+  const buttonsOn = (pin: string) => buttonPins.flatMap((p, i) => (p === pin ? [`${BUTTON_NAMES[i]} button`] : []));
+  const pinUsers = (r: { pin: string; users: string[] }, join: string) => [[...new Set(r.users)].map((id) => `Blade ${blades.findIndex((b) => b.id === id) + 1}`).join(join), ...buttonsOn(r.pin)].filter(Boolean).join(' + ');
+  const pinBad = (r: { pin: string; users: string[]; conflict: boolean }) => r.conflict || (r.users.length > 0 && buttonsOn(r.pin).length > 0);
+  // Pins a blade and a button both hold (the Wiring page words them); a V3 Free pad is in both lists, so counted once.
+  const problemCount = pins.problems.length + new Set([...pins.data, ...pins.power].filter((r) => !r.conflict && pinBad(r)).map((r) => r.pin)).size;
   const ranges = chainRanges(blades);
   const crystal = blades.find((b) => b.role === 'crystal');
   // The power pins every other blade uses: a blade switched to a star LED takes free ones for its extra channels.
@@ -222,10 +228,10 @@ export function HardwareEditor({ blades, board, detected, locked, onChange, swap
           </div>
         </div>
         <div style={{ border: '1px solid var(--line)', background: 'var(--field)', padding: 12, gap: 0 }} className="col" data-tour="wiring-pins">
-          <div className="row between" style={{ paddingBottom: 6 }}><b style={{ fontWeight: 600, fontSize: 13 }}>Pins · Proffieboard {board}</b>{pins.problems.length ? <span className="chip err"><Icon name="x" />{pins.problems.length} problem{pins.problems.length > 1 ? 's' : ''}</span> : pins.shared.length ? <span className="chip warn"><Icon name="info" />Shared power</span> : <span className="chip ok"><Icon name="check" />No conflicts</span>}</div>
-          {pins.data.map((r) => <div key={r.pin} className={`pin ${r.conflict ? 'bad' : ''}`}><span className="k">{r.pin}</span>{r.users.length ? <span className="v">{r.users.map((id) => `Blade ${blades.findIndex((b) => b.id === id) + 1}`).join(', then ')}</span> : <span className="free">free</span>}</div>)}
+          <div className="row between" style={{ paddingBottom: 6 }}><b style={{ fontWeight: 600, fontSize: 13 }}>Pins · Proffieboard {board}</b>{problemCount ? <span className="chip err"><Icon name="x" />{problemCount} problem{problemCount > 1 ? 's' : ''}</span> : pins.shared.length ? <span className="chip warn"><Icon name="info" />Shared power</span> : <span className="chip ok"><Icon name="check" />No conflicts</span>}</div>
+          {pins.data.map((r) => <div key={r.pin} className={`pin ${pinBad(r) ? 'bad' : ''}`}><span className="k">{r.pin}</span>{r.users.length || buttonsOn(r.pin).length ? <span className="v">{pinUsers(r, ', then ')}</span> : <span className="free">free</span>}</div>)}
           <div style={{ height: 1, background: 'var(--line)', margin: '6px 0' }} />
-          {pins.power.map((r) => <div key={r.pin} className={`pin ${r.conflict ? 'bad' : ''}`}><span className="k">{r.label}</span>{r.users.length ? <span className="v">{[...new Set(r.users)].map((id) => `Blade ${blades.findIndex((b) => b.id === id) + 1}`).join(' + ')}{r.shared && <span className="amber"> · shared</span>}</span> : <span className="free">{r.kind === 'pwm' ? 'free · PWM' : 'free'}</span>}</div>)}
+          {pins.power.map((r) => <div key={r.pin} className={`pin ${pinBad(r) ? 'bad' : ''}`}><span className="k">{r.label}</span>{r.users.length || buttonsOn(r.pin).length ? <span className="v">{pinUsers(r, ' + ')}{r.shared && <span className="amber"> · shared</span>}</span> : <span className="free">{r.kind === 'pwm' ? 'free · PWM' : 'free'}</span>}</div>)}
           {pins.shared.length > 0 && <div className="hint" style={{ paddingTop: 8 }}>{pins.shared.join(', ')} {pins.shared.length > 1 ? 'power' : 'powers'} more than one blade. ProffieOS allows that with the shared-power option, which the build adds for you.</div>}
           {pins.problems.map((p) => <div key={p} className="red small" style={{ paddingTop: 8 }}>{p}</div>)}
         </div>

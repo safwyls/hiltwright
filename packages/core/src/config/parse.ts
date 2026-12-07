@@ -230,8 +230,9 @@ export function parseButtons(body: string): ButtonsSection {
   const lines = body.replace(/\n$/, '').split('\n');
   return {
     lines: lines.map((raw) => {
-      const m = /^\s*(\w+)\s+(\w+)\s*\(\s*(\w+)\s*,\s*(\w+)\s*,\s*"([^"]*)"\s*\)\s*;/.exec(raw);
-      if (m) return { kind: 'button', className: m[1], variable: m[2], type: m[3], pin: m[4], name: m[5], raw };
+      // A TouchButton has its threshold between the pin and the name.
+      const m = /^\s*(\w+)\s+(\w+)\s*\(\s*(\w+)\s*,\s*(\w+)\s*,\s*(?:(\d+)\s*,\s*)?"([^"]*)"\s*\)\s*;/.exec(raw);
+      if (m) return { kind: 'button', className: m[1], variable: m[2], type: m[3], pin: m[4], ...(m[5] !== undefined ? { threshold: m[5] } : {}), name: m[6], raw };
       return { kind: 'opaque', raw };
     }),
   };

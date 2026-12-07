@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wiringFromConfig, type ModelBlade } from '@hiltwright/core';
-import { bladeWords, boardDefinesDiffer, importedBlades, importedBoardDefines, referenceFrom } from '../src/renderer/src/wiringImport';
+import { bladeWords, boardDefinesDiffer, buttonPinUsers, buttonWords, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, referenceFrom, withButtonKind, withButtonPin } from '../src/renderer/src/wiringImport';
 
 const CONFIG = `#ifdef CONFIG_TOP
 #include "proffieboard_v2_config.h"
@@ -48,5 +48,57 @@ describe('importing wiring from a config', () => {
 
   it('#16 puts a brightness limit in words', () => {
     expect(bladeWords({ ...w.blades[0], dim: 20 })).toBe('132-pixel strip on bladePin, power bladePowerPin2 + bladePowerPin3 (GRB), limited to 20% brightness');
+  });
+});
+
+describe('button pins', () => {
+  const BUTTONS = `${CONFIG}#ifdef CONFIG_BUTTONS
+Button PowerButton(BUTTON_POWER, powerButtonPin, "pow");
+Button AuxButton(BUTTON_AUX, blade4Pin, "aux");
+Button Aux2Button(BUTTON_AUX2, 17, "aux2");
+#endif
+`;
+  const cfg = wiringFromConfig(BUTTONS)!;
+  const w = wiringFromConfig(CONFIG)!;
+
+  it("takes the config's button pins a button can use on the board, keeps the rest, and remembers what it said", () => {
+    // 17 is a pin number, not a name: that button stays on the pin it has here.
+    expect(importedButtonPins(cfg, 'V2', undefined)).toEqual({ buttonPins: ['powerButtonPin', 'blade4Pin', 'aux2Pin'] });
+    expect(importedButtonPins(cfg, 'V2', ['', '', 'blade3Pin'])).toEqual({ buttonPins: ['powerButtonPin', 'blade4Pin', 'blade3Pin'] });
+    expect(referenceFrom('a.h', 'file', cfg).buttonPins).toEqual(['powerButtonPin', 'blade4Pin', '17']);
+    expect(buttonWords(cfg)).toBe('power on powerButtonPin, aux on blade4Pin, aux 2 on 17');
+    // Its own pads, or no CONFIG_BUTTONS at all: the field stays out, or nothing changes.
+    expect(importedButtonPins(wiringFromConfig(BUTTONS.replace('blade4Pin', 'auxPin'))!, 'V2', ['blade2Pin'])).toEqual({ buttonPins: undefined });
+    expect(importedButtonPins(w, 'V2', ['blade4Pin'])).toEqual({});
+    expect(referenceFrom('a.h', 'file', w)).not.toHaveProperty('buttonPins');
+  });
+
+  it("takes the config's switch kinds Hiltwright knows, keeps the switch here for one it does not, and says them in words", () => {
+    const kinds = wiringFromConfig(BUTTONS.replace('Button PowerButton', 'LatchingButton PowerButton').replace('Button AuxButton(BUTTON_AUX, blade4Pin,', 'TouchButton AuxButton(BUTTON_AUX, blade4Pin, 1500,').replace('Button Aux2Button', 'MyButton Aux2Button'))!;
+    expect(importedButtonKinds(kinds, undefined)).toEqual({ buttonKinds: [{ kind: 'latching' }, { kind: 'touch', threshold: 1500 }, null] });
+    expect(importedButtonKinds(kinds, [null, null, { kind: 'pulldown' }])).toEqual({ buttonKinds: [{ kind: 'latching' }, { kind: 'touch', threshold: 1500 }, { kind: 'pulldown' }] });
+    expect(buttonWords(kinds)).toBe('power on powerButtonPin (latching), aux on blade4Pin (touch, threshold 1500), aux 2 on 17 (MyButton)');
+    expect(referenceFrom('a.h', 'file', kinds).buttonKinds?.[0]).toEqual({ className: 'LatchingButton', kind: 'latching' });
+    // All momentary: the field stays out. No CONFIG_BUTTONS: nothing changes.
+    expect(importedButtonKinds(cfg, [{ kind: 'latching' }])).toEqual({ buttonKinds: undefined });
+    expect(importedButtonKinds(w, [{ kind: 'latching' }])).toEqual({});
+  });
+
+  it('changes one switch and keeps the others; every switch momentary leaves the field out', () => {
+    expect(withButtonKind(undefined, 0, { kind: 'latching' })).toEqual([{ kind: 'latching' }, null, null]);
+    expect(withButtonKind([{ kind: 'latching' }, { kind: 'touch', threshold: 1700 }], 1, { kind: 'touch', threshold: 1800 })).toEqual([{ kind: 'latching' }, { kind: 'touch', threshold: 1800 }, null]);
+    expect(withButtonKind([{ kind: 'latching' }], 0, { kind: 'momentary' })).toBeUndefined();
+  });
+
+  it('moves one button and keeps the others; every button back on its pad leaves the field out', () => {
+    expect(withButtonPin(undefined, 1, 'blade4Pin')).toEqual(['powerButtonPin', 'blade4Pin', 'aux2Pin']);
+    expect(withButtonPin(['powerButtonPin', 'blade4Pin', 'aux2Pin'], 1, 'auxPin')).toBeUndefined();
+  });
+
+  it('names the blade holding each pin a button could go on', () => {
+    const users = buttonPinUsers(importedBlades(w, []));
+    expect(users.get('bladePin')).toBe('Blade 1');
+    expect(users.get('bladePowerPin5')).toBe('Blade 2');
+    expect(users.has('blade4Pin')).toBe(false);
   });
 });

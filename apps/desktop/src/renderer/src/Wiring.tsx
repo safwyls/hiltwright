@@ -3,10 +3,11 @@
 // it is changed; Build & Flash compiles from it.
 
 import { useEffect, useRef, useState } from 'react';
-import { carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel } from '@hiltwright/core';
+import { buttonPins, carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel } from '@hiltwright/core';
 import { saberCardIn } from './cardOwner';
 import { sharedLook } from './cardCache';
-import { bladeWords, boardDefinesDiffer, importedBlades, importedBoardDefines, referenceFrom } from './wiringImport';
+import { bladeWords, buttonWords, boardDefinesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, referenceFrom } from './wiringImport';
+import { ButtonPins } from './ButtonPins';
 import { HardwareEditor } from './Hardware';
 import { FEATURES } from './features';
 import type { Board } from './board';
@@ -36,7 +37,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
   const [draft, setDraft] = useState<SaberConfigModel | null>(model);
   const pending = useRef<{ t: ReturnType<typeof setTimeout>; next: SaberConfigModel } | null>(null);
   // What this page edits, as last loaded or saved here: a model that differs from it was changed elsewhere.
-  const wiringOf = (m: SaberConfigModel) => JSON.stringify({ board: m.board, boardFrom: m.boardFrom ?? null, buttons: m.buttons, prop: m.prop, customProp: m.customProp ?? null, blades: m.blades, bladeId: m.bladeId ?? null, boardDefines: m.boardDefines ?? null });
+  const wiringOf = (m: SaberConfigModel) => JSON.stringify({ board: m.board, boardFrom: m.boardFrom ?? null, buttons: m.buttons, buttonPins: m.buttonPins ?? null, buttonKinds: m.buttonKinds ?? null, prop: m.prop, customProp: m.customProp ?? null, blades: m.blades, bladeId: m.bladeId ?? null, boardDefines: m.boardDefines ?? null });
   const known = useRef<string | null>(model ? wiringOf(model) : null);
   const [outside, setOutside] = useState<string | null>(null);
   // Checking the board: the saber visits its bootloader for its flash size and comes straight back (design D8).
@@ -141,6 +142,8 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
       blades: importedBlades(w, draft.blades),
       ...(keepBoard ? {} : { board: w.board!, boardFrom: 'owner' as const }),
       ...(w.buttons === 1 || w.buttons === 2 || w.buttons === 3 ? { buttons: w.buttons } : {}),
+      ...importedButtonPins(w, keepBoard ? draft.board : w.board!, draft.buttonPins),
+      ...importedButtonKinds(w, draft.buttonKinds),
       // Its orientation, display, volume and the like (issue #14): builds would drop them otherwise.
       ...importedBoardDefines(w),
       wiringReference: referenceFrom(config.name, config.from, w),
@@ -194,6 +197,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
                 <Select value={draft.prop} aria-label="Prop file" onChange={(e) => chooseProp(e.target.value as Prop)}>{PROPS.map((p) => <option key={p.value} value={p.value}>{p.value === 'custom' && draft.customProp ? `Custom · ${draft.customProp.file}` : p.label}</option>)}</Select></span>
             </label>
           </div>
+          <ButtonPins model={draft} onChange={(patch) => change(patch)} />
           {draft.prop === 'custom' && (
             <div className={`note${draft.customProp ? '' : ' amber'}`}><Icon name={draft.customProp ? 'info' : 'warn'} /><span className="col" style={{ gap: 8 }}>
               {draft.customProp
@@ -213,7 +217,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
             return (
               <div className={`note${danger ? ' red' : diffs.length || w.unreadable.length ? ' amber' : ' green'}`}><Icon name={diffs.length || w.unreadable.length ? 'warn' : 'check'} /><span className="col" style={{ gap: 6 }}>
                 <span><b style={{ fontWeight: 600 }}>{config.name}</b> {config.from === 'card' ? `on ${saber.name}’s card in the card reader (${config.where})` : 'from this computer'} describes {w.board ? `a Proffieboard ${w.board}, ` : ''}{w.buttons != null ? `${w.buttons} button${w.buttons === 1 ? '' : 's'}, ` : ''}{w.blades.length} blade{w.blades.length === 1 ? '' : 's'}:</span>
-                <span className="col" style={{ gap: 2 }}>{w.blades.map((b, i) => <span key={b.id} className="small mono">Blade {i + 1}: {w.unreadable.some((u) => u.blade === i + 1) ? 'not readable here' : bladeWords(b)}</span>)}</span>
+                <span className="col" style={{ gap: 2 }}>{w.blades.map((b, i) => <span key={b.id} className="small mono">Blade {i + 1}: {w.unreadable.some((u) => u.blade === i + 1) ? 'not readable here' : bladeWords(b)}</span>)}{w.buttonPins.length > 0 && <span className="small mono">Buttons: {buttonWords(w)}</span>}</span>
                 {w.unreadable.length > 0 && <span className="small">Hiltwright cannot read {w.unreadable.map((u) => `blade ${u.blade}`).join(', ')} ({w.unreadable[0].text}). Check {w.unreadable.length === 1 ? 'its' : 'their'} pins against the config by hand.</span>}
                 {w.rows > 1 && <span className="small">The config file has {w.rows} blade configurations (Blade ID); this is the first.</span>}
                 {w.prop && !w.prop.stock && draft.prop !== 'custom' && <span className="small">The config file uses the prop {w.prop.include.split('/').pop()}. If you have that file, choose it above as a custom prop file.</span>}
@@ -265,7 +269,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           {checked && <div className={`note ${checked.tone}`}><Icon name={checked.tone === 'green' ? 'check' : checked.tone === 'red' ? 'x' : 'warn'} /><span>{checked.text}</span></div>}
           {corrected && fromBootloader && <div className="note amber"><Icon name="warn" /><span>The saber's bootloader showed a Proffieboard {corrected.actual} at its last install, so the board was corrected from {corrected.saved}. Check the pins and confirm the wiring again.</span></div>}
           {outside && <div className="note amber"><Icon name="warn" /><span>{outside}</span></div>}
-          <HardwareEditor blades={draft.blades} board={draft.board} detected={detected} locked={board.busy} onChange={(b: ModelBlade[]) => change({ blades: b })}
+          <HardwareEditor blades={draft.blades} board={draft.board} detected={detected} locked={board.busy} buttonPins={buttonPins(draft)} onChange={(b: ModelBlade[]) => change({ blades: b })}
             swap={FEATURES.bladeId ? {
               variants: draft.bladeId?.variants ?? [],
               onVariants: (v: BladeVariant[]) => change(v.length ? { bladeId: { variants: v } } : { bladeId: undefined }),

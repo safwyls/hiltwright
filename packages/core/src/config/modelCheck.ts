@@ -5,7 +5,7 @@
 // "2\n#define bladePowerPin2 bladePowerPin6" changes what compiles without changing what the Wiring page shows.
 // The rules are about form, not about wiring: whether the wiring is right is wiringProblems' job.
 
-import { BOARD_PINS } from './pinRules';
+import { BOARD_PINS, BUTTON_KINDS, BUTTON_PIN_OPTIONS, TOUCH_MAX_THRESHOLD } from './pinRules';
 import { defineName, isCarriedDefine } from './boardDefines';
 
 const BOARDS = ['V2', 'V3'];
@@ -16,6 +16,8 @@ const TYPES = ['pixel', 'simple'];
 const STOCK = ['fett263', 'sa22c', 'bc', 'default'];
 /** Every pin either board has: the board-specific check is wiringProblems'. */
 const PINS = new Set([...BOARD_PINS.V3.data, ...BOARD_PINS.V3.power.map((p) => p.pin), ...BOARD_PINS.V2.data, ...BOARD_PINS.V2.power.map((p) => p.pin)]);
+
+const BUTTON_PINS = new Set([...BUTTON_PIN_OPTIONS.V2, ...BUTTON_PIN_OPTIONS.V3].map((o) => o.pin));
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isInt = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
@@ -88,6 +90,13 @@ export function modelFormProblems(raw: unknown): string[] {
   if (!BOARDS.includes(m.board as string)) out.push('The board must be a Proffieboard V2 or V3.');
   if (m.boardFrom !== undefined && !BOARD_FROM.includes(m.boardFrom as string)) out.push('Where the board is known from is not one Hiltwright knows.');
   if (!isInt(m.buttons, 1, 3)) out.push('The number of buttons must be 1, 2 or 3.');
+  // Printed as each Button's pin: only a pin name some board offers for a button, or empty for the button's own pad.
+  if (m.buttonPins !== undefined && (!Array.isArray(m.buttonPins) || m.buttonPins.length > 3 || !m.buttonPins.every((p) => p === '' || BUTTON_PINS.has(p as string)))) out.push('A button pin is not one Proffieboards have.');
+  // Printed as each Button's class and, for touch, its threshold: only a known kind, and a whole number in range.
+  if (m.buttonKinds !== undefined && (!Array.isArray(m.buttonKinds) || m.buttonKinds.length > 3 || !m.buttonKinds.every((s) => s === null || (isObj(s)
+    && BUTTON_KINDS.some((k) => k.kind === s.kind)
+    && (s.threshold === undefined || (s.kind === 'touch' && isInt(s.threshold, 1, TOUCH_MAX_THRESHOLD)))
+    && Object.keys(s).every((k) => k === 'kind' || k === 'threshold'))))) out.push('A button’s switch kind is not one Hiltwright knows.');
   if (!PROPS.includes(m.prop as string)) out.push('The prop is not one Hiltwright knows.');
   if (m.customProp !== undefined) {
     const cp = m.customProp;

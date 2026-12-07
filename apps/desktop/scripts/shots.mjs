@@ -59,6 +59,10 @@ const STATES = {
   'update-refused': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'ready' }, js: run("window.hiltwrightGoto('fake-shared:about'); await sleep(900); click('.panel button', 'restart to update'); await sleep(900); console.log('[updates] shot check: ' + (document.querySelector('[role=alert]')?.textContent ?? 'no refusal shown'));") },
   'update-failed': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'failed' }, js: run('await sleep(600);') },
   'update-latest': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'latest' }, js: run('await sleep(600);') },
+  // The aux button moved onto Data 1, which the main blade holds: the pin lists, the pin table and the refusal.
+  'wiring-button-pins': { page: 'wiring', js: run("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(600);") },
+  // A latching power switch and a touch aux switch: the kind lists and the touch threshold field.
+  'wiring-switch-kinds': { page: 'wiring', js: run("click('button[aria-label=\"Power switch kind\"]'); await sleep(300); click('[role=option]', 'Latching'); await sleep(500); click('button[aria-label=\"Aux switch kind\"]'); await sleep(300); click('[role=option]', 'Touch'); await sleep(600);") },
   'diag-reboot': { page: 'diag', js: run("const i = document.querySelector('input[placeholder=\"Type a command\"]'); i.focus(); typeInto(i, 'reboot'); await sleep(200); i.form.requestSubmit(); await sleep(600);") },
 };
 // The guided tour: its steps are counted from its words (src/renderer/src/tourSteps.ts: one `title:` per step; a test

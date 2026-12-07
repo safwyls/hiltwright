@@ -7,7 +7,7 @@ import { emitBladeExpr, emitPresetArray } from './emit';
 import { bladesToExprs, sharedPowerPins, stripLength } from './blades';
 import { quote } from './cpp';
 import { STARTER_LOOKS, starterLookFor, type FirmwareManifest, type LookDef } from '../looks';
-import { wiringProblems } from './pinRules';
+import { BUTTON_KINDS, DEFAULT_BUTTON_PINS, buttonPinProblems, buttonPins, buttonSwitches, buttonWarnings, wiringProblems, type ButtonSwitch } from './pinRules';
 import { modelFormProblems } from './modelCheck';
 import { defineName } from './boardDefines';
 import { LIBRARY_LOOKS, LOOK_FX } from '../lookLibrary';
@@ -77,6 +77,16 @@ export interface SaberConfigModel {
    */
   boardFrom?: 'bootloader' | 'firmware' | 'owner';
   buttons: 1 | 2 | 3;
+  /**
+   * The pin each button is soldered to, power first (pinRules.ts BUTTON_PIN_OPTIONS). Absent, or an empty entry: the
+   * board's own button pad. Entries past `buttons` are kept for when the count goes back up, and not built.
+   */
+  buttonPins?: string[];
+  /**
+   * What kind of switch each button is, power first (pinRules.ts BUTTON_KINDS). Absent, or a null entry: momentary.
+   * Like `buttonPins`, entries past `buttons` are kept and not built.
+   */
+  buttonKinds?: (ButtonSwitch | null)[];
   prop: Prop;
   /** The prop file loaded by the owner, when `prop` is 'custom'. */
   customProp?: CustomProp;
@@ -128,6 +138,10 @@ export interface SaberConfigModel {
     file: string; from: 'card' | 'file'; at: string; board: BoardModel | null; buttons: number | null; blades: BladeSpec[]; unreadable: { blade: number; text: string }[];
     /** Its CONFIG_TOP defines (ConfigWiring.defines), for Build & Flash to name each one a build drops. Absent on references kept before issue #14. */
     defines?: string[];
+    /** Its button pins (ConfigWiring.buttonPins). Absent on references kept before button pins could be chosen. */
+    buttonPins?: (string | null)[];
+    /** Its buttons' switch kinds (ConfigWiring.buttonKinds). Absent on references kept before switch kinds could be chosen. */
+    buttonKinds?: ({ className: string; kind: ButtonSwitch['kind'] | null; threshold?: number } | null)[];
   };
   /**
    * Board settings carried from the installer's config (issue #14): its orientation, blade detect, display, serial,
@@ -253,6 +267,7 @@ export function validateModel(m: SaberConfigModel): string[] {
   }
   // The same wiring rules, and words, as the Wiring page (pinRules.ts).
   for (const p of wiringProblems(m.blades, m.board)) errors.push(p.message);
+  for (const p of buttonPinProblems(m)) errors.push(p.message);
   const known = new Set(modelLooks(m).map((l) => l.id));
   m.presets.forEach((p, pi) => (p.looks ?? []).forEach((id, bi) => { if (id && !known.has(id)) errors.push(`Preset ${pi + 1}, blade ${bi + 1}: unknown style "${id}".`); }));
   for (const l of m.looks ?? []) {
@@ -362,9 +377,21 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
 
   const presetText = emitPresetArray({ name: 'presets', presets }).trimEnd();
   const rowText = rows.map((r) => `  { ${r.id}, ${bladesToExprs(r.blades).map(emitBladeExpr).join(',\n    ')},\n    CONFIGARRAY(presets) },${swapping ? ` // ${commentSafe(r.name, 'line')}` : ''}`);
+  const pins = buttonPins(m);
+  const switches = buttonSwitches(m);
+  // Each button as ProffieOS declares it. A momentary button on its own pad is written exactly as it always was.
+  const buttonLine = (i: number, type: string, variable: string, name: string) => {
+    const s = switches[i];
+    const cls = BUTTON_KINDS.find((k) => k.kind === s.kind)!.className;
+    return `${cls} ${variable}(${type}, ${pins[i]}, ${s.kind === 'touch' ? `${s.threshold}, ` : ''}${quote(name)});`;
+  };
   const summary = {
     generator: m.generator ?? 'hiltwright',
-    name: m.name, board: m.board, buttons: m.buttons, prop: m.prop,
+    name: m.name, board: m.board, buttons: m.buttons,
+    // Only when a button is off its own pad, or not a momentary switch, so every other saber's header reads as before.
+    ...(pins.some((p, i) => p !== DEFAULT_BUTTON_PINS[i]) ? { buttonPins: pins } : {}),
+    ...(switches.some((s) => s.kind !== 'momentary') ? { buttonKinds: switches } : {}),
+    prop: m.prop,
     ...(m.prop === 'custom' && m.customProp ? { customProp: { file: m.customProp.file, sha256: m.customProp.sha256 } } : {}),
     blades: m.blades.map((b) => ({ role: b.role, type: b.type, pixels: b.pixels, wiring: b.wiring })),
     presets: m.presets.length,
@@ -400,9 +427,9 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     '#endif',
     '',
     '#ifdef CONFIG_BUTTONS',
-    `Button PowerButton(BUTTON_POWER, powerButtonPin, ${quote('pow')});`,
-    ...(m.buttons >= 2 ? [`Button AuxButton(BUTTON_AUX, auxPin, ${quote('aux')});`] : []),
-    ...(m.buttons >= 3 ? [`Button Aux2Button(BUTTON_AUX2, aux2Pin, ${quote('aux2')});`] : []),
+    buttonLine(0, 'BUTTON_POWER', 'PowerButton', 'pow'),
+    ...(m.buttons >= 2 ? [buttonLine(1, 'BUTTON_AUX', 'AuxButton', 'aux')] : []),
+    ...(m.buttons >= 3 ? [buttonLine(2, 'BUTTON_AUX2', 'Aux2Button', 'aux2')] : []),
     '#endif',
     '',
   ].join('\n');
@@ -417,6 +444,7 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   ].join('\n');
   if (shared.length) warnings.push(`Power ${shared.length > 1 ? 'pins' : 'pin'} ${shared.join(', ')} shared between blades: SHARED_POWER_PINS added.`);
   warnings.push(...slotChecks(m).warnings);
+  warnings.push(...buttonWarnings(m));
   manifest.hash = hash;
   // Which config lines hold which preset slot's style, so a compiler error can name the preset, blade and style.
   // Counted from the emitted text: the array opens on one line, then each preset is `{ font, track,`, one entry per

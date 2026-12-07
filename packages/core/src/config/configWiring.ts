@@ -12,12 +12,23 @@ import { bladeTables, boardInclude, getDefine, parseConfig } from './parse';
 import { splitArgs } from './cpp';
 import { bladePowerPins, dimPercent, rowToBlades } from './blades';
 import { EVERY_BUILD_HAS, defineText } from './boardDefines';
+import { BUTTON_KINDS, BUTTON_NAMES, TOUCH_DEFAULT_THRESHOLD, buttonPins, buttonSwitches, switchWords, type ButtonKind } from './pinRules';
 
 /** What a config file says about the hardware. */
 export interface ConfigWiring {
   /** From `#include "proffieboard_v2_config.h"` / v3; null when it names neither. */
   board: BoardModel | null;
   buttons: number | null;
+  /**
+   * The pin of each button its CONFIG_BUTTONS section declares, power first (BUTTON_POWER, BUTTON_AUX, BUTTON_AUX2):
+   * a pin name or number as written, null where it declares no such button. Empty when it has no CONFIG_BUTTONS.
+   */
+  buttonPins: (string | null)[];
+  /**
+   * The class of each of those buttons, power first, with the kind it is when Hiltwright knows the class (a
+   * `MyButton` is kept by name with kind null) and a TouchButton's threshold. Null where no such button is declared.
+   */
+  buttonKinds: ({ className: string; kind: ButtonKind | null; threshold?: number } | null)[];
   /** NUM_BLADES as written. */
   numBlades: number | null;
   /** The blades of its first BladeConfig row, each with its pins; `unreadable` ones are listed apart. */
@@ -39,7 +50,8 @@ export interface ConfigWiring {
 const ORDER_FLAGS: Record<string, number> = { WS2811_RGB: 0, WS2811_RBG: 1, WS2811_GRB: 2, WS2811_GBR: 3 };
 const SPEED_FLAGS = new Set(['WS2811_800kHz', 'WS2811_400kHz', 'WS2813_800kHz', 'WS2811_580kHz', 'WS2811_ACTUALLY_800kHz']);
 const DEFAULT_POWER = ['bladePowerPin1', 'bladePowerPin2', 'bladePowerPin3'];
-const STOCK_PROP_FILES: Record<string, StockProp> = { 'saber_fett263_buttons.h': 'fett263', 'saber_sa22c_buttons.h': 'sa22c', 'saber_BC_buttons.h': 'bc', 'saber.h': 'default' };
+const BUTTON_TYPES = ['BUTTON_POWER', 'BUTTON_AUX', 'BUTTON_AUX2'];
+const STOCK_PROP_FILES: Record<string, StockProp> ={ 'saber_fett263_buttons.h': 'fett263', 'saber_sa22c_buttons.h': 'sa22c', 'saber_BC_buttons.h': 'bc', 'saber.h': 'default' };
 
 /** The colour order a WS2811BladePtr CONFIG gives, as ProffieOS's ByteOrderFromFlags does; null when it cannot be told. */
 function orderFromFlags(config: string): string | null {
@@ -105,8 +117,16 @@ export function wiringFromConfig(text: string): ConfigWiring | null {
     .map(({ blade, expr }) => ({ blade, text: expr.raw.replace(/\s+/g, ' ').slice(0, 160) }));
   const propFile = propInc?.split('/').pop() ?? null;
   const defines = (doc.top?.lines ?? []).flatMap((l) => (l.kind === 'define' && !EVERY_BUILD_HAS.includes(l.name) ? [defineText(l.name, l.value)] : []));
+  const declared = (doc.buttons?.lines ?? []).flatMap((l) => (l.kind === 'button' ? [l] : []));
+  const buttonPins = declared.length ? BUTTON_TYPES.map((t) => declared.find((l) => l.type === t)?.pin ?? null) : [];
+  const buttonKinds = declared.length ? BUTTON_TYPES.map((t) => {
+    const l = declared.find((x) => x.type === t);
+    if (!l) return null;
+    const kind = BUTTON_KINDS.find((k) => k.className === l.className)?.kind ?? null;
+    return { className: l.className, kind, ...(kind === 'touch' && l.threshold ? { threshold: Number(l.threshold) } : {}) };
+  }) : [];
   return {
-    board, buttons: num('NUM_BUTTONS'), numBlades: num('NUM_BLADES'), blades, unreadable, rows: table.rows.length,
+    board, buttons: num('NUM_BUTTONS'), buttonPins, buttonKinds, numBlades: num('NUM_BLADES'), blades, unreadable, rows: table.rows.length,
     prop: propInc ? { include: propInc, stock: propFile ? STOCK_PROP_FILES[propFile] ?? null : null } : null,
     defines: [...new Set(defines)],
   };
@@ -131,10 +151,28 @@ const slotWords = (pins: string[]) => pins.map((p) => (p === '-1' ? 'no pin' : p
 const describe = (b: BladeSpec | undefined) => !b ? 'none' : b.type === 'simple' ? 'LED' : b.wiring.kind === 'chain' ? 'part of the strip before it' : 'pixel strip';
 
 /** How a saber's model differs from what a config file describes, blade by blade. Empty when they agree. */
-export function compareWiring(m: Pick<SaberConfigModel, 'board' | 'buttons' | 'blades'>, cfg: Pick<ConfigWiring, 'board' | 'buttons' | 'blades' | 'unreadable'>): WiringDifference[] {
+export function compareWiring(
+  m: Pick<SaberConfigModel, 'board' | 'buttons' | 'blades' | 'buttonPins' | 'buttonKinds'>,
+  cfg: Pick<ConfigWiring, 'board' | 'buttons' | 'blades' | 'unreadable'> & { buttonPins?: (string | null)[]; buttonKinds?: ConfigWiring['buttonKinds'] },
+): WiringDifference[] {
   const out: WiringDifference[] = [];
   if (cfg.board && cfg.board !== m.board) out.push({ blade: null, what: 'board', here: `Proffieboard ${m.board}`, config: `Proffieboard ${cfg.board}`, danger: true });
   if (cfg.buttons != null && cfg.buttons !== m.buttons) out.push({ blade: null, what: 'buttons', here: String(m.buttons), config: String(cfg.buttons), danger: false });
+  // A button on the wrong pin does nothing, but cannot put power anywhere: a button reads its pin, it never drives it.
+  const pins = buttonPins(m);
+  pins.forEach((pin, i) => {
+    const theirs = cfg.buttonPins?.[i];
+    if (theirs && theirs !== pin) out.push({ blade: null, what: `${BUTTON_NAMES[i].toLowerCase()} button pin`, here: pin, config: theirs, danger: false });
+  });
+  // The kind of switch: a latching switch built as momentary (or the reverse) leaves the saber hard to turn on or off.
+  const switches = buttonSwitches(m);
+  switches.forEach((s, i) => {
+    const theirs = cfg.buttonKinds?.[i];
+    if (!theirs) return;
+    const here = switchWords(s);
+    const there = theirs.kind ? switchWords({ kind: theirs.kind, threshold: theirs.threshold ?? TOUCH_DEFAULT_THRESHOLD }) : theirs.className;
+    if (here !== there) out.push({ blade: null, what: `${BUTTON_NAMES[i].toLowerCase()} switch`, here, config: there, danger: false });
+  });
   if (cfg.blades.length !== m.blades.length) out.push({ blade: null, what: 'number of blades', here: String(m.blades.length), config: String(cfg.blades.length), danger: true });
   const unread = new Set(cfg.unreadable.map((u) => u.blade));
   const n = Math.min(cfg.blades.length, m.blades.length);

@@ -74,7 +74,7 @@ export function emitPresets(p: PresetsSection): string {
 }
 
 export function emitButtons(b: ButtonsSection): string {
-  return b.lines.map((l) => (l.kind === 'opaque' ? l.raw : l.raw ?? `${l.className} ${l.variable}(${l.type}, ${l.pin}, ${quote(l.name)});`)).join('\n') + '\n';
+  return b.lines.map((l) => (l.kind === 'opaque' ? l.raw : l.raw ?? `${l.className} ${l.variable}(${l.type}, ${l.pin}, ${l.threshold !== undefined ? `${l.threshold}, ` : ''}${quote(l.name)});`)).join('\n') + '\n';
 }
 
 export function emitConfig(doc: ConfigDocument): string {

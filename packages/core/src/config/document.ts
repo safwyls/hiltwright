@@ -56,6 +56,8 @@ export interface ButtonLine {
   pin: string;
   name: string;
   className: string; // Button, LatchingButton, TouchButton, ...
+  /** A TouchButton's threshold, its third argument: `TouchButton X(BUTTON_POWER, pin, 1700, "pow")`. */
+  threshold?: string;
   variable: string;
   raw: string;
 }
