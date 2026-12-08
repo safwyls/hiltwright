@@ -236,7 +236,7 @@ export const LIBRARY_LOOKS: readonly LibraryLook[] = [
     id: 'hw_accent', name: 'Follow the blade', roles: ['crystal', 'accent'], alias: 'HwAccent', usesFx: false, preview: '#0000ff',
     define: `using HwAccent = Layers<${BASE},
   InOutTrL<TrFadeX<IgnitionTime<300>>, TrFadeX<RetractionTime<500>>>>;`,
-    description: 'Lit in the base colour while the blade is on, fading in and out with it. For crystals and accent LEDs.',
+    description: "Lit in the main blade's colour while the blade is on, fading in and out with the blade. Give this style a base colour of its own to light it in another colour. For crystals and accent LEDs.",
   },
   {
     id: 'hw_crystal', name: 'Living crystal', roles: ['crystal', 'accent'], alias: 'HwCrystal', usesFx: false, kb: 1.5, preview: '#0000ff', preview2: '#000040',

@@ -1,7 +1,7 @@
 // The colours a build compiles in: what the saber runs each preset slot with now, so a saber whose presets file is
 // gone (staged presets put on, a new card) still shows them. Its presets file overrides them, argument by argument.
 
-import { lookAtSlot, styleArgsOnSaber, type FirmwareManifest } from '../looks';
+import { formatStyleArgs, lookAtSlot, parseStyleArgs, styleArgsOnSaber, type FirmwareManifest } from '../looks';
 import { parseBuiltin, type PresetRecord } from '../protocol/presets';
 import { lookForSlot, type SaberConfigModel } from './generate';
 
@@ -27,7 +27,13 @@ export function compiledColours(model: SaberConfigModel, saber: SaberColours | n
       const style = own.styles[bi];
       const b = style ? parseBuiltin(style) : null;
       if (!b || lookAtSlot(firmware, b.preset, b.blade)?.id !== lookForSlot(model, pi, bi).id) return null;
-      return styleArgsOnSaber(style, firmware);
+      const onSaber = styleArgsOnSaber(style, firmware);
+      // A base colour the last build took from the main blade is not this slot's own: drop it, so the next build takes
+      // the main blade's colour again. One set on the saber since then is kept.
+      if (!firmware.presets[b.preset]?.fromBlade?.includes(b.blade - 1) || parseStyleArgs(b.args).has(1)) return onSaber;
+      const map = parseStyleArgs(onSaber);
+      map.delete(1);
+      return formatStyleArgs(map) || null;
     });
     return args.some(Boolean) ? { ...p, compiledArgs: args } : p;
   });

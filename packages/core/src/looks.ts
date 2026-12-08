@@ -349,8 +349,9 @@ export interface FirmwareManifest {
   /**
    * Per preset, the look id compiled into each blade slot (index 0 = blade 1), and the style arguments (colours)
    * compiled in as that slot's defaults, where there are any. Absent `args` on records from before 2026-12-07.
+   * `fromBlade`: the slots (0-based blades) whose base colour in `args` was taken from the main blade, not chosen.
    */
-  presets: { name: string; looks: string[]; args?: (string | null)[] }[];
+  presets: { name: string; looks: string[]; args?: (string | null)[]; fromBlade?: number[] }[];
   /** The board and blade layout this firmware was built for. Absent on records from before 2026-09-24. */
   wiring?: { board: BoardModel; blades: ModelBlade[] };
 }

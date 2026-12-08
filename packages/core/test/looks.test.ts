@@ -103,11 +103,12 @@ describe('generateConfig with chosen looks', () => {
     looks: [ember],
   };
   // style-save-integrity ST2. The config hash below was produced by the code before fingerprints were added
-  // (2026-09-26): the fingerprint lives only in the manifest, and the config text is the same.
+  // (2026-09-26): the fingerprint lives only in the manifest, and the config text is the same. The text has grown by
+  // the two accents' colours, taken from each preset's blade since 2026-12-07; colours are left out of the hash.
   it('records a fingerprint per compiled look, and the config text is unchanged by it', () => {
     const g = generateConfig(model);
     expect(g.hash).toBe('589fe34025a7');
-    expect(g.text.length).toBe(3587);
+    expect(g.text.length).toBe(3587 + '("0,0,65535")'.length - 2 + '("65535,0,0")'.length - 2);
     for (const l of g.manifest.looks) {
       const def = [...STARTER_LOOKS, ember].find((x) => x.id === l.id)!;
       expect(l.hash).toBe(lookFingerprint(def));
@@ -124,7 +125,10 @@ describe('generateConfig with chosen looks', () => {
     expect(g.text.split('Hiltwright contributors').length).toBe(2);
     expect(g.text).toContain('/* Ember */ StylePtr<Layers<');
     expect(g.manifest.looks.map((l) => l.id)).toEqual(['hw_blade', 'hw_accent', 'ember']);
-    expect(g.manifest.presets).toEqual([{ name: 'Starter', looks: ['hw_blade', 'hw_accent'] }, { name: 'Fire', looks: ['ember', 'hw_accent'] }]);
+    expect(g.manifest.presets).toEqual([
+      { name: 'Starter', looks: ['hw_blade', 'hw_accent'], args: [null, '0,0,65535'], fromBlade: [1] },
+      { name: 'Fire', looks: ['ember', 'hw_accent'], args: [null, '65535,0,0'], fromBlade: [1] },
+    ]);
     expect(g.manifest.hash).toBe(g.hash);
     const full = { ...g.manifest, os: 'v8.10', at: 'now' };
     expect(lookSlots(full, 'hw_accent')).toEqual([{ preset: 0, blade: 2 }, { preset: 1, blade: 2 }]);

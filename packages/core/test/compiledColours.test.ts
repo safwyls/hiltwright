@@ -20,13 +20,12 @@ const withArgs = (args: [(string | null)[] | undefined, (string | null)[] | unde
 
 describe('generateConfig with colours compiled in', () => {
   it("each slot's colours become its style's defaults; a slot with none stays as it was", () => {
-    const g = generateConfig(withArgs([['65535,0,0 30069,0,0', null], undefined]));
-    expect(g.text).toContain('StylePtr<HwHum>("65535,0,0 30069,0,0")');
+    const g = generateConfig(withArgs([['0,0,65535 30069,0,0', null], undefined]));
+    expect(g.text).toContain('StylePtr<HwHum>("0,0,65535 30069,0,0")');
     expect(g.text).toContain('StylePtr<HwFire>(),');
-    expect(g.text.match(/StylePtr<HwAccent>\(\)/g)).toHaveLength(2);
     expect(g.manifest.presets).toEqual([
-      { name: 'Darth', looks: ['hw_hum', 'hw_accent'], args: ['65535,0,0 30069,0,0', null] },
-      { name: 'Portal', looks: ['hw_fire', 'hw_accent'] },
+      { name: 'Darth', looks: ['hw_hum', 'hw_accent'], args: ['0,0,65535 30069,0,0', '0,0,65535'], fromBlade: [1] },
+      { name: 'Portal', looks: ['hw_fire', 'hw_accent'], args: [null, '65535,0,0'], fromBlade: [1] },
     ]);
   });
 
@@ -46,8 +45,9 @@ describe('generateConfig with colours compiled in', () => {
     const coloured = generateConfig(withArgs([['65535,0,0', null], ['~ 65535,65535,0', null]]));
     expect(coloured.hash).toBe(plain.hash);
     expect(coloured.textHash).not.toBe(plain.textHash);
-    // With no colours, the cache key is the hash builds already had, so no existing build is made anew.
-    expect(plain.textHash).toBe(plain.hash);
+    // With no colours (and no accent to take the blade's), the cache key is the hash builds already had.
+    const solo: SaberConfigModel = { ...model, blades: [model.blades[0]], presets: model.presets.map((p) => ({ ...p, looks: [p.looks![0]] })) };
+    expect(generateConfig(solo).textHash).toBe(generateConfig(solo).hash);
     expect(generateConfig(withArgs([['0,65535,0', null], undefined])).textHash).not.toBe(coloured.textHash);
   });
 
@@ -62,6 +62,52 @@ describe('generateConfig with colours compiled in', () => {
     expect(defaultArgs('65535,0,0 ")(); evil')).toBeNull();
     expect(defaultArgs('red')).toBeNull();
     expect(generateConfig(withArgs([['");', null], undefined])).text).toContain('StylePtr<HwHum>(),');
+  });
+});
+
+// "Follow the blade" on an accent was blue on every preset (HW 2026-12-07, Darksaber): it took only its own default.
+describe('"Follow the blade" takes the main blade\'s colour', () => {
+  it("each preset's accent gets that preset's main blade base colour: the blade's own, else its style's default", () => {
+    const g = generateConfig(withArgs([['0,65535,0 30069,0,0', null], undefined]));
+    expect(g.text).toContain('StylePtr<HwAccent>("0,65535,0")');
+    // Fire's own base colour is Rgb<255,0,0>.
+    expect(g.text).toContain('StylePtr<HwAccent>("65535,0,0")');
+  });
+
+  it('colours waiting to be written to the main blade are the ones taken', () => {
+    expect(generateConfig(withArgs([['10000,0,20000', null], undefined], 'lookArgs')).text).toContain('StylePtr<HwAccent>("10000,0,20000")');
+  });
+
+  it('an accent given a base colour of its own keeps it; one given only other arguments still takes the blade colour', () => {
+    const own = generateConfig(withArgs([[null, '0,65535,65535'], [null, '~ ~ ~ ~ 800']], 'lookArgs'));
+    expect(own.text).toContain('StylePtr<HwAccent>("0,65535,65535")');
+    expect(own.text).toContain('StylePtr<HwAccent>("65535,0,0 ~ ~ ~ 800")');
+    expect(own.manifest.presets.map((p) => p.fromBlade)).toEqual([undefined, [1]]);
+  });
+
+  it('a main blade style with no base colour leaves the accent as it is', () => {
+    const spark = { ...model, presets: [{ ...model.presets[0], looks: ['hw_spark', null] }] };
+    expect(generateConfig(spark).text).toContain('StylePtr<HwAccent>()');
+  });
+
+  it('a saber with no main blade, or another accent style, is left alone', () => {
+    const noMain = { ...model, blades: model.blades.map((b) => ({ ...b, role: 'accent' as const })), presets: model.presets.map((p) => ({ ...p, looks: ['hw_accent', 'hw_accent'] })) };
+    expect(generateConfig(noMain).text).not.toMatch(/StylePtr<HwAccent>\("/);
+    const crystal = { ...model, presets: [{ ...model.presets[0], looks: ['hw_hum', 'hw_crystal'] }] };
+    expect(generateConfig(crystal).text).toContain('StylePtr<HwCrystal>()');
+  });
+
+  it('the next build takes the blade colour anew, not the one the last build took; one set on the saber since stays', () => {
+    const first = generateConfig(withArgs([['65535,0,0', null], undefined], 'lookArgs'));
+    const fw: FirmwareManifest = { ...first.manifest, os: 'v8.10', at: '' };
+    // The owner turned the blade green; the saber's presets file holds that, and nothing for the accent.
+    const saber = { firmware: fw, presets: [read('Darth', 'Darth;common', 'builtin 0 1 0,65535,0', 'builtin 0 2'), read('Portal', 'Portal;common', 'builtin 1 1', 'builtin 1 2')] };
+    const next = compiledColours(model, saber);
+    expect(next.presets[0].compiledArgs).toEqual(['0,65535,0', null]);
+    expect(generateConfig(next).text).toContain('StylePtr<HwAccent>("0,65535,0")');
+    // An accent colour set on the saber is the owner's choice and is kept.
+    const chosen = { ...saber, presets: [read('Darth', 'Darth;common', 'builtin 0 1 0,65535,0', 'builtin 0 2 65535,65535,0'), saber.presets[1]] };
+    expect(compiledColours(model, chosen).presets[0].compiledArgs).toEqual(['0,65535,0', '65535,65535,0']);
   });
 });
 

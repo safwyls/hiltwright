@@ -44,6 +44,13 @@ describe('the firmware record a saber keeps', () => {
     expect(cleanFirmware(bad).presets[0].args).toBeUndefined();
     expect(cleanFirmware(record()).presets[0].args).toBeUndefined();
   });
+
+  it('keeps which slots took the main blade colour, and drops anything that is not a blade number', () => {
+    const r = record();
+    const follows = { ...r, presets: [{ ...r.presets[0], fromBlade: [1, -1, 2.5, 99, '1'] }] };
+    expect(cleanFirmware(follows).presets[0].fromBlade).toEqual([1]);
+    expect(cleanFirmware(r).presets[0].fromBlade).toBeUndefined();
+  });
 });
 
 describe('putting back colours a record was saved without (0.3.1-beta.6)', () => {

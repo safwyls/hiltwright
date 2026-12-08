@@ -6,7 +6,7 @@ import type { BladeSpec, PresetSource } from '../model';
 import { emitBladeExpr, emitPresetArray } from './emit';
 import { bladesToExprs, sharedPowerPins, stripLength } from './blades';
 import { quote } from './cpp';
-import { STARTER_LOOKS, starterLookFor, type FirmwareManifest, type LookDef } from '../looks';
+import { STARTER_LOOKS, formatStyleArgs, hexToColorWord, parseStyleArgs, starterLookFor, type FirmwareManifest, type LookDef } from '../looks';
 import { BUTTON_KINDS, DEFAULT_BUTTON_PINS, buttonPinProblems, buttonPins, buttonSwitches, buttonWarnings, wiringProblems, type ButtonSwitch } from './pinRules';
 import { modelFormProblems } from './modelCheck';
 import { defineName } from './boardDefines';
@@ -360,7 +360,20 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
 
   const slotLooks = m.presets.map((_p, pi) => m.blades.map((_b, bi) => lookForSlot(m, pi, bi)));
   // Each slot's colours, compiled in as its style's defaults where the style takes them (StylePtr<…>("…")).
-  const slotArgs = m.presets.map((p, pi) => slotLooks[pi].map((l, bi) => (takesDefaults(l.code) ? defaultArgs(p.lookArgs?.[bi] ?? p.compiledArgs?.[bi]) : null)));
+  const ownArgs = m.presets.map((p, pi) => slotLooks[pi].map((l, bi) => (takesDefaults(l.code) ? defaultArgs(p.lookArgs?.[bi] ?? p.compiledArgs?.[bi]) : null)));
+  // "Follow the blade" with no base colour of its own takes the main blade's, so an accent matches each preset's blade.
+  const mainBlade = m.blades.findIndex((b) => b.role === 'main');
+  const fromBlade = slotLooks.map((row, pi) => row.map((l, bi) => {
+    if (mainBlade < 0 || bi === mainBlade || l.id !== FOLLOW_LOOK || !takesDefaults(l.code) || parseStyleArgs(ownArgs[pi][bi]).has(1)) return null;
+    return baseColourOf(row[mainBlade], ownArgs[pi][mainBlade]);
+  }));
+  const slotArgs = ownArgs.map((row, pi) => row.map((args, bi) => {
+    const base = fromBlade[pi][bi];
+    if (!base) return args;
+    const merged = parseStyleArgs(args);
+    merged.set(1, base);
+    return formatStyleArgs(merged);
+  }));
   const presetsWith = (withArgs: boolean) => m.presets.map((p, pi): PresetSource => ({
     font: p.font, track: p.track, name: p.name,
     styles: slotLooks[pi].map((l, bi) => {
@@ -384,7 +397,14 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     hash: '',
     bladeId: swapping,
     looks: usedLooks.map((l) => ({ id: l.id, name: l.name, args: l.args, ...(l.defaults ? { defaults: l.defaults } : {}), hash: lookFingerprint(l) })),
-    presets: slotLooks.map((row, pi) => ({ name: m.presets[pi].name, looks: row.map((l) => l.id), ...(slotArgs[pi].some(Boolean) ? { args: slotArgs[pi] } : {}) })),
+    presets: slotLooks.map((row, pi) => {
+      const follows = fromBlade[pi].flatMap((c, bi) => (c ? [bi] : []));
+      return {
+        name: m.presets[pi].name, looks: row.map((l) => l.id),
+        ...(slotArgs[pi].some(Boolean) ? { args: slotArgs[pi] } : {}),
+        ...(follows.length ? { fromBlade: follows } : {}),
+      };
+    }),
     wiring: { board: m.board, blades: m.blades },
   };
 
@@ -480,6 +500,17 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     line++; // the name
   });
   return { text: header + body, hash, textHash, sharedPower: shared, warnings, manifest, slotLines };
+}
+
+/** The style whose base colour follows the main blade's when it has none of its own. */
+export const FOLLOW_LOOK = 'hw_accent';
+
+/** A slot's base colour (argument 1) as a presets-file word: its own, else its style's compiled default. */
+function baseColourOf(look: LookDef, args: string | null): string | null {
+  const own = parseStyleArgs(args).get(1);
+  if (own) return /^\d+,\d+,\d+$/.test(own) ? own : null;
+  const d = look.args.includes(1) ? look.defaults?.[1] : undefined;
+  return d ? hexToColorWord(d) : null;
 }
 
 /** A style expression that can carry default arguments: `StylePtr<…>()`, which becomes `StylePtr<…>("…")`. */

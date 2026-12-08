@@ -37,7 +37,12 @@ export function cleanFirmware(v: unknown): FirmwareManifest {
       // The colours compiled into each slot (HW 2026-12-07): dropped here before, so the record forgot them and the next
       // build had none to compile in. Only argument words a config can hold are kept.
       const args = Array.isArray(x.args) ? x.args.map((a) => (typeof a === 'string' && a.length <= 400 ? defaultArgs(a) : null)) : [];
-      return { name: str(x.name, 200), looks: Array.isArray(x.looks) ? x.looks.map((s) => str(s, 80)) : [], ...(args.some(Boolean) ? { args } : {}) };
+      // The slots whose base colour was taken from the main blade, so the next build takes it again.
+      const fromBlade = Array.isArray(x.fromBlade) ? x.fromBlade.filter((n) => Number.isInteger(n) && n >= 0 && n < MAX_BLADES) : [];
+      return {
+        name: str(x.name, 200), looks: Array.isArray(x.looks) ? x.looks.map((s) => str(s, 80)) : [],
+        ...(args.some(Boolean) ? { args } : {}), ...(fromBlade.length ? { fromBlade } : {}),
+      };
     }),
     ...(f.wiring !== undefined ? { wiring: wiring(f.wiring) } : {}),
   };
