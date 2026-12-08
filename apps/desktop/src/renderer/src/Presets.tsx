@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList } from './sharedLists';
-import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, lookSlots, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, singleWords, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, singleWords, slotForLook, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
 import { BladePreview, canSimulate } from './BladePreview';
 import { LookPreviewNote } from './PreviewNote';
 import { SaberControls } from './Controls';
@@ -146,8 +146,8 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
     if (locked) return;
     const snapshot = model;
     if (isLive) {
-      const slots = look && saber.firmware ? lookSlots(saber.firmware, look.id) : [];
-      const slot = slots.find((s) => s.blade === blade) ?? slots[0];
+      // The preset's own slot where it has one, so its colours built in come along, not another preset's.
+      const slot = look && saber.firmware ? slotForLook(saber.firmware, look.id, blade, { style: liveRec?.styles[blade - 1], name: liveRec?.name }) : null;
       if (look && slot) {
         // Written, and on the saber with its colours: the slot now holds this style, and nothing is left to write (F37).
         // A change to the main blade goes to the blades following its colour in the same write.

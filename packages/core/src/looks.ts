@@ -364,6 +364,20 @@ export function lookSlots(manifest: FirmwareManifest, lookId: string): { preset:
 }
 
 /**
+ * The `builtin P B` slot to point a saber preset's blade at for a look. Colours are compiled into each slot, so another
+ * preset's slot would bring that preset's colours along: the slot the blade points at now when it holds the look, else
+ * the one built for a preset of the same name on that blade, else any on that blade, else any.
+ */
+export function slotForLook(manifest: FirmwareManifest, lookId: string, blade: number, at: { style?: string | null; name?: string | null } = {}): { preset: number; blade: number } | null {
+  const now = at.style ? parseBuiltin(at.style) : null;
+  if (now && manifest.presets[now.preset]?.looks[now.blade - 1] === lookId) return { preset: now.preset, blade: now.blade };
+  const slots = lookSlots(manifest, lookId);
+  const name = at.name?.trim();
+  return (name ? slots.find((s) => s.blade === blade && manifest.presets[s.preset].name.trim() === name) : undefined)
+    ?? slots.find((s) => s.blade === blade) ?? slots[0] ?? null;
+}
+
+/**
  * The arguments (colours) a saber's `builtin P B …` style runs with: each one its presets file gives, else the one
  * compiled into that slot as its default. ProffieOS reads every argument in that order, one by one. Null: none known.
  */

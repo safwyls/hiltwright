@@ -28,7 +28,7 @@ import { buildFirmware } from './build';
 import { customPropsDir, importPropFile, importPropText, readCustomProp } from './customProps';
 import { onCard } from './cardQueue';
 import { cleanFirmware, hexMap } from './firmwareRecord';
-import { recoverCompiledArgs, saberBuildDir } from './firmwareColours';
+import { putBackCompiledColours } from './firmwareColours';
 import { insideFolder } from './paths';
 import { legalDir, readLegal } from './legal';
 import { sourceUrl } from '../shared/about';
@@ -124,15 +124,8 @@ export function registerIpc(): void {
   void library.list().then(seenSaber, () => undefined);
   // 0.3.1-beta.6 saved firmware records without the colours their build compiled in: Hiltwright then showed each look's
   // placeholder colours, and the next build would have compiled none. Put them back from the installed build's config.
-  void (async () => {
-    for (const s of await library.list()) {
-      if (!s.firmware) continue;
-      const fixed = await recoverCompiledArgs(s.firmware, saberBuildDir(userBuildRoot(), s.id)).catch(() => null);
-      if (!fixed) continue;
-      await library.update(s.id, { firmware: cleanFirmware(fixed) });
-      console.log(`[library] saber ${s.id}: the colours compiled into its firmware put back from its build's config (${fixed.presets.filter((p) => p.args).length} preset(s))`);
-    }
-  })().catch((err) => console.log(`[library] putting back compiled colours failed: ${String(err)}`));
+  void putBackCompiledColours(library, userBuildRoot(), (line) => console.log(line))
+    .catch((err) => console.log(`[library] putting back compiled colours failed: ${String(err)}`));
 
   handle('library:list', () => library.list().then(seenSaber));
   handle('library:upsert', (_e, input: unknown) => {

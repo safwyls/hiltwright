@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { generateConfig, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { generateConfig, type FirmwareManifest, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cleanFirmware } from '../src/main/firmwareRecord';
-import { recoverCompiledArgs } from '../src/main/firmwareColours';
+import { putBackCompiledColours, recoverCompiledArgs, saberBuildDir } from '../src/main/firmwareColours';
 
 const main: ModelBlade = { id: 'b1', role: 'main', type: 'pixel', pixels: 132, order: 'GRB', extra: [], leds: [], parallel: 1, wiring: { kind: 'own', dataPin: 'bladePin', powerPins: ['bladePowerPin2', 'bladePowerPin3'] } };
 const model: SaberConfigModel = { name: 'hiltwright_test', board: 'V2', boardFrom: 'owner', buttons: 2, prop: 'fett263', blades: [main], presets: [{ font: 'common', track: '', name: 'Preset 1' }] };
@@ -91,5 +91,58 @@ describe('putting back colours a record was saved without (0.3.1-beta.6)', () =>
       expect(await recoverCompiledArgs(cleanFirmware({ ...generateConfig(coloured).manifest, os: 'v8.10', at }), other)).toBeNull();
       expect(await recoverCompiledArgs(lost(), join(tmpdir(), 'hw-no-such-folder-x'))).toBeNull();
     } finally { rmSync(later, { recursive: true, force: true }); rmSync(other, { recursive: true, force: true }); }
+  });
+
+  // What the app does at startup (ipc.ts), over a stand-in for the saber library.
+  it('at startup, each saber that lost them gets them back and is saved; the rest are left as they are', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'hw-fwroot-'));
+    const write = (id: string, text: string) => {
+      const dir = saberBuildDir(root, id);
+      mkdirSync(dir, { recursive: true });
+      const f = join(dir, 'hiltwright_test.h');
+      writeFileSync(f, text);
+      const t = (Date.parse(at) - 120_000) / 1000;
+      utimesSync(f, t, t);
+    };
+    write('lost', generateConfig(coloured).text);
+    write('kept', generateConfig(coloured).text);
+    try {
+      const sabers = [
+        // A broken record is skipped, and the sabers after it still get their colours.
+        { id: 'bad', firmware: { ...lost(), presets: 'x' } as unknown as FirmwareManifest },
+        { id: 'lost', firmware: lost() },
+        { id: 'kept', firmware: cleanFirmware({ ...generateConfig(coloured).manifest, os: 'v8.10', at }) },
+        { id: 'planned', firmware: null },
+        { id: 'nofolder', firmware: lost() },
+      ];
+      const update = vi.fn(async () => undefined);
+      const lines: string[] = [];
+      const done = await putBackCompiledColours({ list: async () => sabers, update }, root, (l) => lines.push(l));
+      expect(done).toEqual(['lost']);
+      expect(update).toHaveBeenCalledTimes(1);
+      const [id, patch] = update.mock.calls[0] as unknown as [string, { firmware: FirmwareManifest }];
+      expect(id).toBe('lost');
+      expect(patch.firmware.presets.map((p) => p.args ?? null)).toEqual([['65535,0,0 30069,0,0'], null]);
+      expect(patch.firmware.hash).toBe(lost().hash);
+      expect(lines.some((l) => l.includes('saber lost') && l.includes('1 preset'))).toBe(true);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('a saber whose save fails is reported, and the others are still put right', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'hw-fwroot-'));
+    for (const id of ['a', 'b']) {
+      const dir = saberBuildDir(root, id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'hiltwright_test.h'), generateConfig(coloured).text);
+      const t = (Date.parse(at) - 120_000) / 1000;
+      utimesSync(join(dir, 'hiltwright_test.h'), t, t);
+    }
+    try {
+      const update = vi.fn(async (id: string) => { if (id === 'a') throw new Error('disk full'); });
+      const lines: string[] = [];
+      const done = await putBackCompiledColours({ list: async () => [{ id: 'a', firmware: lost() }, { id: 'b', firmware: lost() }], update }, root, (l) => lines.push(l));
+      expect(done).toEqual(['b']);
+      expect(lines.some((l) => l.includes('saber a') && l.includes('disk full'))).toBe(true);
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

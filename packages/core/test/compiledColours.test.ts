@@ -2,7 +2,7 @@
 // presets file is gone (staged presets put on) must still show its colours, not every look's placeholder.
 
 import { describe, expect, it } from 'vitest';
-import { baseColourOnSaber, compiledColours, defaultArgs, followerStyles, followingBlades, generateConfig, parseConfig, presetArrays, styleArgsOnSaber, type FirmwareManifest, type PresetRecord, type SaberConfigModel } from '../src';
+import { baseColourOnSaber, compiledColours, defaultArgs, followerStyles, followingBlades, generateConfig, parseConfig, presetArrays, slotForLook, styleArgsOnSaber, type FirmwareManifest, type PresetRecord, type SaberConfigModel } from '../src';
 
 const model: SaberConfigModel = {
   name: 'hiltwright_darksaber_2', board: 'V2', boardFrom: 'owner', buttons: 1, prop: 'fett263',
@@ -143,6 +143,17 @@ describe('keeping following accents in step with a live colour change', () => {
     expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2 65535,65535,0'), 0, 'builtin 0 1 0,65535,0')).toEqual({});
     const unbuilt: FirmwareManifest = { ...fw, presets: fw.presets.map(({ fromBlade: _f, ...p }) => p) };
     expect(followerStyles(unbuilt, darth('builtin 0 1', 'builtin 0 2'), 0, 'builtin 0 1 0,65535,0')).toEqual({});
+  });
+
+  it("the slot a preset's blade is pointed at for a style: its own, so its colours built in come along", () => {
+    // Both presets carry Humming and the accent on the same blades; Fire is in Portal's only.
+    const two = generateConfig({ ...model, presets: [model.presets[0], { ...model.presets[1], looks: ['hw_hum', null] }] }).manifest;
+    const fw2: FirmwareManifest = { ...two, os: 'v8.10', at: '' };
+    expect(slotForLook(fw2, 'hw_hum', 1, { style: 'builtin 1 1 1,2,3', name: 'Darth' })).toEqual({ preset: 1, blade: 1 });
+    expect(slotForLook(fw2, 'hw_hum', 1, { style: 'rainbow', name: 'Portal' })).toEqual({ preset: 1, blade: 1 });
+    expect(slotForLook(fw2, 'hw_hum', 1, { name: 'Someone else' })).toEqual({ preset: 0, blade: 1 });
+    expect(slotForLook(fw2, 'hw_accent', 1)).toEqual({ preset: 0, blade: 2 });
+    expect(slotForLook(fw2, 'hw_fire', 1)).toBeNull();
   });
 
   it("a slot's base colour as it runs: the saber's, the one built in, or the style's own", () => {

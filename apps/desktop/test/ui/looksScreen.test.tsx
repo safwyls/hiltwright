@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import {
   STARTER_LOOKS, analyzeStyleCode, argInfo, hexToColorWord, lookFingerprint, styleToLook, defaultStyle,
-  type LookDef,
+  type FirmwareManifest, type LookDef,
 } from '@hiltwright/core';
 import type { ContributorInfo } from '../../src/shared/api';
 import type { Board } from '../../src/renderer/src/board';
@@ -481,6 +481,32 @@ function liveSetup(o: { confirm?: boolean | Promise<boolean>; busy?: boolean; sd
 }
 
 describe('written live', () => {
+  // HW 2026-12-07: a crystal on "Follow the blade" changes with the blade's colour in the same write.
+  it("a style put on the main blade takes the crystal following its colour along, in the same write", async () => {
+    const base = firmwareWith([{ name: 'Jedi', looks: ['hw_blade', 'hw_accent'] }, { name: 'Sith', looks: ['hw_pulse', 'hw_accent'] }, { name: 'Grey', looks: ['hw_pulse', 'hw_accent'] }], [...STARTER_LOOKS]);
+    const fw: FirmwareManifest = {
+      ...base,
+      looks: base.looks.map((l) => ({ ...l, defaults: STARTER_LOOKS.find((x) => x.id === l.id)?.defaults })),
+      // Jedi's blade was built red; Sith's crystal took Pulsing's blue from its blade.
+      presets: [
+        { name: 'Jedi', looks: ['hw_blade', 'hw_accent'], args: ['65535,0,0', '65535,0,0'], fromBlade: [1] },
+        { name: 'Sith', looks: ['hw_pulse', 'hw_accent'], args: [null, '0,0,65535'], fromBlade: [1] },
+        { name: 'Grey', looks: ['hw_pulse', 'hw_accent'] },
+      ],
+    };
+    const s = saberSetup({
+      model: threePresets(), presets: threeOnSaber([['builtin 0 1', 'builtin 0 2'], ['builtin 1 1', 'builtin 1 2'], ['builtin 2 1', 'builtin 2 2']]),
+      firmware: fw, live: true, currentPreset: 1,
+    });
+    const { user } = await show({ ws: s.ws, board: s.board });
+    const e = expected(s, FIRST, 1, 1);
+    const style = (e.plan as { style: string }).style;
+    // Steady is only built into Jedi's slot, so Sith's blade runs that slot, red; its crystal follows to red.
+    expect(style).toBe('builtin 0 1');
+    await user.click(screen.getByRole('button', { name: 'Use it in Sith' }));
+    expect(s.setPresetStyles).toHaveBeenCalledWith(1, { 1: style, 2: 'builtin 1 2 65535,0,0' }, 'Steady → Sith');
+  });
+
   it('writes the slot to the saber, saying so while it writes, then records it once the saber confirms', async () => {
     const d = deferred<boolean>();
     const s = liveSetup({ confirm: d.promise });

@@ -2,7 +2,7 @@
 // happens, decided here as pure functions so it can be tested under node. The page only shows the result and makes
 // the one write or save it names, through the same board and model paths the Presets page uses.
 
-import { argInfo, formatBuiltin, formatStyleArgs, lookAtSlot, lookSlots, parseBuiltin, parseStyleArgs, styleArgsOnSaber, type FirmwareManifest, type LookDef, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
+import { argInfo, formatBuiltin, formatStyleArgs, lookAtSlot, parseBuiltin, parseStyleArgs, slotForLook, styleArgsOnSaber, type FirmwareManifest, type LookDef, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
 import { installedVersion, withSlotChoice } from './slotModel';
 
 export interface PutInInput {
@@ -63,11 +63,6 @@ export function mergeArgs(look: LookDef, existing: Map<number, string>, tried: M
   return { args: formatStyleArgs(out) || null, kept, replaced };
 }
 
-/** The `builtin P B` slot of the installed firmware that holds this look, preferring the same blade (as Presets does). */
-function builtinSlot(firmware: FirmwareManifest, lookId: string, blade: number): { preset: number; blade: number } | null {
-  const slots = lookSlots(firmware, lookId);
-  return slots.find((s) => s.blade === blade) ?? slots[0] ?? null;
-}
 
 /** The saber's own preset `preset`, blade `blade`, runs this version of the look. */
 function installedThere(input: PutInInput): boolean {
@@ -97,7 +92,9 @@ export function planPutIn(input: PutInInput): PutInPlan {
     if (inPlan && !(live && !staged && installedVer)) return { kind: 'already', where: staged ? 'staged' : 'queued' };
   }
   if (live && !staged && installedVer && firmware) {
-    const slot = builtinSlot(firmware, look.id, blade);
+    // The preset's own slot where it has one, so its colours built in come along, not another preset's (as Presets does).
+    const own = input.saberPresets[preset];
+    const slot = slotForLook(firmware, look.id, blade, { style: own?.styles[blade - 1], name: own?.name });
     if (slot) return { kind: 'live', style: formatBuiltin({ preset: slot.preset, blade: slot.blade, args: merged.args }), ...merged };
   }
   return { kind: 'plan', staged, installed: installedVer, ...merged };

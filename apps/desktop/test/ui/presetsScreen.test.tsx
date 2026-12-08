@@ -846,10 +846,8 @@ describe('Live: writes to the saber', () => {
     expect(s.fns.setPresetStyles).toHaveBeenLastCalledWith(0, { 1: 'builtin 0 1 0,65535,0', 2: 'builtin 0 2 0,65535,0' }, expect.any(String));
     await s.user.click(options()[1]);
     await pick('#ff0000');
-    // Beta's accent is yellow by choice: only the blade is written.
-    const [index, styles] = s.fns.setPresetStyles.mock.calls.at(-1)!;
-    expect(index).toBe(1);
-    expect(Object.keys(styles)).toEqual(['1']);
+    // Beta's accent is yellow by choice: only the blade is written, to Beta's own slot.
+    expect(s.fns.setPresetStyles).toHaveBeenLastCalledWith(1, { 1: 'builtin 1 1 65535,0,0' }, expect.any(String));
   });
 
   it('never saves a staged list', async () => {
@@ -1157,5 +1155,66 @@ describe('Live: History', () => {
     const tab = screen.queryByRole('tab', { name: /^History/ });
     if (tab) await s.user.click(tab);
     expect(pageText()).toContain('Plug Nihilus in to try its effects and to see the snapshots kept before each change.');
+  });
+});
+
+// HW 2026-12-07 (Darksaber): unplugged, the page showed every style's own colours, not the ones on the saber.
+describe('colours as the saber was last read', () => {
+  // Alpha: both colours built in (green), none on the saber's card. Beta: red set on the saber, over blue built in.
+  const fw: FirmwareManifest = {
+    hash: 'h3', os: 'v8.10', at: '2026-12-07T00:00:00.000Z',
+    looks: [{ id: 'hw_blade', name: 'Steady', args: [1], defaults: { 1: '#0000ff' } }, { id: 'hw_accent', name: 'Follow the blade', args: [1], defaults: { 1: '#0000ff' } }],
+    presets: [
+      { name: 'Alpha', looks: ['hw_blade', 'hw_accent'], args: ['0,65535,0', '0,65535,0'], fromBlade: [1] },
+      { name: 'Beta', looks: ['hw_blade', 'hw_accent'], args: [null, '0,0,65535'], fromBlade: [1] },
+    ],
+  };
+  const both = ['hw_blade', 'hw_accent'];
+  const rec = (m: Partial<SaberConfigModel> = {}, presets = [inModel('Alpha', 'Alpha;common', { looks: both }), inModel('Beta', 'Beta;common', { looks: both })]) => saber({
+    firmware: fw, fonts: ['Alpha', 'Beta'],
+    presets: [{ ...onSaber('Alpha'), styles: ['builtin 0 1', 'builtin 0 2'] }, { ...onSaber('Beta'), styles: ['builtin 1 1 65535,0,0', 'builtin 1 2 65535,0,0'] }],
+    model: model({ blades: [MAIN, CRYSTAL], fonts: ['Alpha', 'Beta'], presets, ...m }),
+  });
+  const colour = (blade: number) => (screen.getByLabelText(`Base colour for blade ${blade}`) as HTMLInputElement).value;
+  const resetButton = () => screen.queryByRole('button', { name: /Colours from the last build|Style's own colours/ });
+
+  it('Live, unplugged: the colours built in, with no button to change them', async () => {
+    await setup('live', rec());
+    expect([colour(1), colour(2)]).toEqual(['#00ff00', '#00ff00']);
+    expect(resetButton()).toBeNull();
+  });
+
+  it("Install, with no list waiting: the same colours, the saber's own over them, and no button to reset colours only the saber holds", async () => {
+    const s = await setup('install', rec());
+    expect([colour(1), colour(2)]).toEqual(['#00ff00', '#00ff00']);
+    await s.user.click(options()[1]);
+    expect([colour(1), colour(2)]).toEqual(['#ff0000', '#ff0000']);
+    expect(resetButton()).toBeNull();
+  });
+
+  it('Install: a colour waiting for the next install is shown, and can be reset', async () => {
+    await setup('install', rec({}, [inModel('Alpha', 'Alpha;common', { looks: both, lookArgs: ['65535,65535,0', null] }), inModel('Beta', 'Beta;common', { looks: both })]));
+    expect(colour(1)).toBe('#ffff00');
+    expect(resetButton()).not.toBeNull();
+  });
+
+  it('not while a list for the next install waits: its places are not the saber\'s', async () => {
+    await setup('install', rec({ presetsFrom: { name: 'edits made here', at: '2026-12-07T00:00:00.000Z' } }));
+    expect(colour(1)).toBe('#0000ff');
+  });
+
+  // Each slot is pointed at its own preset's slot: another preset's would bring that preset's colours built in.
+  it("Live, plugged in: resetting the blade resets the accent following it, each to the preset's own slot", async () => {
+    const s = await setup('live', rec(), { plugged: true });
+    await s.user.click(options()[1]);
+    await s.user.click(screen.getByRole('button', { name: "Style's own colours" }));
+    await waitFor(() => expect(s.fns.setPresetStyles).toHaveBeenCalledWith(1, { 1: 'builtin 1 1', 2: 'builtin 1 2' }, expect.any(String)));
+  });
+
+  it("Live, plugged in: an accent's own reset goes back to that preset's colours built in, not another preset's", async () => {
+    const s = await setup('live', rec(), { plugged: true });
+    await s.user.click(options()[1]);
+    await s.user.click(screen.getByRole('button', { name: 'Colours from the last build' }));
+    await waitFor(() => expect(s.fns.setPresetStyles).toHaveBeenCalledWith(1, { 2: 'builtin 1 2' }, expect.any(String)));
   });
 });

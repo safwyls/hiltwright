@@ -5,6 +5,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defaultArgs, parseConfig, presetArrays, readGeneratedHeader, type FirmwareManifest } from '@hiltwright/core';
+import { cleanFirmware } from './firmwareRecord';
 
 /** The folder a saber builds in, as buildFirmware names it. */
 export const saberBuildDir = (buildRoot: string, saberId: string) => join(buildRoot, saberId.replace(/[^A-Za-z0-9_-]/g, '_'));
@@ -43,4 +44,32 @@ export async function recoverCompiledArgs(firmware: FirmwareManifest, saberDir: 
     } catch { /* not readable, or not a config: try the next */ }
   }
   return null;
+}
+
+/** What putBackCompiledColours needs of the saber library. */
+export interface SaberStore {
+  list(): Promise<{ id: string; firmware?: FirmwareManifest | null }[]>;
+  update(id: string, patch: { firmware: FirmwareManifest }): Promise<unknown>;
+}
+
+/**
+ * At startup: every saber whose firmware record lost its compiled colours gets them back from its build folder, checked
+ * as any record is before it is stored. One saber that fails is skipped; the rest still get theirs. Returns the sabers
+ * put right.
+ */
+export async function putBackCompiledColours(store: SaberStore, buildRoot: string, log: (line: string) => void = () => undefined): Promise<string[]> {
+  const done: string[] = [];
+  for (const s of await store.list()) {
+    if (!s.firmware) continue;
+    try {
+      const fixed = await recoverCompiledArgs(s.firmware, saberBuildDir(buildRoot, s.id));
+      if (!fixed) continue;
+      await store.update(s.id, { firmware: cleanFirmware(fixed) });
+      done.push(s.id);
+      log(`[library] saber ${s.id}: the colours compiled into its firmware put back from its build's config (${fixed.presets.filter((p) => p.args).length} preset(s))`);
+    } catch (err) {
+      log(`[library] saber ${s.id}: putting back compiled colours failed: ${String(err)}`);
+    }
+  }
+  return done;
 }
