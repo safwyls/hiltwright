@@ -822,6 +822,36 @@ describe('Live: writes to the saber', () => {
     expect(s.fns.setPresetStyles).toHaveBeenCalledWith(0, { 1: formatBuiltin({ preset: 2, blade: 1, args: hexToColorWord('#00ff00') }) }, expect.any(String));
   });
 
+  // HW 2026-12-07: a crystal or accent on "Follow the blade" changes colour with the blade, not at the next build.
+  it("a new blade colour goes to the blades following it in the same write; an accent with a colour of its own stays", async () => {
+    const fw: FirmwareManifest = {
+      hash: 'h2', os: 'v8.10', at: '2026-12-07T00:00:00.000Z',
+      looks: [{ id: 'hw_blade', name: 'Steady', args: [1], defaults: { 1: '#0000ff' } }, { id: 'hw_accent', name: 'Follow the blade', args: [1], defaults: { 1: '#0000ff' } }],
+      presets: [{ name: 'Alpha', looks: ['hw_blade', 'hw_accent'], args: [null, '0,0,65535'], fromBlade: [1] }, { name: 'Beta', looks: ['hw_blade', 'hw_accent'], args: [null, '0,0,65535'], fromBlade: [1] }],
+    };
+    const rec = saber({
+      firmware: fw, fonts: ['Alpha', 'Beta'],
+      presets: [{ ...onSaber('Alpha'), styles: ['builtin 0 1', 'builtin 0 2'] }, { ...onSaber('Beta'), styles: ['builtin 1 1', 'builtin 1 2 65535,65535,0'] }],
+      model: model({ blades: [MAIN, CRYSTAL], fonts: ['Alpha', 'Beta'], presets: [inModel('Alpha', 'Alpha;common', { looks: ['hw_blade', 'hw_accent'] }), inModel('Beta', 'Beta;common', { looks: ['hw_blade', 'hw_accent'] })] }),
+    });
+    const s = await live(rec);
+    const pick = async (hex: string) => {
+      vi.useFakeTimers();
+      fireEvent.change(screen.getByLabelText('Base colour for blade 1'), { target: { value: hex } });
+      await act(async () => { vi.advanceTimersByTime(310); });
+      await act(async () => {});
+      vi.useRealTimers();
+    };
+    await pick('#00ff00');
+    expect(s.fns.setPresetStyles).toHaveBeenLastCalledWith(0, { 1: 'builtin 0 1 0,65535,0', 2: 'builtin 0 2 0,65535,0' }, expect.any(String));
+    await s.user.click(options()[1]);
+    await pick('#ff0000');
+    // Beta's accent is yellow by choice: only the blade is written.
+    const [index, styles] = s.fns.setPresetStyles.mock.calls.at(-1)!;
+    expect(index).toBe(1);
+    expect(Object.keys(styles)).toEqual(['1']);
+  });
+
   it('never saves a staged list', async () => {
     const s = await live(installed());
     await s.user.click(btn('Duplicate'));

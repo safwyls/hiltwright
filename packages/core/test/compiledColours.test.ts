@@ -2,7 +2,7 @@
 // presets file is gone (staged presets put on) must still show its colours, not every look's placeholder.
 
 import { describe, expect, it } from 'vitest';
-import { compiledColours, defaultArgs, generateConfig, parseConfig, presetArrays, styleArgsOnSaber, type FirmwareManifest, type PresetRecord, type SaberConfigModel } from '../src';
+import { baseColourOnSaber, compiledColours, defaultArgs, followerStyles, followingBlades, generateConfig, parseConfig, presetArrays, styleArgsOnSaber, type FirmwareManifest, type PresetRecord, type SaberConfigModel } from '../src';
 
 const model: SaberConfigModel = {
   name: 'hiltwright_darksaber_2', board: 'V2', boardFrom: 'owner', buttons: 1, prop: 'fett263',
@@ -108,6 +108,48 @@ describe('"Follow the blade" takes the main blade\'s colour', () => {
     // An accent colour set on the saber is the owner's choice and is kept.
     const chosen = { ...saber, presets: [read('Darth', 'Darth;common', 'builtin 0 1 0,65535,0', 'builtin 0 2 65535,65535,0'), saber.presets[1]] };
     expect(compiledColours(model, chosen).presets[0].compiledArgs).toEqual(['0,65535,0', '65535,65535,0']);
+    // One the app wrote to keep it in step (the blade's own colour) is still following.
+    const synced = { ...saber, presets: [read('Darth', 'Darth;common', 'builtin 0 1 0,65535,0', 'builtin 0 2 0,65535,0'), saber.presets[1]] };
+    expect(compiledColours(model, synced).presets[0].compiledArgs).toEqual(['0,65535,0', null]);
+  });
+});
+
+describe('keeping following accents in step with a live colour change', () => {
+  // As the last build left it: Darth's blade red, its accent red from the blade; Portal's accent Fire's own red.
+  const built = generateConfig(withArgs([['65535,0,0', null], undefined], 'lookArgs'));
+  const fw: FirmwareManifest = { ...built.manifest, os: 'v8.10', at: '' };
+  const darth = (...styles: string[]) => read('Darth', 'Darth;common', ...styles);
+
+  it('the accent takes the blade\'s new colour in the same write', () => {
+    expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2'), 0, 'builtin 0 1 0,65535,0')).toEqual({ 2: 'builtin 0 2 0,65535,0' });
+    // Other arguments of the accent's own stay.
+    expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2 ~ ~ ~ ~ 800'), 0, 'builtin 0 1 0,65535,0')).toEqual({ 2: 'builtin 0 2 0,65535,0 ~ ~ ~ 800' });
+  });
+
+  it('back to the colour built in: the accent drops its own; already right: nothing written', () => {
+    expect(followerStyles(fw, darth('builtin 0 1 0,65535,0', 'builtin 0 2 0,65535,0'), 0, 'builtin 0 1')).toEqual({ 2: 'builtin 0 2' });
+    expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2'), 0, 'builtin 0 1')).toEqual({});
+  });
+
+  it('a style with its own default on the blade: the accent takes that default', () => {
+    // Portal's Fire slot runs its own red, the colour Darth's accent was built with: nothing to change.
+    expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2'), 0, 'builtin 1 1')).toEqual({});
+    // The same style given blue turns Darth's accent blue.
+    expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2'), 0, 'builtin 1 1 0,0,65535')).toEqual({ 2: 'builtin 0 2 0,0,65535' });
+  });
+
+  it('an accent given another colour of its own, or one not built to follow, is left alone', () => {
+    expect(followingBlades(fw, darth('builtin 0 1', 'builtin 0 2 65535,65535,0'), 0)).toEqual([]);
+    expect(followerStyles(fw, darth('builtin 0 1', 'builtin 0 2 65535,65535,0'), 0, 'builtin 0 1 0,65535,0')).toEqual({});
+    const unbuilt: FirmwareManifest = { ...fw, presets: fw.presets.map(({ fromBlade: _f, ...p }) => p) };
+    expect(followerStyles(unbuilt, darth('builtin 0 1', 'builtin 0 2'), 0, 'builtin 0 1 0,65535,0')).toEqual({});
+  });
+
+  it("a slot's base colour as it runs: the saber's, the one built in, or the style's own", () => {
+    expect(baseColourOnSaber('builtin 0 1 0,65535,0', fw)).toBe('0,65535,0');
+    expect(baseColourOnSaber('builtin 0 1', fw)).toBe('65535,0,0');
+    expect(baseColourOnSaber('builtin 1 1', fw)).toBe('65535,0,0');
+    expect(baseColourOnSaber('rainbow', fw)).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@
 // "queued" when it is in the build model but not yet installed, and "new" otherwise.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { LOOK_FX, STARTER_LOOKS, UNKNOWN_AUTHOR, analyzeStyleCode, layoutStyleCode, creditOf, creditWords, pastedAuthor, registerLookSim, argInfo, hexToColorWord, type BladeRole, type LookDef } from '@hiltwright/core';
+import { LOOK_FX, STARTER_LOOKS, UNKNOWN_AUTHOR, analyzeStyleCode, layoutStyleCode, creditOf, creditWords, pastedAuthor, registerLookSim, argInfo, followerStyles, hexToColorWord, type BladeRole, type LookDef } from '@hiltwright/core';
 import type { Board } from './board';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
@@ -183,7 +183,13 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
     try {
       let ok = true;
       // Through the board's write path (busy state, stall recovery, the shared-card refusal), as Presets writes.
-      if (plan.kind === 'live') ok = await board.setPresetStyles(preset, { [blade]: plan.style }, `${look.name} → ${names.preset}`);
+      if (plan.kind === 'live') {
+        // A style put on the main blade takes the blades following its colour along, in the same write.
+        const main = model.blades.findIndex((b) => b.role === 'main');
+        const rec = info?.presets[preset];
+        const followers = blade === main + 1 && rec && saber.firmware ? followerStyles(saber.firmware, rec, main, plan.style) : {};
+        ok = await board.setPresetStyles(preset, { ...followers, [blade]: plan.style }, `${look.name} → ${names.preset}`);
+      }
       const next = ok ? modelAfterPutIn(snapshot, plan, look, preset, blade) : null;
       if (next) await ws.saveModel(next);
       setNote(putInResult(plan, names, ok));

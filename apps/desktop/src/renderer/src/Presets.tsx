@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList } from './sharedLists';
-import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, formatBuiltin, formatStyleArgs, hexToColorWord, lookSlots, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, singleWords, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, lookSlots, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, singleWords, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
 import { BladePreview, canSimulate } from './BladePreview';
 import { LookPreviewNote } from './PreviewNote';
 import { SaberControls } from './Controls';
@@ -115,6 +115,7 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
   // list's positions are not the saber's). Without this a preset whose colours are on the saber showed placeholders.
   const lastRead = !liveRec && (inLive || !staged) ? info.presets[curIx] ?? null : null;
   const colourRec = liveRec ?? (lastRead && cur && lastRead.name.trim() === cur.name.trim() && lastRead.font.trim() === cur.font.trim() ? lastRead : null);
+  const mainBlade = model.blades.findIndex((b) => b.role === 'main');
 
   // ---- writing a change: to the saber in Live, into the list for the next install in Install ----
   // A list started here remembers the saber's presets as they were, so a later change on the saber can be noticed.
@@ -149,7 +150,10 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
       const slot = slots.find((s) => s.blade === blade) ?? slots[0];
       if (look && slot) {
         // Written, and on the saber with its colours: the slot now holds this style, and nothing is left to write (F37).
-        if (await board.setPresetStyles(curIx, { [blade]: formatBuiltin({ preset: slot.preset, blade: slot.blade, args }) }, `${look.name} → ${clean(cur?.name ?? '')}`)) await keepLive(withSlotChoice(snapshot, curIx, blade, look, null));
+        // A change to the main blade goes to the blades following its colour in the same write.
+        const style = formatBuiltin({ preset: slot.preset, blade: slot.blade, args });
+        const followers = blade === mainBlade + 1 && liveRec ? followerStyles(saber.firmware!, liveRec, mainBlade, style) : {};
+        if (await board.setPresetStyles(curIx, { ...followers, [blade]: style }, `${look.name} → ${clean(cur?.name ?? '')}`)) await keepLive(withSlotChoice(snapshot, curIx, blade, look, null));
         return;
       }
       // Live changes only what the firmware carries; anything else goes on with an install.
