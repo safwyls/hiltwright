@@ -6,6 +6,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { customPropFileName, generateConfig, validateModel, type GeneratedConfig, type SaberConfigModel, type SlotLines } from '@hiltwright/core';
 import { readCustomProp } from './customProps';
+import { saberBuildDir } from './firmwareColours';
 import { PROFFIEOS_TAG, SOURCE_STAMP, cliEnv, run, toolchainPaths, type Progress, type ToolchainPaths, ensureBuildRoot, userBuildRoot } from './toolchain';
 
 export const FQBN: Record<'V2' | 'V3', string> = {
@@ -226,7 +227,7 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
   if (errors.length) return { ok: false, cached: false, ms: Date.now() - t0, configPath: '', configHash: '', flashBytes, warnings: [], manifest: null, os: PROFFIEOS_TAG, board: opts.model.board, dfuPath: null, textBytes: null, flashPct: null, problems: errors, output: '' };
   const gen = generateConfig(opts.model);
   const buildRoot = opts.buildRoot ?? userBuildRoot();
-  const saberDir = join(buildRoot, opts.saberId.replace(/[^A-Za-z0-9_-]/g, '_'));
+  const saberDir = saberBuildDir(buildRoot, opts.saberId);
   // Every file the build writes stays inside the saber's own build folder.
   const inside = (path: string) => { if (!resolve(path).startsWith(resolve(saberDir) + sep)) throw new Error(`Refusing to write outside the build folder: ${path}`); return path; };
   // The whole text, colours compiled in included: `hash` leaves them out, and a build must not be reused with other colours.

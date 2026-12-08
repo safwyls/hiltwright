@@ -1,7 +1,7 @@
 // Checking a firmware record (what an install compiled in) before it is stored on a saber. Kept apart from ipc.ts
 // so it can be tested without Electron.
 
-import type { FirmwareManifest, ModelBlade } from '@hiltwright/core';
+import { defaultArgs, type FirmwareManifest, type ModelBlade } from '@hiltwright/core';
 
 function str(v: unknown, max = 200): string {
   if (typeof v !== 'string' || v.length > max) throw new Error('Expected a short string');
@@ -33,7 +33,12 @@ export function cleanFirmware(v: unknown): FirmwareManifest {
   return {
     hash: str(f.hash, 40), bladeId: f.bladeId === true, os: str(f.os ?? '', 40), at: str(f.at ?? new Date().toISOString(), 40),
     looks: f.looks.map((l) => ({ id: str(l.id, 80), name: str(l.name, 120), args: Array.isArray(l.args) ? l.args.map(Number).filter(Number.isFinite) : [], ...(l.defaults ? { defaults: hexMap(l.defaults) } : {}), ...(typeof l.hash === 'string' && /^[0-9a-f]{1,32}$/.test(l.hash) ? { hash: l.hash } : {}) })),
-    presets: f.presets.map((x) => ({ name: str(x.name, 200), looks: Array.isArray(x.looks) ? x.looks.map((s) => str(s, 80)) : [] })),
+    presets: f.presets.map((x) => {
+      // The colours compiled into each slot (HW 2026-12-07): dropped here before, so the record forgot them and the next
+      // build had none to compile in. Only argument words a config can hold are kept.
+      const args = Array.isArray(x.args) ? x.args.map((a) => (typeof a === 'string' && a.length <= 400 ? defaultArgs(a) : null)) : [];
+      return { name: str(x.name, 200), looks: Array.isArray(x.looks) ? x.looks.map((s) => str(s, 80)) : [], ...(args.some(Boolean) ? { args } : {}) };
+    }),
     ...(f.wiring !== undefined ? { wiring: wiring(f.wiring) } : {}),
   };
 }

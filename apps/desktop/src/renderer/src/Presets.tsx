@@ -111,6 +111,10 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
   const cur = presets[Math.min(ix, presets.length - 1)] ?? null;
   const curIx = Math.min(ix, Math.max(0, presets.length - 1));
   const liveRec = isLive ? info.presets[curIx] ?? null : null;
+  // The colours shown come from the saber as last read too when it is not plugged in, for the same preset (a staged
+  // list's positions are not the saber's). Without this a preset whose colours are on the saber showed placeholders.
+  const lastRead = !liveRec && (inLive || !staged) ? info.presets[curIx] ?? null : null;
+  const colourRec = liveRec ?? (lastRead && cur && lastRead.name.trim() === cur.name.trim() && lastRead.font.trim() === cur.font.trim() ? lastRead : null);
 
   // ---- writing a change: to the saber in Live, into the list for the next install in Install ----
   // A list started here remembers the saber's presets as they were, so a later change on the saber can be noticed.
@@ -418,10 +422,11 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
                   const liveLook = isLive && saber.firmware && liveStyle ? (() => { const m = /^builtin\s+(\d+)\s+(\d+)/.exec(liveStyle); return m ? saber.firmware!.looks.find((l) => l.id === saber.firmware!.presets[Number(m[1])]?.looks[Number(m[2]) - 1]) ?? null : null; })() : null;
                   const shownLook = look ?? (liveLook ? lookById(liveLook.id) : null);
                   // The colours the slot shows: those still waiting, else the saber's own over the ones its firmware compiled in.
-                  const ownArgs = cur.lookArgs?.[k] ?? (liveStyle ? liveStyle.replace(/^builtin\s+\d+\s+\d+\s*/, '') : '');
-                  const args = parseStyleArgs(cur.lookArgs?.[k] ?? styleArgsOnSaber(liveStyle, saber?.firmware) ?? ownArgs);
+                  const colourStyle = colourRec?.styles[k];
+                  const ownArgs = cur.lookArgs?.[k] ?? (colourStyle ? colourStyle.replace(/^builtin\s+\d+\s+\d+\s*/, '') : '');
+                  const args = parseStyleArgs(cur.lookArgs?.[k] ?? styleArgsOnSaber(colourStyle, saber?.firmware) ?? ownArgs);
                   // Built into the firmware for this slot: "no colours of its own" then means these, not the style's own.
-                  const slot = liveStyle ? parseBuiltin(liveStyle) : null;
+                  const slot = colourStyle ? parseBuiltin(colourStyle) : null;
                   const builtIn = !cur.lookArgs?.[k] && !!slot && !!saber?.firmware?.presets[slot.preset]?.args?.[slot.blade - 1];
                   const choices = allLooks.filter((l) => l.roles.includes(b.role));
                   const onSaber = shownLook ? compiled.has(shownLook.id) : true;
@@ -457,7 +462,7 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
                               </label>
                             );
                           })}
-                          {parseStyleArgs(ownArgs).size > 0 && <button type="button" className="holo small" disabled={busy} onClick={() => void setLook(k + 1, shownLook, null)}>{builtIn ? 'Colours from the last build' : "Style's own colours"}</button>}
+                          {parseStyleArgs(ownArgs).size > 0 && (isLive || !!cur.lookArgs?.[k]) && <button type="button" className="holo small" disabled={busy} onClick={() => void setLook(k + 1, shownLook, null)}>{builtIn ? 'Colours from the last build' : "Style's own colours"}</button>}
                         </div>
                       )}
                     </div>
