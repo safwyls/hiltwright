@@ -142,6 +142,20 @@ jobs:
           path: ${{ runner.temp }}/dfu-tools
           if-no-files-found: error
           retention-days: 14
+      # The same tools as the board support would ship them: put in its tools/macosx in place of its Intel-only ones,
+      # then a compile with its own dfu-suffix steps (the Arduino IDE's way, not Hiltwright's). Last to use the
+      # toolchain, as it changes it.
+      - name: The new tools in the board support, compiling with its own dfu-suffix
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          core="$TOOLCHAIN/arduino-data/packages/proffieboard/hardware/stm32l4/4.6/tools/macosx"
+          for t in dfu-util dfu-suffix dfu-prefix; do
+            echo "$t before: $(lipo -archs "$core/$t")"
+            cp "$RUNNER_TEMP/dfu-tools/macosx/$t" "$core/$t"
+            echo "$t now: $(lipo -archs "$core/$t")"
+          done
+          HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" HILTWRIGHT_CORE_SUFFIX_TEST=1 npx vitest run test/build.test.ts -t "own dfu-suffix step"
       - name: Package for macOS, with the font packs, the voice pack and dfu-util
         working-directory: apps/desktop
         env:
