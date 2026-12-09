@@ -74,7 +74,8 @@ universal() { # tool dir
   archs="$(lipo -archs "$dest")"
   case " $archs " in *" arm64 "*) ;; *) echo "$tool has no Apple silicon part: $archs" >&2; exit 1 ;; esac
   case " $archs " in *" x86_64 "*) ;; *) echo "$tool has no Intel part: $archs" >&2; exit 1 ;; esac
-  if otool -L "$dest" | tail -n +2 | grep -v -E '^\s*(/usr/lib/|/System/Library/)'; then
+  # The libraries are the indented lines; a universal file also gets a header line per architecture.
+  if otool -L "$dest" | grep -E '^\s' | grep -v -E '^\s*(/usr/lib/|/System/Library/)'; then
     echo "$tool links a library that is not part of macOS (above)." >&2; exit 1
   fi
   "$dest" -V | head -1 | grep -q "$DFU_UTIL_VERSION" || { echo "$tool does not run, or is not $DFU_UTIL_VERSION." >&2; exit 1; }
