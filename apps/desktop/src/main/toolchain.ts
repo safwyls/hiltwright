@@ -269,8 +269,16 @@ async function coreVersions(p: ToolchainPaths): Promise<string[]> {
   try { return (await readdir(join(p.data, 'packages', 'proffieboard', 'hardware', 'stm32l4'))).sort(); } catch { return []; }
 }
 
-/** dfu-util from the pinned board support only. */
+/**
+ * macOS: the dfu-util the app ships (scripts/mac-dfu-util.sh), the same version as the board support's, built for
+ * Apple silicon and Intel. The board support's macOS one is Intel-only and needs Rosetta on Apple silicon.
+ */
+let bundledDfuUtil: string | null = null;
+export function useBundledDfuUtil(path: string | null): void { bundledDfuUtil = path; }
+
+/** dfu-util: on macOS the app's own when it has one, else the one in the pinned board support. */
 export async function findDfuUtil(p: ToolchainPaths): Promise<string | null> {
+  if (process.platform === 'darwin' && bundledDfuUtil && (await exists(bundledDfuUtil))) return bundledDfuUtil;
   const cand = join(p.data, 'packages', 'proffieboard', 'hardware', 'stm32l4', CORE_VERSION, 'tools', isWin ? 'windows' : process.platform === 'darwin' ? 'macosx' : 'linux', isWin ? 'dfu-util.exe' : 'dfu-util');
   return (await exists(cand)) ? cand : null;
 }

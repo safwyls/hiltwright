@@ -131,6 +131,12 @@
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
+      "extraResources": [
+        {
+          "from": "resources/mac",
+          "to": "mac"
+        }
+      ],
       "target": [
         {
           "target": "dmg",

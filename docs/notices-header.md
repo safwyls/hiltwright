@@ -37,9 +37,18 @@ Hiltwright does not ship these. The first-run toolchain install and the driver s
 
 ### dfu-util
 
-- Comes with the Proffieboard core's tools folder; Hiltwright locates it there.
+- Comes with the Proffieboard core's tools folder; on Windows Hiltwright locates it there.
 - Source: https://sourceforge.net/p/dfu-util/dfu-util/ (git repository; project page https://dfu-util.sourceforge.net/).
-- Licence: GPL version 2 (https://dfu-util.sourceforge.net/). Hiltwright does not distribute it: it arrives with the Proffieboard core, and Hiltwright runs it as a separate program.
+- Licence: GPL version 2 (https://dfu-util.sourceforge.net/). On Windows Hiltwright does not distribute it: it arrives with the Proffieboard core, and Hiltwright runs it as a separate program. The Mac app ships its own copy, listed below.
+
+## Bundled in the Mac app
+
+### dfu-util 0.9, with libusb 1.0.29
+
+- The core's macOS dfu-util is built for Intel Macs only, so the Mac app carries its own, built for Apple silicon and Intel from the release archives below by `apps/desktop/scripts/mac-dfu-util.sh`, which checks each against a pinned SHA-256. Hiltwright runs it as a separate program to install firmware.
+- dfu-util 0.9: https://dfu-util.sourceforge.net/releases/dfu-util-0.9.tar.gz. Licence: GPL-2.0-or-later.
+- libusb 1.0.29, linked into that dfu-util: https://github.com/libusb/libusb/releases/download/v1.0.29/libusb-1.0.29.tar.bz2. Licence: LGPL-2.1-or-later.
+- Both source archives and the build script are inside the app, in `Hiltwright.app/Contents/Resources/mac/source/`.
 
 ### Windows bootloader driver installer (`proffie-dfu-setup.exe`)
 

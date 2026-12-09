@@ -6,6 +6,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { customPropFileName, generateConfig, validateModel, type GeneratedConfig, type SaberConfigModel, type SlotLines } from '@hiltwright/core';
 import { readCustomProp } from './customProps';
+import { addDfuSuffix } from './dfuSuffix';
 import { saberBuildDir } from './firmwareColours';
 import { PROFFIEOS_TAG, SOURCE_STAMP, cliEnv, run, toolchainPaths, type Progress, type ToolchainPaths, ensureBuildRoot, userBuildRoot } from './toolchain';
 
@@ -213,6 +214,20 @@ export async function storeCachedBuild(cacheDir: string, dfu: string, meta: Cach
 }
 
 /**
+ * On macOS the board support's last build step runs its own dfu-suffix, which is Intel-only: on Apple silicon it needs
+ * Rosetta, and macOS warns about it. There the step is replaced with `/usr/bin/true` (part of macOS, built for both)
+ * and the build adds the suffix itself (dfuSuffix.ts). The .iap file the second step makes is not used.
+ */
+const SKIP_CORE_SUFFIX = process.platform === 'darwin';
+export const SUFFIX_STEPS = ['recipe.hooks.objcopy.postobjcopy.1.pattern', 'recipe.hooks.objcopy.postobjcopy.2.pattern'];
+
+/** arduino-cli's compile arguments. `skipCoreSuffix` swaps the board support's dfu-suffix steps for a no-op. */
+export function compileArgs(fqbn: string, buildPath: string, sketch: string, skipCoreSuffix = SKIP_CORE_SUFFIX): string[] {
+  const skip = skipCoreSuffix ? SUFFIX_STEPS.flatMap((k) => ['--build-property', `${k}=/usr/bin/true`]) : [];
+  return ['compile', '--fqbn', fqbn, '--build-path', buildPath, '--warnings', 'none', '--format', 'json', ...skip, sketch];
+}
+
+/**
  * Build a saber's firmware. Each saber builds in `<buildRoot>/<saberId>`, by default a folder of the Windows user's own
  * (userBuildRoot): never the shared toolchain folder, so another run's files cannot block it.
  */
@@ -288,7 +303,7 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
 
   const buildPath = join(saberDir, 'build');
   onLine(`compiling ${opts.model.name}.h for Proffieboard ${opts.model.board}`);
-  const r = await run(p.cli, ['compile', '--fqbn', fqbn, '--build-path', buildPath, '--warnings', 'none', '--format', 'json', sketch], { env: cliEnv(p), timeoutMs: 20 * 60 * 1000, quietStdout: true, onLine: (l) => { if (!/lto-wrapper|ld\.exe:|warning: (memory region|start of section)/.test(l)) onLine(l.trim()); } });
+  const r = await run(p.cli, compileArgs(fqbn, buildPath, sketch), { env: cliEnv(p), timeoutMs: 20 * 60 * 1000, quietStdout: true, onLine: (l) => { if (!/lto-wrapper|ld\.exe:|warning: (memory region|start of section)/.test(l)) onLine(l.trim()); } });
   let json: { success?: boolean; compiler_err?: string; compiler_out?: string; builder_result?: { executable_sections_size?: { name: string; size: number; max_size?: number }[] } } | null = null;
   try { json = JSON.parse(r.stdout); } catch { /* hard failure prints no json */ }
   const stderr = (json?.compiler_err ?? '') + r.stderr;
@@ -306,6 +321,13 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
   }
   const dfu = join(buildPath, 'ProffieOS.ino.dfu');
   if (!(await exists(dfu))) return { ...base, ok: false, cached: false, ms: r.ms, dfuPath: null, textBytes: text, flashPct: null, problems: ['The build finished but produced no firmware file.'], output };
+  if (SKIP_CORE_SUFFIX) {
+    try {
+      if ((await addDfuSuffix(dfu)) === 'added') onLine('added the DFU suffix to the firmware file');
+    } catch (err) {
+      return { ...base, ok: false, cached: false, ms: r.ms, dfuPath: null, textBytes: text, flashPct: null, problems: [`The build finished but the firmware file could not be completed: ${String(err)}`], output };
+    }
+  }
   await storeCachedBuild(cacheDir, dfu, { textBytes: text, maxSize: cap, fqbn, hash: gen.hash, at: new Date().toISOString() });
   // Keep only a handful of cached builds per saber.
   try {

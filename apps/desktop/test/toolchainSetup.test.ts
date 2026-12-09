@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CORE_VERSION, PROFFIEOS_SHA256, cancelSetup, download, ensureToolchainRoot, folderOpenToOthers, folderTrust, foreignEntries, installToolchain, judgeFolderAcl, lockFolder, parseForeignCount, pickToolchainRoot, plannedToolchainRoot, setupOnce, toolchainPaths, toolchainStatus, type FolderTrust, type ToolchainStatus, type ToolchainSys } from '../src/main/toolchain';
+import { CORE_VERSION, PROFFIEOS_SHA256, cancelSetup, download, ensureToolchainRoot, findDfuUtil, useBundledDfuUtil, folderOpenToOthers, folderTrust, foreignEntries, installToolchain, judgeFolderAcl, lockFolder, parseForeignCount, pickToolchainRoot, plannedToolchainRoot, setupOnce, toolchainPaths, toolchainStatus, type FolderTrust, type ToolchainStatus, type ToolchainSys } from '../src/main/toolchain';
 import { toolchainBlockers } from '../src/shared/toolchainChecks';
 
 const status = (root: string, over: Partial<ToolchainStatus> = {}): ToolchainStatus => ({
@@ -130,6 +130,26 @@ describe('a pinned, checked toolchain', () => {
     await rename(join(hw, 'hardware', 'stm32l4', CORE_VERSION), join(hw, 'hardware', 'stm32l4', '4.5'));
     st = await toolchainStatus(root);
     expect(st).toMatchObject({ core: false, dfuUtil: null, versions: { core: '4.5' } });
+  });
+
+  it('macOS uses the app\'s own dfu-util when it has one; other systems keep the board support\'s', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'hw-tc-'));
+    const own = join(root, 'app', 'mac', 'bin', 'dfu-util');
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const as = (p: string) => Object.defineProperty(process, 'platform', { ...platform, value: p });
+    try {
+      as('darwin');
+      useBundledDfuUtil(own);
+      expect(await findDfuUtil(toolchainPaths(root))).toBeNull(); // not built (a development copy): no core either
+      await mkdir(join(root, 'app', 'mac', 'bin'), { recursive: true });
+      await writeFile(own, '');
+      expect(await findDfuUtil(toolchainPaths(root))).toBe(own);
+      as('win32');
+      expect(await findDfuUtil(toolchainPaths(root))).toBeNull();
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+      useBundledDfuUtil(null);
+    }
   });
 
   it('a stalled download stops, and nothing is left under its real name', async () => {

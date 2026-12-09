@@ -130,7 +130,19 @@ jobs:
         run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
       - name: Build the app
         run: npm run build --workspace @hiltwright/desktop
-      - name: Package for macOS, with the font packs and the voice pack
+      # The board support's macOS dfu-util is Intel-only; the app ships its own, for Apple silicon and Intel.
+      - name: Build dfu-util for Apple silicon and Intel
+        env:
+          # The whole set (dfu-util, dfu-suffix, dfu-prefix), kept as an artifact for offering to the board support.
+          DFU_TOOLS_OUT: ${{ runner.temp }}/dfu-tools
+        run: bash apps/desktop/scripts/mac-dfu-util.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dfu-tools-macos-universal
+          path: ${{ runner.temp }}/dfu-tools
+          if-no-files-found: error
+          retention-days: 14
+      - name: Package for macOS, with the font packs, the voice pack and dfu-util
         working-directory: apps/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -138,6 +150,22 @@ jobs:
           node scripts/fontpacks.mjs --check
           node scripts/voicepacks.ts --check
           npx electron-builder --mac --publish never
+      - name: Both apps carry dfu-util, signed, and it runs
+        working-directory: apps/desktop/release
+        run: |
+          set -euo pipefail
+          for app in mac-arm64/Hiltwright.app mac/Hiltwright.app; do
+            tool="$app/Contents/Resources/mac/bin/dfu-util"
+            test -x "$tool" || { echo "::error::$tool is missing or not executable."; exit 1; }
+            for f in dfu-util-0.9.tar.gz libusb-1.0.29.tar.bz2 mac-dfu-util.sh README.txt; do
+              test -s "$app/Contents/Resources/mac/source/$f" || { echo "::error::$app has no source/$f."; exit 1; }
+            done
+            # The voice pack is a root extraResources entry: still there beside the Mac-only one.
+            test -s "$app/Contents/Resources/voicepack/catalogue.json" || { echo "::error::$app lost the root extra resources."; exit 1; }
+            codesign --verify --strict "$tool"
+            echo "$tool: $(lipo -archs "$tool"), $("$tool" -V | head -1)"
+            "$tool" -l
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: hiltwright-macos

@@ -21,5 +21,8 @@ apps/desktop/release/
 # apps/desktop/resources/packs/ are in git, so every build ships them)
 /packs/
 
+# the Mac app's own dfu-util and its sources: built on a Mac by apps/desktop/scripts/mac-dfu-util.sh
+apps/desktop/resources/mac/
+
 # the bundled voice pack (about 17 MB): fetched from the voicepacks release by npm run dist, or written by npm run voicepacks build
 apps/desktop/resources/voicepack/*.zip

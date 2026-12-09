@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { analyzeStyleCode, generateConfig, validateModel, type LookDef, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
 import { newBlade, withKind } from '../src/renderer/src/hardwareModel';
-import { FLASH_BYTES, buildFirmware, configDefines, prepareSketch, propRuleProblems, readCachedBuild, sketchIno, storeCachedBuild, translateErrors } from '../src/main/build';
+import { FLASH_BYTES, SUFFIX_STEPS, buildFirmware, compileArgs, configDefines, prepareSketch, propRuleProblems, readCachedBuild, sketchIno, storeCachedBuild, translateErrors } from '../src/main/build';
+import { hasDfuSuffix } from '../src/main/dfuSuffix';
 import { toolchainPaths, toolchainStatus } from '../src/main/toolchain';
 import { importPropFile } from '../src/main/customProps';
 
@@ -175,6 +176,17 @@ describe('the sketch .ino and the build cache', () => {
   });
 });
 
+describe('compile arguments', () => {
+  it('swap both of the board support\'s dfu-suffix steps for a no-op only when asked (macOS)', () => {
+    const plain = compileArgs('fqbn', 'b', 's', false);
+    expect(plain).toEqual(['compile', '--fqbn', 'fqbn', '--build-path', 'b', '--warnings', 'none', '--format', 'json', 's']);
+    const mac = compileArgs('fqbn', 'b', 's', true);
+    expect(mac.at(-1)).toBe('s');
+    for (const step of SUFFIX_STEPS) expect(mac).toContain(`${step}=/usr/bin/true`);
+    expect(mac.filter((a) => a === '--build-property')).toHaveLength(SUFFIX_STEPS.length);
+  });
+});
+
 describe.skipIf(!root)('buildFirmware with a real toolchain', () => {
   it('reports the toolchain as ready', async () => {
     const s = await toolchainStatus(root!);
@@ -188,6 +200,10 @@ describe.skipIf(!root)('buildFirmware with a real toolchain', () => {
     expect(r.ok).toBe(true);
     expect(r.manifest?.presets[1].looks).toEqual(['ember', 'hw_accent', 'hw_accent']);
     expect(r.dfuPath).toMatch(/\.dfu$/);
+    // The firmware file ends in a valid DFU suffix. On macOS Hiltwright added it, which shows the board support's own
+    // Intel-only dfu-suffix did not run (had it run, the file would already have had one and nothing would be added).
+    expect(hasDfuSuffix(await readFile(r.dfuPath!))).toBe(true);
+    expect(lines.includes('added the DFU suffix to the firmware file')).toBe(process.platform === 'darwin');
     expect(r.textBytes).toBeGreaterThan(150000);
     expect(r.flashPct).toBeLessThan(100);
     console.log(`build ${r.ms} ms, .text ${r.textBytes} bytes, ${r.flashPct}% of ${r.flashBytes}`);

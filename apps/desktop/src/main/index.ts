@@ -14,6 +14,7 @@ import { lookUpWanted } from './usb';
 import { startLog } from './log';
 import { captionOverlay, readTheme } from './appearance';
 import { holdSingleInstance } from './singleInstance';
+import { useBundledDfuUtil } from './toolchain';
 
 // A packaged build ignores every HILTWRIGHT_* development switch, and ELECTRON_RENDERER_URL: they are removed before
 // anything reads one.
@@ -216,6 +217,8 @@ app.on('child-process-gone', (_e, d) => console.error(`[main] a helper process e
 
 app.whenReady().then(() => {
   if (!firstCopy) return;
+  // macOS: the app's own dfu-util, for Apple silicon and Intel (scripts/mac-dfu-util.sh), not the core's Intel-only one.
+  if (process.platform === 'darwin') useBundledDfuUtil(join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'), 'mac', 'bin', 'dfu-util'));
   registerIpc();
   grantSerial();
   createWindow();
