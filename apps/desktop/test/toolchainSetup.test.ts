@@ -8,8 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { CORE_VERSION, PROFFIEOS_SHA256, cancelSetup, download, ensureToolchainRoot, findDfuUtil, useBundledDfuUtil, folderOpenToOthers, folderTrust, foreignEntries, installToolchain, judgeFolderAcl, lockFolder, parseForeignCount, pickToolchainRoot, plannedToolchainRoot, setupOnce, toolchainPaths, toolchainStatus, type FolderTrust, type ToolchainStatus, type ToolchainSys } from '../src/main/toolchain';
+import { dirname, join } from 'node:path';
+import { CORE_VERSION, PROFFIEOS_SHA256, cancelSetup, download, ensureToolchainRoot, findDfuUtil, macDfuUtilPath, folderOpenToOthers, folderTrust, foreignEntries, installToolchain, judgeFolderAcl, lockFolder, parseForeignCount, pickToolchainRoot, plannedToolchainRoot, setupOnce, toolchainPaths, toolchainStatus, type FolderTrust, type ToolchainStatus, type ToolchainSys } from '../src/main/toolchain';
 import { toolchainBlockers } from '../src/shared/toolchainChecks';
 
 const status = (root: string, over: Partial<ToolchainStatus> = {}): ToolchainStatus => ({
@@ -116,6 +116,8 @@ describe('a pinned, checked toolchain', () => {
     const tools = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macosx' : 'linux';
     await mkdir(join(hw, 'hardware', 'stm32l4', CORE_VERSION, 'tools', tools), { recursive: true });
     await writeFile(join(hw, 'hardware', 'stm32l4', CORE_VERSION, 'tools', tools, process.platform === 'win32' ? 'dfu-util.exe' : 'dfu-util'), '');
+    // macOS uses Arduino's dfu-util, which the setup downloads (tested below), not the core's.
+    if (process.platform === 'darwin') { await mkdir(dirname(macDfuUtilPath(root)), { recursive: true }); await writeFile(macDfuUtilPath(root), ''); }
     await mkdir(join(hw, 'tools', 'arm-none-eabi-gcc'), { recursive: true });
     await mkdir(join(root, 'ProffieOS'), { recursive: true });
     await writeFile(join(root, 'ProffieOS', 'ProffieOS.ino'), '//');
@@ -129,26 +131,49 @@ describe('a pinned, checked toolchain', () => {
     // A different board support version is not the pinned one.
     await rename(join(hw, 'hardware', 'stm32l4', CORE_VERSION), join(hw, 'hardware', 'stm32l4', '4.5'));
     st = await toolchainStatus(root);
-    expect(st).toMatchObject({ core: false, dfuUtil: null, versions: { core: '4.5' } });
+    expect(st).toMatchObject({ core: false, versions: { core: '4.5' } });
+    if (process.platform !== 'darwin') expect(st.dfuUtil).toBeNull();
   });
 
-  it('macOS uses the app\'s own dfu-util when it has one; other systems keep the board support\'s', async () => {
+  it("macOS: the setup downloads Arduino's pinned dfu-util for this kind of Mac, never the core's Intel-only one", async () => {
     const root = await mkdtemp(join(tmpdir(), 'hw-tc-'));
-    const own = join(root, 'app', 'mac', 'bin', 'dfu-util');
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
     const as = (p: string) => Object.defineProperty(process, 'platform', { ...platform, value: p });
+    const asset = `dfu-util-0.11-arduino6-darwin_${process.arch === 'arm64' ? 'arm64' : 'amd64'}.tar.gz`;
     try {
       as('darwin');
-      useBundledDfuUtil(own);
-      expect(await findDfuUtil(toolchainPaths(root))).toBeNull(); // not built (a development copy): no core either
-      await mkdir(join(root, 'app', 'mac', 'bin'), { recursive: true });
-      await writeFile(own, '');
-      expect(await findDfuUtil(toolchainPaths(root))).toBe(own);
-      as('win32');
+      // The core's copy is there, and is not used.
+      const core = join(root, 'arduino-data', 'packages', 'proffieboard', 'hardware', 'stm32l4', CORE_VERSION, 'tools', 'macosx');
+      await mkdir(core, { recursive: true });
+      await writeFile(join(core, 'dfu-util'), '');
       expect(await findDfuUtil(toolchainPaths(root))).toBeNull();
+
+      const { sys, downloads } = fakeSys(root, () => false);
+      sys.status = async (r) => { const d = await findDfuUtil(toolchainPaths(r)); return status(r, { dfuUtil: d, proffieOS: true, ready: !!d }); };
+      const tar = vi.fn(async (_cmd: string, args: string[]) => {
+        expect(args).toEqual(['-xzf', join(root, asset), '-C', dirname(dirname(macDfuUtilPath(root)))]);
+        await mkdir(dirname(macDfuUtilPath(root)), { recursive: true });
+        await writeFile(macDfuUtilPath(root), '');
+        return { code: 0, stdout: '', stderr: '', ms: 0 };
+      });
+      sys.run = tar as unknown as ToolchainSys['run'];
+
+      // The real pins: the fake bytes are not Arduino's archive, so nothing is unpacked.
+      await expect(installToolchain(root, () => undefined, sys)).rejects.toThrow('The dfu-util download is not the file Hiltwright expects, so it was not used.');
+      expect(tar).not.toHaveBeenCalled();
+      expect(existsSync(join(root, asset))).toBe(false);
+
+      sys.expected = { ...sys.expected!, macDfuUtil: { [asset]: createHash('sha256').update('zip').digest('hex') } };
+      expect((await installToolchain(root, () => undefined, sys)).ready).toBe(true);
+      expect(downloads).toEqual([`https://downloads.arduino.cc/tools/dfu-util/${asset}`, `https://downloads.arduino.cc/tools/dfu-util/${asset}`]);
+      expect(await findDfuUtil(toolchainPaths(root))).toBe(macDfuUtilPath(root));
+      await installToolchain(root, () => undefined, sys);
+      expect(downloads).toHaveLength(2); // in place: nothing more to download
+
+      as('win32');
+      expect(await findDfuUtil(toolchainPaths(root))).toBeNull(); // Windows keeps the core's, in its windows folder
     } finally {
       Object.defineProperty(process, 'platform', platform);
-      useBundledDfuUtil(null);
     }
   });
 

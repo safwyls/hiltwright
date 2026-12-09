@@ -1,4 +1,5 @@
-// Toolchain manager: arduino-cli, the Proffieboard core (which brings GCC and dfu-util) and a pinned ProffieOS tree.
+// Toolchain manager: arduino-cli, the Proffieboard core (which brings GCC and dfu-util), a pinned ProffieOS tree, and on
+// macOS Arduino's own dfu-util in place of the core's Intel-only one.
 // Everything lives under one directory. HILTWRIGHT_TOOLCHAIN_DIR points at an existing one (the spike cache works).
 // Electron-free so it can be exercised from tests.
 //
@@ -33,6 +34,23 @@ export const CLI_SHA256: Record<string, string> = {
   [`arduino-cli_${CLI_VERSION}_macOS_64bit.tar.gz`]: 'a0ca73f7e599d33a532fb2b1f8af9260541d990a684988bf8208abb42be83ced',
 };
 export const PROFFIEOS_SHA256 = '454f2374960ab517b087cb63b438688bc4b5f4b4f2458335afca398d34938dae';
+/**
+ * macOS: dfu-util as Arduino builds it (github.com/arduino/dfu-util, the one the Arduino IDE installs for its own STM32
+ * boards), one archive per kind of Mac, pinned from Arduino's package index (2026-12-09). The board support's macOS
+ * dfu-util is Intel-only and needs Rosetta on Apple silicon.
+ */
+export const MAC_DFU_UTIL_VERSION = '0.11-arduino6';
+export const MAC_DFU_UTIL_SHA256: Record<string, string> = {
+  [`dfu-util-${MAC_DFU_UTIL_VERSION}-darwin_arm64.tar.gz`]: '25ff88faf26779bae11101d04d1b2449822f27a6c1523f5197f0a295c75ab9f7',
+  [`dfu-util-${MAC_DFU_UTIL_VERSION}-darwin_amd64.tar.gz`]: 'e8d51a8ec8d3709534b6a8cceb7187a1bad3904e80048a013c2ec926843ea774',
+};
+const MAC_DFU_UTIL_BASE = 'https://downloads.arduino.cc/tools/dfu-util/';
+/** The folder in Arduino's archive for this kind of Mac, which also names the archive. */
+const macDfuArch = (arch: string = process.arch) => (arch === 'arm64' ? 'darwin_arm64' : 'darwin_amd64');
+/** Where the setup unpacks Arduino's dfu-util for this kind of Mac. */
+export function macDfuUtilPath(root: string, arch: string = process.arch): string {
+  return join(root, `dfu-util-${MAC_DFU_UTIL_VERSION}`, macDfuArch(arch), 'dfu-util');
+}
 /** Written into the ProffieOS folder after a verified unpack: what the tree is, so its version is read, not assumed. */
 export const SOURCE_STAMP = '.hiltwright-source.json';
 
@@ -269,17 +287,10 @@ async function coreVersions(p: ToolchainPaths): Promise<string[]> {
   try { return (await readdir(join(p.data, 'packages', 'proffieboard', 'hardware', 'stm32l4'))).sort(); } catch { return []; }
 }
 
-/**
- * macOS: the dfu-util the app ships (scripts/mac-dfu-util.sh), the same version as the board support's, built for
- * Apple silicon and Intel. The board support's macOS one is Intel-only and needs Rosetta on Apple silicon.
- */
-let bundledDfuUtil: string | null = null;
-export function useBundledDfuUtil(path: string | null): void { bundledDfuUtil = path; }
-
-/** dfu-util: on macOS the app's own when it has one, else the one in the pinned board support. */
+/** dfu-util: on macOS Arduino's build that the setup downloads (MAC_DFU_UTIL_VERSION), else the board support's. */
 export async function findDfuUtil(p: ToolchainPaths): Promise<string | null> {
-  if (process.platform === 'darwin' && bundledDfuUtil && (await exists(bundledDfuUtil))) return bundledDfuUtil;
-  const cand = join(p.data, 'packages', 'proffieboard', 'hardware', 'stm32l4', CORE_VERSION, 'tools', isWin ? 'windows' : process.platform === 'darwin' ? 'macosx' : 'linux', isWin ? 'dfu-util.exe' : 'dfu-util');
+  if (process.platform === 'darwin') { const mac = macDfuUtilPath(p.root); return (await exists(mac)) ? mac : null; }
+  const cand = join(p.data, 'packages', 'proffieboard', 'hardware', 'stm32l4', CORE_VERSION, 'tools', isWin ? 'windows' : 'linux', isWin ? 'dfu-util.exe' : 'dfu-util');
   return (await exists(cand)) ? cand : null;
 }
 
@@ -404,7 +415,7 @@ export interface ToolchainSys {
   extract: (zip: string, into: string) => Promise<void>;
   status: (root: string) => Promise<ToolchainStatus>;
   /** The files the downloads must be: the pinned hashes unless a test says otherwise. */
-  expected?: { cli: Record<string, string>; proffieOS: string };
+  expected?: { cli: Record<string, string>; proffieOS: string; macDfuUtil?: Record<string, string> };
 }
 const realToolchainSys: ToolchainSys = { run, download, extract: (zip, into) => extractZip(zip, into), status: (root) => toolchainStatus(root) };
 
@@ -418,6 +429,7 @@ export async function installToolchain(root: string, onLine: Progress, sys: Tool
   const toolchainStatus = sys.status;
   const check = () => { if (signal?.aborted) throw new Error(CANCELLED); };
   const pins = sys.expected ?? { cli: CLI_SHA256, proffieOS: PROFFIEOS_SHA256 };
+  const mac = process.platform === 'darwin';
   const p = toolchainPaths(root);
   await mkdir(root, { recursive: true });
   let status = await toolchainStatus(root);
@@ -442,7 +454,8 @@ export async function installToolchain(root: string, onLine: Progress, sys: Tool
   }
 
   status = await toolchainStatus(root);
-  if (!status.core || !status.gcc || !status.dfuUtil) {
+  // On macOS dfu-util comes from Arduino (below), not from the board support.
+  if (!status.core || !status.gcc || (!mac && !status.dfuUtil)) {
     check();
     onLine('updating the board index');
     let r = await run(p.cli, ['core', 'update-index'], { env: cliEnv(p), onLine, timeoutMs: 300000, signal });
@@ -452,6 +465,19 @@ export async function installToolchain(root: string, onLine: Progress, sys: Tool
     r = await run(p.cli, ['core', 'install', `proffieboard:stm32l4@${CORE_VERSION}`], { env: cliEnv(p), onLine, timeoutMs: 1800000, signal });
     check();
     if (r.code !== 0) throw new Error(`core install failed: ${r.stderr || r.stdout}`);
+  }
+
+  if (mac && !status.dfuUtil) {
+    check();
+    const asset = `dfu-util-${MAC_DFU_UTIL_VERSION}-${macDfuArch()}.tar.gz`;
+    const archive = join(root, asset);
+    await verifiedDownload(sys, MAC_DFU_UTIL_BASE + asset, archive, (pins.macDfuUtil ?? MAC_DFU_UTIL_SHA256)[asset] ?? null, 'dfu-util', onLine, signal);
+    check();
+    onLine('extracting dfu-util');
+    const dir = dirname(dirname(macDfuUtilPath(root)));
+    await mkdir(dir, { recursive: true });
+    const r = await run('tar', ['-xzf', archive, '-C', dir], { signal });
+    if (r.code !== 0) throw new Error(`extracting dfu-util failed: ${r.stderr}`);
   }
 
   status = await toolchainStatus(root);
