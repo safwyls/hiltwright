@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { analyzeStyleCode, generateConfig, validateModel, type LookDef, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
 import { newBlade, withKind } from '../src/renderer/src/hardwareModel';
-import { FLASH_BYTES, buildFirmware, configDefines, prepareSketch, propRuleProblems, readCachedBuild, sketchIno, storeCachedBuild, translateErrors } from '../src/main/build';
-import { toolchainPaths, toolchainStatus } from '../src/main/toolchain';
+import { FLASH_BYTES, FQBN, SUFFIX_STEPS, buildFirmware, compileArgs, configDefines, prepareSketch, propRuleProblems, readCachedBuild, sketchIno, storeCachedBuild, translateErrors } from '../src/main/build';
+import { dfuSuffix, hasDfuSuffix } from '../src/main/dfuSuffix';
+import { saberBuildDir } from '../src/main/firmwareColours';
+import { cliEnv, run, toolchainPaths, toolchainStatus } from '../src/main/toolchain';
 import { importPropFile } from '../src/main/customProps';
 
 const root = process.env.HILTWRIGHT_TOOLCHAIN_DIR;
@@ -175,6 +177,17 @@ describe('the sketch .ino and the build cache', () => {
   });
 });
 
+describe('compile arguments', () => {
+  it('swap both of the board support\'s dfu-suffix steps for a no-op only when asked (macOS)', () => {
+    const plain = compileArgs('fqbn', 'b', 's', false);
+    expect(plain).toEqual(['compile', '--fqbn', 'fqbn', '--build-path', 'b', '--warnings', 'none', '--format', 'json', 's']);
+    const mac = compileArgs('fqbn', 'b', 's', true);
+    expect(mac.at(-1)).toBe('s');
+    for (const step of SUFFIX_STEPS) expect(mac).toContain(`${step}=/usr/bin/true`);
+    expect(mac.filter((a) => a === '--build-property')).toHaveLength(SUFFIX_STEPS.length);
+  });
+});
+
 describe.skipIf(!root)('buildFirmware with a real toolchain', () => {
   it('reports the toolchain as ready', async () => {
     const s = await toolchainStatus(root!);
@@ -188,12 +201,44 @@ describe.skipIf(!root)('buildFirmware with a real toolchain', () => {
     expect(r.ok).toBe(true);
     expect(r.manifest?.presets[1].looks).toEqual(['ember', 'hw_accent', 'hw_accent']);
     expect(r.dfuPath).toMatch(/\.dfu$/);
+    // The firmware file ends in a valid DFU suffix. On macOS Hiltwright added it, which shows the board support's own
+    // Intel-only dfu-suffix did not run (had it run, the file would already have had one and nothing would be added).
+    expect(hasDfuSuffix(await readFile(r.dfuPath!))).toBe(true);
+    expect(lines.includes('added the DFU suffix to the firmware file')).toBe(process.platform === 'darwin');
     expect(r.textBytes).toBeGreaterThan(150000);
     expect(r.flashPct).toBeLessThan(100);
     console.log(`build ${r.ms} ms, .text ${r.textBytes} bytes, ${r.flashPct}% of ${r.flashBytes}`);
     // Second build hits the cache.
     const again = await buildFirmware({ toolchainRoot: root!, saberId: 'test-hote2', model: hote2 });
     expect(again.cached).toBe(true);
+  });
+});
+
+// Run by the macOS CI job after it puts the universal dfu-util tools into the board support's tools/macosx
+// (HILTWRIGHT_CORE_SUFFIX_TEST): a compile with the board support's own dfu-suffix steps, as the Arduino IDE and
+// arduino-cli run them, before offering those tools to the board support itself. Runs anywhere with a real toolchain.
+describe.skipIf(!root || !process.env.HILTWRIGHT_CORE_SUFFIX_TEST)('the board support\'s own dfu-suffix step', () => {
+  it('runs, and writes the same suffix Hiltwright writes', async () => {
+    const buildRoot = await mkdtemp(join(tmpdir(), 'hw-core-suffix-'));
+    try {
+      // Hiltwright's own build first: it prepares the sketch, and on macOS adds the suffix itself.
+      const ours = await buildFirmware({ toolchainRoot: root!, buildRoot, saberId: 'core-suffix', model: hote2, force: true });
+      expect(ours.ok).toBe(true);
+      // The same sketch compiled with the board support's suffix steps left in.
+      const p = toolchainPaths(root!);
+      const out = join(buildRoot, 'core-build');
+      const r = await run(p.cli, compileArgs(FQBN.V2, out, join(saberBuildDir(buildRoot, 'core-suffix'), 'ProffieOS'), false), { env: cliEnv(p), timeoutMs: 20 * 60 * 1000 });
+      if (r.code !== 0) console.log(r.stdout.slice(-4000), r.stderr.slice(-4000));
+      expect(r.code).toBe(0);
+      const core = await readFile(join(out, 'ProffieOS.ino.dfu'));
+      // Only the board support's dfu-suffix could have put a suffix on this file.
+      expect(hasDfuSuffix(core)).toBe(true);
+      expect(core.subarray(core.length - 16).equals(dfuSuffix(core.subarray(0, core.length - 16)))).toBe(true);
+      const same = core.equals(await readFile(ours.dfuPath!));
+      console.log(`board support's dfu-suffix: ${core.length} bytes, suffix ${core.subarray(core.length - 16).toString('hex')}; whole file the same as Hiltwright's build: ${same}`);
+    } finally {
+      await rm(buildRoot, { recursive: true, force: true });
+    }
   });
 });
 

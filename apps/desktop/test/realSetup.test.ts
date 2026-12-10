@@ -1,11 +1,11 @@
-// The real first-time setup, downloads and all: arduino-cli, the Proffieboard core with its compiler and dfu-util, and
-// ProffieOS, into the folder HILTWRIGHT_REAL_SETUP names. Skipped unless that is set: it downloads about 360 MB and
+// The real first-time setup, downloads and all: arduino-cli, the Proffieboard core with its compiler and dfu-util,
+// ProffieOS, and on macOS Arduino's dfu-util, into the folder HILTWRIGHT_REAL_SETUP names. Skipped unless that is set: it downloads about 360 MB and
 // takes several minutes. The macOS workflow runs it on a Mac, then points HILTWRIGHT_TOOLCHAIN_DIR at the same folder
 // so the real-compile tests in build.test.ts build firmware there.
 
 import { mkdir } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { installToolchain, run, toolchainPaths, toolchainStatus, findDfuUtil, folderOpenToOthers, lockFolder } from '../src/main/toolchain';
+import { installToolchain, run, toolchainPaths, toolchainStatus, findDfuUtil, folderOpenToOthers, lockFolder, macDfuUtilPath } from '../src/main/toolchain';
 
 const dir = process.env.HILTWRIGHT_REAL_SETUP;
 
@@ -38,6 +38,14 @@ describe.skipIf(!dir)('the real toolchain setup', () => {
     const version = await run(dfuUtil!, ['--version'], { timeoutMs: 20000 });
     console.log(`[setup] dfu-util --version: exit ${version.code}: ${(version.stdout + version.stderr).split('\n')[0]}`);
     expect(version.code).toBe(0);
+    if (process.platform === 'darwin') {
+      // Arduino's build, made for this kind of Mac: no Rosetta on Apple silicon.
+      expect(dfuUtil).toBe(macDfuUtilPath(dir!));
+      expect(version.stdout + version.stderr).toMatch(/dfu-util 0\.11-arduino6/);
+      const archs = await run('lipo', ['-archs', dfuUtil!], { timeoutMs: 20000 });
+      console.log(`[setup] dfu-util is built for: ${archs.stdout.trim()}`);
+      expect(archs.stdout.trim()).toBe(process.arch === 'arm64' ? 'arm64' : 'x86_64');
+    }
     // With no board attached, a listing still has to run and find nothing, not fail to start.
     const list = await run(dfuUtil!, ['-l'], { timeoutMs: 20000 });
     console.log(`[setup] dfu-util -l: exit ${list.code}`);

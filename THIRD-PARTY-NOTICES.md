@@ -37,9 +37,10 @@ Hiltwright does not ship these. The first-run toolchain install and the driver s
 
 ### dfu-util
 
-- Comes with the Proffieboard core's tools folder; Hiltwright locates it there.
+- Windows: comes with the Proffieboard core's tools folder; Hiltwright locates it there.
+- macOS: the core's copy is built for Intel Macs only, so the first-run install downloads Arduino's build instead (dfu-util 0.11-arduino6, with libusb 1.0.30 built in), for Apple silicon or Intel, from https://downloads.arduino.cc/tools/dfu-util/, checked against a pinned SHA-256. Arduino's build scripts and patches: https://github.com/arduino/dfu-util.
 - Source: https://sourceforge.net/p/dfu-util/dfu-util/ (git repository; project page https://dfu-util.sourceforge.net/).
-- Licence: GPL version 2 (https://dfu-util.sourceforge.net/). Hiltwright does not distribute it: it arrives with the Proffieboard core, and Hiltwright runs it as a separate program.
+- Licence: GPL version 2 (https://dfu-util.sourceforge.net/); libusb is LGPL-2.1-or-later. Hiltwright does not distribute it: it arrives with the Proffieboard core or from Arduino, and Hiltwright runs it as a separate program.
 
 ### Windows bootloader driver installer (`proffie-dfu-setup.exe`)
 

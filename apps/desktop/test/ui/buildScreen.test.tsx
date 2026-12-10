@@ -154,6 +154,25 @@ describe('the compiler step', () => {
     expect(p.api.toolchain.install).toHaveBeenCalledTimes(1);
   });
 
+  it("on a Mac set up before Arduino's dfu-util, offers only that small download", async () => {
+    const p = page({ api: { status: toolchain({ ready: false, dfuUtil: null }) } });
+    p.api.platform = 'darwin';
+    await advance(100);
+    expect(text()).toContain("Arduino's own dfu-util");
+    expect(text()).toContain('under 1 MB');
+    expect(text()).not.toContain('about 360 MB');
+    expect(text()).not.toContain('about 1.9 GB');
+    await press(btn(/Download and install/));
+    expect(p.api.toolchain.install).toHaveBeenCalledTimes(1);
+  });
+
+  it('on Windows, a missing dfu-util is the whole download (it comes with the board support)', async () => {
+    page({ api: { status: toolchain({ ready: false, dfuUtil: null }) } });
+    await advance(100);
+    expect(text()).toContain('about 360 MB');
+    expect(text()).not.toContain('under 1 MB');
+  });
+
   it('says the free space is unknown when it is', async () => {
     page({ api: { status: noToolchain({ freeBytes: null }) } });
     await advance(100);

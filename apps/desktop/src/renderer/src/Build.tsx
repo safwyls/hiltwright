@@ -329,6 +329,8 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
       ? `Hiltwright could not check who can change the compiler folder, ${tool.root}, so it runs nothing from it. Repair makes it changeable only by administrators and your account; Windows may ask for approval.`
       : `Other Windows users on this computer could change the compiler Hiltwright uses, in ${tool?.root ?? ''}, so it runs nothing from it. Repair makes it changeable only by administrators and your account; Windows may ask for approval.`;
 
+  // A Mac set up before Hiltwright fetched Arduino's dfu-util: everything else is in place, so only that is downloaded.
+  const onlyMacDfuUtil = !!tool && api().platform === 'darwin' && tool.cli && tool.core && tool.gcc && tool.proffieOS && !tool.dfuUtil;
   const toolStep = (now: boolean) => (
     <div className={`stepc ${tool?.ready ? 'done' : now ? 'now' : ''}`} data-tour="build-compiler">
       <div className="head"><span className="nbox">{tool?.ready ? <Icon name="check" /> : 2}</span><b>Compiler</b><span className="what">{tool?.ready ? `ProffieOS ${tool.proffieOSVersion ?? ''} ready` : installing ? `installing, ${installStarted ? Math.round((Date.now() - installStarted) / 1000) : 0} s` : tool ? 'one-time download' : toolError ? 'not checked' : 'checking'}</span></div>
@@ -345,10 +347,12 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
       )}
       {tool && !tool.ready && !installing && (
         <>
-          <span className="hint">Building firmware needs the ProffieOS sources, the Arduino command line and the ARM compiler. Hiltwright downloads them once into its own folder and touches nothing else.</span>
+          {onlyMacDfuUtil
+            ? <span className="hint">Hiltwright now installs firmware on a Mac with Arduino&rsquo;s own dfu-util, made for Apple silicon and Intel, so the compiler folder needs one small download. Everything else in the folder stays as it is.</span>
+            : <span className="hint">Building firmware needs the ProffieOS sources, the Arduino command line and the ARM compiler. Hiltwright downloads them once into its own folder and touches nothing else.</span>}
           <div>
-            <div className="kv"><span>Download</span><span>about 360 MB</span></div>
-            <div className="kv"><span>On disk</span><span>about 1.9 GB</span></div>
+            <div className="kv"><span>Download</span><span>{onlyMacDfuUtil ? 'under 1 MB' : 'about 360 MB'}</span></div>
+            {!onlyMacDfuUtil && <div className="kv"><span>On disk</span><span>about 1.9 GB</span></div>}
             <div className="kv"><span>Free space</span><span>{tool.freeBytes != null ? fmtGB(tool.freeBytes) : 'unknown'}</span></div>
             <div className="kv"><span>Folder</span><span title={tool.root}>{tool.root}</span></div>
           </div>
