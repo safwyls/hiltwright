@@ -405,7 +405,7 @@ function KnobControl({ knob, value, lit, onChange }: { knob: Knob; value: number
           <span className="small nowrap">{knob.label}</span>
           <input type="color" value={shown} aria-label={knob.label} onChange={(e) => onChange(e.target.value)} />
         </label>
-        <span className="litchip" title={chip.title} aria-label={`${knob.label}: on the blade ${chip.colour}${chip.share ? `, ${chip.share === 'full' ? 'full strength' : chip.share}` : ''}`}>
+        <span className="litchip dark" title={chip.title} aria-label={`${knob.label}: on the blade ${chip.colour}${chip.share ? `, ${chip.share === 'full' ? 'full strength' : chip.share}` : ''}`}>
           <span className="litbar" style={{ ['--c' as string]: chip.colour }} /><span className="nowrap">On the blade</span>
           {chip.share !== undefined && <span className="litshare">{chip.share}</span>}
         </span>

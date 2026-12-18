@@ -1,7 +1,7 @@
 // Themes: the list is well formed, every theme has its block of tokens in styles.css (and no block is an orphan),
 // and the saved choice survives a round trip and falls back to the default when it cannot be used.
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,72 @@ describe('the tokens in styles.css', () => {
       const start = css.indexOf(`:root[data-theme="${id}"]{`);
       const block = css.slice(start, css.indexOf('\n}', start));
       for (const token of must) expect(block.includes(`${token}:`), `${id} ${token}`).toBe(true);
+    }
+  });
+});
+
+// The well colour is near black in every theme, pale ones included, so text on it must come from a dark set of
+// tokens. The pale themes swap that set in for the recess classes (.dark, .well and so on); anything else painted
+// with the well colour has to be one of them, or carry one, or its text is the page's dark ink on black.
+describe('text on the well colour', () => {
+  const recess = themesCss.match(/^:root:is\(([^)]+)\) :is\(([^)]+)\)\{([^}]+)\}/m)!;
+  const pale = [...recess[1].matchAll(/data-theme="([^"]+)"/g)].map((m) => m[1]);
+  const recessClasses = recess[2].split(',').map((c) => c.trim().replace(/^\./, ''));
+  const hasRecess = (classes: string) => classes.split(/\s+/).some((c) => recessClasses.includes(c));
+  const sources = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'))
+    .map((f) => ({ file: f, lines: readFileSync(join(dir, f), 'utf8').split(/\r?\n/) }));
+
+  const token = (block: string, name: string) => block.match(new RegExp(`${name}:(#[0-9a-f]{3,6})\\b`))?.[1];
+  const themeBlock = (id: string) => {
+    if (id === DEFAULT_THEME) return base.slice(base.search(/^:root\{/m), base.indexOf('\n}', base.search(/^:root\{/m)));
+    const start = css.indexOf(`:root[data-theme="${id}"]{`);
+    return css.slice(start, css.indexOf('\n}', start));
+  };
+  const luminance = (hex: string) => {
+    const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1);
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+  it('finds the pale themes and their recess classes', () => {
+    expect(pale.length).toBeGreaterThan(0);
+    expect(recessClasses).toContain('dark');
+    for (const id of pale) expect(THEMES.some((t) => t.id === id), id).toBe(true);
+  });
+
+  it('is readable in every theme: text, dim and mute against the well', () => {
+    for (const t of THEMES) {
+      const own = themeBlock(t.id);
+      const well = token(own, '--well')!;
+      expect(well, `${t.id} --well`).toBeDefined();
+      for (const name of ['--text', '--dim', '--mute']) {
+        const ink = pale.includes(t.id) ? token(recess[3], name) : token(own, name);
+        expect(ink, `${t.id} ${name}`).toBeDefined();
+        expect(contrast(ink!, well), `${t.id} ${name} ${ink} on ${well}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('marks every class with a well background as a dark recess wherever it is used', () => {
+    const classes = [...base.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([a-z][\w-]*)\{[^}]*background:var\(--well\)/g)].map((m) => m[1]);
+    expect(classes).toContain('litchip');
+    for (const cls of classes.filter((c) => !recessClasses.includes(c))) {
+      const word = new RegExp(`(?<![\\w-])${cls}(?![\\w-])`);
+      const uses = sources.flatMap((s) => s.lines.flatMap((line, i) =>
+        [...line.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].map((m) => m[1] ?? m[2]).filter((c) => word.test(c)).map((c) => ({ at: `${s.file}:${i + 1}`, classes: c }))));
+      expect(uses.length, `.${cls} is used somewhere`).toBeGreaterThan(0);
+      for (const u of uses) expect(hasRecess(u.classes), `${u.at} className="${u.classes}" needs one of ${recessClasses.join(', ')}`).toBe(true);
+    }
+  });
+
+  it('marks every element given a well background inline as a dark recess', () => {
+    for (const s of sources) {
+      s.lines.forEach((line, i) => {
+        if (!/background: 'var\(--well\)'/.test(line)) return;
+        const classes = line.match(/className="([^"]*)"/)?.[1] ?? '';
+        expect(hasRecess(classes), `${s.file}:${i + 1} needs one of ${recessClasses.join(', ')}`).toBe(true);
+      });
     }
   });
 });
