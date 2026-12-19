@@ -39,7 +39,7 @@ Early adopters with a Proffieboard V2.2 or V3 saber, on Windows 10 or 11, or mac
 
 ## The macOS build
 
-The disk images are attached: `Hiltwright-{{version}}-mac-arm64.dmg` for Macs with Apple silicon, and `Hiltwright-{{version}}-mac-x64.dmg` for Intel Macs. The Mac app doesn't update itself yet, so drag the new one to Applications over the old one. It isn't signed with an Apple certificate, so the first time macOS asks before it opens the app: open System Settings, Privacy & Security, and press **Open Anyway**. If macOS says the app is damaged, `xattr -dr com.apple.quarantine /Applications/Hiltwright.app` in Terminal removes the mark macOS puts on downloads.
+The disk images are attached: `Hiltwright-{{version}}-mac-arm64.dmg` for Macs with Apple silicon, and `Hiltwright-{{version}}-mac-x64.dmg` for Intel Macs. The Mac app doesn't update itself yet, so drag the new one to Applications over the old one. It isn't signed with an Apple certificate, so macOS refuses to open the app the first time, and may say the app is damaged. The app is fine: the install guide says how to allow it, in section 9: https://github.com/safwyls/hiltwright/blob/v{{version}}/docs/install-guide.md#9-on-a-mac
 
 ## Install
 
