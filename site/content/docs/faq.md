@@ -38,7 +38,7 @@ Versions from 0.2.0-beta.3 on also look for a newer Hiltwright: a little after t
 
 ## Does it work on Mac or Linux?
 
-Yes to Mac, no to Linux. Each release carries a disk image for Apple silicon and one for Intel, on macOS 13 or later, and the Mac app does everything the Windows one does, from the toolchain setup to installing firmware to a saber, with the six free sound fonts included. The one difference is that the Mac app doesn't update itself yet, so a newer version is a new disk image from the [download page](../download.html). The Mac app isn't signed either, so macOS asks before opening the app (the release notes say how).
+Yes to Mac, no to Linux. Each release carries a disk image for Apple silicon and one for Intel, on macOS 13 or later, and the Mac app does everything the Windows one does, from the toolchain setup to installing firmware to a saber, with the six free sound fonts included. The one difference is that the Mac app doesn't update itself yet, so a newer version is a new disk image from the [download page](../download.html). The Mac app isn't signed either, so macOS refuses to open the app the first time (the [install guide](install.html#9-on-a-mac) says how to allow it).
 
 ## Windows warns me about the installer. Is that normal?
 

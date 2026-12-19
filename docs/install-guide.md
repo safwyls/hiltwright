@@ -2,6 +2,8 @@
 
 Hiltwright isn't signed yet, so Windows will warn you along the way. This guide takes you from the download to your first firmware install.
 
+On a Mac? Start at [section 9](#9-on-a-mac), which covers the macOS warning.
+
 ## Before you start
 
 You need:
@@ -127,6 +129,29 @@ The browser warning and the **Unblock** step in section 2 are only for installer
 
 ## 9 On a Mac
 
-This guide is for Windows. The Mac disk images (Apple silicon and Intel) are on the same release and the [download page](https://www.hiltwright.com/download.html), and the release notes say how to open the app the first time, since macOS asks before it opens an unsigned app.
+The Mac app isn't signed with an Apple certificate, so macOS refuses to open the app the first time. The download is fine, and you only have to allow the app once.
+
+You need macOS 13 or later, on a Mac with Apple silicon or an Intel chip.
+
+**Download.** The disk images are on the same release as the Windows installer, and on the [download page](https://www.hiltwright.com/download.html): `Hiltwright-<version>-mac-arm64.dmg` for Apple silicon, and `Hiltwright-<version>-mac-x64.dmg` for Intel. Not sure which? Apple menu, About This Mac: a "Chip" line means Apple silicon, a "Processor" line means Intel.
+
+**Open Hiltwright the first time.**
+
+1. Open the disk image and drag Hiltwright to Applications.
+2. Open Hiltwright from Applications. macOS shows a warning and won't open the app. Choose **Done**, not **Move to Trash**.
+3. Open **System Settings**, choose **Privacy & Security**, and scroll down to the line about Hiltwright being blocked.
+4. Press **Open Anyway**, and confirm when macOS asks.
+
+After that, Hiltwright opens like any other app.
+
+**If macOS says the app is damaged, or there's no Open Anyway button.** The app is intact, macOS shows that message for the mark it puts on downloads. Open Terminal (in Applications, Utilities), run this, then open Hiltwright again:
+
+```
+xattr -dr com.apple.quarantine /Applications/Hiltwright.app
+```
+
+**The rest of this guide.** The one-time setup download (section 4) is the same on a Mac. A Mac needs no bootloader driver, so skip section 5. The Mac app doesn't update itself yet (section 7): for a newer version, download the new disk image, drag it to Applications over the old one, and allow it again as above. Your sabers, styles, fonts and backups are kept.
+
+If Hiltwright still won't open, tell us (section 8), and say which disk image you downloaded and your macOS version.
 
 The source for each version is linked from its release notes, at the end.
