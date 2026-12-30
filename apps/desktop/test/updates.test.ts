@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  CHECK_EVERY_MS, FIRST_CHECK_MS, NETWORK_NOTE, SHARED_STAGING_ID, WORK_CHANNELS, actionLabel, actionsFor, checksOnStart, chipText, initialState, isOffline, nextCheckIn,
+  CHECK_EVERY_MS, FIRST_CHECK_MS, SHARED_STAGING_ID, WORK_CHANNELS, actionLabel, actionsFor, checksOnStart, chipText, initialState, isOffline, networkNote, nextCheckIn,
   nextState, plainReason, pretendState, restartRefusal, statusText, type UpdateState,
 } from '../src/shared/updates';
 import { Updates, WorkCounter, configure, isBetaVersion, pickAutoUpdater, readBetaUpdates, saveBetaUpdates, type UpdaterLike, type UpdatesSys } from '../src/main/updates';
@@ -115,8 +115,8 @@ describe('the update states', () => {
   });
 
   it('says plainly what a check sends', () => {
-    expect(NETWORK_NOTE).toMatch(/sends nothing about your sabers or you/);
-    expect(NETWORK_NOTE).not.toMatch(/—/);
+    expect(networkNote(false)).toMatch(/sends nothing about your sabers or you/);
+    expect(networkNote(false)).not.toMatch(/—/);
   });
 
   it('the development aid pretends each state', () => {

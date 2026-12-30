@@ -3,6 +3,9 @@
 
 export const SOURCE_REPO = 'https://github.com/safwyls/hiltwright';
 
+/** The site's download page, with the newest full release for each system. */
+export const DOWNLOAD_PAGE = 'https://www.hiltwright.com/download.html';
+
 export const LICENCE_NAME = 'GPL-3.0-or-later';
 
 export const STYLE_STATEMENT = "Hiltwright's own styles were composed from ProffieOS building blocks, taking ideas only from public style descriptions.";

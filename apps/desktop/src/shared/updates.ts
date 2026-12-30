@@ -3,6 +3,11 @@
 // Main asks GitHub's release list (through electron-updater, main/updates.ts) whether a newer Hiltwright exists. It
 // never downloads by itself and never installs by itself: the owner presses Download, then Restart to update. A
 // restart is refused while anything that must not be cut short is running (restartRefusal below).
+//
+// On a Mac the same check is made (main/macReleases.ts), but the owner puts the new version in place by hand: macOS
+// lets only a signed app update itself, and Hiltwright is not signed. The button opens the download page instead.
+
+import { DOWNLOAD_PAGE, SOURCE_REPO } from './about';
 
 /** How long after the app starts the first check is made, when the owner leaves checking on. */
 export const FIRST_CHECK_MS = 60 * 1000;
@@ -46,10 +51,35 @@ export interface UpdateState {
   checkedAt: string | null;
   /** The check now running was asked for by the owner (Check now), so its result is shown even if it fails. */
   asked: boolean;
+  /** This copy cannot update itself (a Mac): a newer version is got from the download page, by hand. */
+  byHand: boolean;
 }
 
-export function initialState(current: string, packaged: boolean): UpdateState {
-  return { phase: packaged ? 'idle' : 'off', current, version: null, percent: 0, error: null, failedAt: null, checkedAt: null, asked: false };
+export function initialState(current: string, packaged: boolean, byHand = false): UpdateState {
+  return { phase: packaged ? 'idle' : 'off', current, version: null, percent: 0, error: null, failedAt: null, checkedAt: null, asked: false, byHand };
+}
+
+/** A release's version as numbers to compare: a full release counts above its own betas. Null for anything else. */
+function versionParts(version: string): number[] | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/.exec(version);
+  return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];
+}
+
+/** Whether release `a` is newer than `b`. A version that is not a release's is never newer, nor older. */
+export function isNewer(a: string, b: string): boolean {
+  const [x, y] = [versionParts(a), versionParts(b)];
+  if (!x || !y) return false;
+  const at = x.findIndex((n, i) => n !== y[i]);
+  return at >= 0 && x[at] > y[at];
+}
+
+/**
+ * Where a version is got by hand: the site's download page, which always has the newest full release, or for a beta,
+ * which that page does not have, its own page on GitHub. Null for a version that is not a release's.
+ */
+export function downloadPage(version: string): string | null {
+  const v = versionParts(version);
+  return v && (v[3] === Infinity ? DOWNLOAD_PAGE : `${SOURCE_REPO}/releases/tag/v${version}`);
 }
 
 export type UpdateEvent =
@@ -79,6 +109,7 @@ export function nextState(s: UpdateState, e: UpdateEvent): UpdateState {
       if (s.phase !== 'checking') return s;
       return { ...s, phase: 'available', version: e.version, percent: 0, checkedAt: e.at, asked: false };
     case 'download':
+      if (s.byHand) return s;
       if (s.phase !== 'available' && !(s.phase === 'failed' && s.failedAt === 'download')) return s;
       return { ...s, phase: 'downloading', percent: 0, error: null, failedAt: null };
     case 'progress':
@@ -124,7 +155,7 @@ export function plainReason(message: string): string {
   if (/ERR_UPDATER_INVALID_RELEASE_FEED|Cannot parse releases feed/i.test(m)) return "GitHub's list of releases could not be read.";
   if (/sha512 checksum mismatch|checksum/i.test(m)) return 'the downloaded file did not match its checksum, so it was thrown away.';
   if (/ENOSPC/i.test(m)) return 'there is not enough free disk space.';
-  if (/HttpError: 403|status(?:Code)? 403|rate limit/i.test(m)) return 'GitHub refused the request for now. Try again later.';
+  if (/HttpError: (?:403|429)|status(?:Code)? 403|rate limit/i.test(m)) return 'GitHub refused the request for now. Try again later.';
   if (/HttpError: 404|status(?:Code)? 404/i.test(m)) return 'the file was not found on GitHub.';
   if (/HttpError: 5\d\d|status(?:Code)? 5\d\d/i.test(m)) return 'GitHub had a problem answering. Try again later.';
   if (/app-update\.yml/i.test(m)) return 'this copy of Hiltwright was not built with update information.';
@@ -173,15 +204,15 @@ export const WORK_CHANNELS: Readonly<Record<string, WorkKind>> = {
   'sd:eject': 'share',
 };
 
-/** What the owner can press. */
-export type UpdateAction = 'check' | 'download' | 'restart';
+/** What the owner can press. 'page' opens the download page, on a Mac. */
+export type UpdateAction = 'check' | 'download' | 'restart' | 'page';
 
 /** The buttons for a state: the main one first. */
 export function actionsFor(s: UpdateState): UpdateAction[] {
   switch (s.phase) {
     case 'off': case 'checking': case 'downloading': return [];
     case 'idle': case 'latest': case 'offline': return ['check'];
-    case 'available': return ['download', 'check'];
+    case 'available': return [s.byHand ? 'page' : 'download', 'check'];
     case 'ready': return ['restart'];
     case 'failed': return s.failedAt === 'download' ? ['download', 'check'] : s.failedAt === 'install' ? ['restart'] : ['check'];
   }
@@ -190,8 +221,8 @@ export function actionsFor(s: UpdateState): UpdateAction[] {
 /** The words for the result of the last check or step, as shown beside the setting on the About page. */
 export function statusText(s: UpdateState): string {
   switch (s.phase) {
-    // A development run, or a system whose builds are not published as releases yet (the macOS test build).
-    case 'off': return 'Updates are checked only in the installed Windows app.';
+    // A development run, or a system with no releases of its own (Linux).
+    case 'off': return 'Updates are checked only in the installed app.';
     case 'idle': return 'Not checked yet.';
     case 'checking': return 'Checking for a newer version…';
     case 'latest': return 'You have the latest version.';
@@ -220,6 +251,7 @@ export function chipText(s: UpdateState): string | null {
 /** The label of each button. */
 export function actionLabel(a: UpdateAction, s: UpdateState): string {
   if (a === 'check') return 'Check now';
+  if (a === 'page') return 'Open the download page';
   if (a === 'download') return s.phase === 'failed' ? 'Try the download again' : `Download version ${s.version}`;
   return 'Restart to update';
 }
@@ -236,15 +268,15 @@ export function nextCheckIn(opts: { on: boolean; phase: UpdatePhase; checkedBefo
 }
 
 /**
- * Dev aid: HILTWRIGHT_UPDATE_STATE=available | downloading:<percent> | ready | failed | latest | offline puts the
- * About page and the sidebar into that state, so it can be photographed. Development runs only (main/devEnv.ts).
+ * Dev aid: HILTWRIGHT_UPDATE_STATE=available | available:mac | downloading:<percent> | ready | failed | latest | offline
+ * puts the About page and the sidebar into that state, so it can be photographed. Development runs only (main/devEnv.ts).
  */
 export function pretendState(spec: string, current: string): UpdateState | null {
   const [what, arg] = spec.trim().toLowerCase().split(':');
   const base: UpdateState = { ...initialState(current, true), checkedAt: new Date().toISOString() };
   const newer = '0.2.0-beta.2';
   switch (what) {
-    case 'available': return { ...base, phase: 'available', version: newer };
+    case 'available': return { ...base, phase: 'available', version: newer, byHand: arg === 'mac' };
     case 'downloading': return { ...base, phase: 'downloading', version: newer, percent: Math.max(0, Math.min(100, Number(arg ?? 42) || 0)) };
     case 'ready': return { ...base, phase: 'ready', version: newer, percent: 100 };
     case 'failed': return { ...base, phase: 'failed', failedAt: 'check', error: plainReason('net::ERR_HTTP_RESPONSE_CODE_FAILURE HttpError: 503') };
@@ -254,8 +286,13 @@ export function pretendState(spec: string, current: string): UpdateState | null 
   }
 }
 
-/** Said beside the setting: what a check sends, and what it does not. */
-export const NETWORK_NOTE = "A check asks GitHub for Hiltwright's list of releases. The check sends nothing about your sabers or you; GitHub sees your internet address, as with any web page. A new version is downloaded only when you press Download.";
+/** Said beside the setting: what a check sends, what it does not, and that nothing is downloaded by itself. */
+export function networkNote(byHand: boolean): string {
+  return `A check asks GitHub for Hiltwright's list of releases. The check sends nothing about your sabers or you; GitHub sees your internet address, as with any web page. ${byHand ? 'Hiltwright never downloads a new version by itself: you get one from the download page.' : 'A new version is downloaded only when you press Download.'}`;
+}
+
+/** What to do with a version got by hand, said under the button that opens its page. */
+export const BY_HAND_NOTE = 'The page opens in your browser. Download the new version, quit Hiltwright, and drag the new app to Applications over the old one. macOS asks you to allow the new app the first time, as it did for this one. Your sabers, styles and fonts are kept.';
 
 /**
  * electron-updater sends a random ID of its own (kept in the data folder as .updaterId) with every request, for

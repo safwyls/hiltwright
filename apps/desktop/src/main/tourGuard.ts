@@ -44,8 +44,9 @@ export const TOUR_BLOCKED: ReadonlySet<string> = new Set([
   'support:save',
   // A draft written or cleared during the tour would be the tour's own edits offered back as the owner's after a crash.
   'drafts:put', 'drafts:clear',
-  // In-app updates: a check (answered quietly with the state as it is), a download and a restart to update.
-  'updates:check', 'updates:download', 'updates:install',
+  // In-app updates: a check (answered quietly with the state as it is), a download, the download page and a restart to
+  // update.
+  'updates:check', 'updates:download', 'updates:openPage', 'updates:install',
   // Whether betas are offered is a saved setting.
   'updates:setBeta',
   // The theme is a saved setting.

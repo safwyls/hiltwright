@@ -600,6 +600,8 @@ export interface HiltwrightApi {
     check(asked: boolean): Promise<UpdateState>;
     /** Download the newer version found. Progress arrives through onChange. */
     download(): Promise<UpdateState>;
+    /** On a Mac, which cannot update itself: open the page the newer version is downloaded from, in the browser. */
+    openPage(): Promise<{ ok: boolean; text: string }>;
     /** Close and run the downloaded installer. Refused, with what to wait for, while a job or card sharing is running. */
     install(facts: BusyFacts): Promise<{ ok: boolean; text: string }>;
     /** Whether betas are offered as well as full releases (Settings). */

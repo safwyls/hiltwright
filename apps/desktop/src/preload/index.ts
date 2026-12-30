@@ -185,6 +185,7 @@ const api: HiltwrightApi = {
     state: () => ipcRenderer.invoke('updates:state'),
     check: (asked) => ipcRenderer.invoke('updates:check', asked),
     download: () => ipcRenderer.invoke('updates:download'),
+    openPage: () => ipcRenderer.invoke('updates:openPage'),
     install: (facts) => ipcRenderer.invoke('updates:install', facts),
     beta: () => ipcRenderer.invoke('updates:beta'),
     setBeta: (on) => ipcRenderer.invoke('updates:setBeta', on),

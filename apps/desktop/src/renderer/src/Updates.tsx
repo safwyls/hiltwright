@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { workNow } from './work';
-import { CHECK_ON_START_KEY, NETWORK_NOTE, actionLabel, actionsFor, checksOnStart, chipText, initialState, nextCheckIn, statusText, type UpdateAction, type UpdateState } from '../../shared/updates';
+import { BY_HAND_NOTE, CHECK_ON_START_KEY, actionLabel, actionsFor, checksOnStart, chipText, initialState, networkNote, nextCheckIn, statusText, type UpdateAction, type UpdateState } from '../../shared/updates';
 
 export interface UpdatesView {
   state: UpdateState;
@@ -13,7 +13,7 @@ export interface UpdatesView {
   auto: boolean;
   setAuto(on: boolean): void;
   run(a: UpdateAction): void;
-  /** Why the last Restart to update was refused, as a plain sentence. */
+  /** Why the last Restart to update was refused, or the download page did not open, as a plain sentence. */
   refused: string | null;
 }
 
@@ -50,31 +50,33 @@ export function useUpdates(opts: { tourOn: boolean; cardShared: boolean; beforeR
     setAutoNow(on);
     try { localStorage.setItem(CHECK_ON_START_KEY, on ? '1' : '0'); } catch { /* private mode */ }
   };
+  const settle = (done: Promise<{ ok: boolean; text: string }>) => void done.then((r) => { if (!r.ok) setRefused(r.text); }, (err) => setRefused(String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')));
   const run = (a: UpdateAction) => {
     if (!api || optsRef.current.tourOn) return;
     setRefused(null);
     if (a === 'check') { void api.check(true).then(setState, () => undefined); return; }
     if (a === 'download') { void api.download().then(setState, () => undefined); return; }
-    optsRef.current.beforeRestart(() => {
-      void api.install({ work: workNow(), cardShared: optsRef.current.cardShared }).then((r) => { if (!r.ok) setRefused(r.text); }, (err) => setRefused(String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')));
-    });
+    if (a === 'page') { settle(api.openPage()); return; }
+    optsRef.current.beforeRestart(() => settle(api.install({ work: workNow(), cardShared: optsRef.current.cardShared })));
   };
   return { state, auto, setAuto, run, refused };
 }
 
 /**
- * Beside the version in the sidebar: shown only when there is something to press. A version found downloads, and one
- * downloaded restarts to update, from the chip itself (with the same checks as on About). While it downloads, after
- * a failure, or when a restart was refused (a build running, say), it opens the About page, which says why.
+ * Beside the version in the sidebar: shown only when there is something to press. A version found downloads (on a Mac,
+ * its download page opens), and one downloaded restarts to update, from the chip itself (with the same checks as on
+ * About). While it downloads, after a failure, or when a restart was refused (a build running, say), it opens the
+ * About page, which says why.
  */
 export function UpdateChip({ view, onOpen }: { view: UpdatesView; onOpen: () => void }) {
   const { state, refused, run } = view;
   const text = chipText(state);
   if (!text) return null;
-  const action: UpdateAction | null = refused ? null : state.phase === 'available' ? 'download' : state.phase === 'ready' ? 'restart' : null;
+  const action: UpdateAction | null = refused ? null : state.phase === 'available' ? (state.byHand ? 'page' : 'download') : state.phase === 'ready' ? 'restart' : null;
   const tone = state.phase === 'failed' || refused ? 'warn' : state.phase === 'ready' ? 'ok' : 'live';
   const title = refused ? `${refused} Open About to try again.`
     : action === 'download' ? `Download version ${state.version}. Nothing is installed until you press Restart to update.`
+    : action === 'page' ? `Open the download page for version ${state.version} in your browser`
     : action === 'restart' ? 'Hiltwright closes, the installer runs, and Hiltwright opens again. Your sabers, styles and fonts are kept.'
     : 'Open About for the update';
   return (
@@ -86,14 +88,14 @@ export function UpdateChip({ view, onOpen }: { view: UpdatesView; onOpen: () => 
 
 /** The switch for checking by itself, on About and on Settings › Updates. Both show the one choice the view holds. */
 export function CheckOnStart({ view, disabled = false }: { view: UpdatesView; disabled?: boolean }) {
-  const { auto, setAuto } = view;
+  const { auto, setAuto, state } = view;
   return (
     <div className="col" style={{ gap: 6 }}>
       <label className="row" style={{ gap: 10, fontSize: 13, alignItems: 'center' }}>
         <button type="button" className={`tog ${auto ? 'on' : ''}`} role="switch" aria-checked={auto} aria-label="Check for updates when Hiltwright starts" disabled={disabled} onClick={() => setAuto(!auto)}><i /></button>
         Check for updates when Hiltwright starts
       </label>
-      <span className="hint">{NETWORK_NOTE}</span>
+      <span className="hint">{networkNote(state.byHand)}</span>
     </div>
   );
 }
@@ -118,13 +120,14 @@ export function UpdatesPanel({ view }: { view: UpdatesView }) {
               <span className="hint">You can keep working while it downloads. Nothing is installed until you press Restart to update.</span>
             </div>
           )}
+          {state.phase === 'available' && state.byHand && <span className="hint">{BY_HAND_NOTE}</span>}
           {state.phase === 'ready' && <span className="hint">Hiltwright closes, the installer runs, and Hiltwright opens again. Your sabers, styles and fonts are kept.</span>}
           {refused && <div className="note amber" role="alert"><Icon name="warn" /><span>{refused}</span></div>}
           {actions.length > 0 && (
             <span className="row wrap" style={{ gap: 8 }}>
               {actions.map((a, i) => (
                 <button key={a} type="button" className={`btn sm ${i === 0 && a !== 'check' ? 'pri' : ''}`} onClick={() => run(a)}>
-                  <span className="b"><span className="i"><Icon name={a === 'check' ? 'undo' : a === 'download' ? 'import' : 'power'} />{actionLabel(a, state)}</span></span>
+                  <span className="b"><span className="i"><Icon name={a === 'check' ? 'undo' : a === 'download' ? 'import' : a === 'page' ? 'link' : 'power'} />{actionLabel(a, state)}</span></span>
                 </button>
               ))}
             </span>

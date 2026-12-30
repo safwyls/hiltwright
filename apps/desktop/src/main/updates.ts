@@ -3,13 +3,14 @@
 // It never downloads or installs by itself: autoDownload and autoInstallOnAppQuit are off, and the page asks for each
 // step. The decisions (states, what is refused and why) are in shared/updates.ts; this file only runs them.
 //
-// electron-updater stays behind UpdaterLike, so tests never load it or touch the network (test/updates.test.ts).
+// electron-updater stays behind UpdaterLike, so tests never load it or touch the network (test/updates.test.ts). On a
+// Mac macReleases.ts takes its place: it only checks, and the download page opens in the browser (openPage below).
 
 import type { OutgoingHttpHeaders } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SHARED_STAGING_ID, initialState, nextState, pretendState, restartRefusal, type BusyFacts, type UpdateEvent, type UpdateState, type WorkKind } from '../shared/updates';
+import { SHARED_STAGING_ID, downloadPage, initialState, nextState, pretendState, restartRefusal, type BusyFacts, type UpdateEvent, type UpdateState, type WorkKind } from '../shared/updates';
 
 /** The few parts of electron-updater's autoUpdater used here. */
 export interface UpdaterLike {
@@ -31,8 +32,12 @@ export interface UpdatesSys {
   /** An installed copy: only then is anything checked. */
   packaged: boolean;
   version: string;
-  /** electron-updater, loaded on first use (never in a development run). */
+  /** This copy cannot update itself (a Mac), so a newer version opens the download page. */
+  byHand?: boolean;
+  /** electron-updater, or a Mac's check in its place, loaded on first use (never in a development run). */
   load: () => Promise<UpdaterLike>;
+  /** Open a page in the owner's browser. */
+  open?: (url: string) => Promise<void>;
   /** Tell the page the state changed. */
   emit: (s: UpdateState) => void;
   /** The long jobs main is running now (requests not yet answered). */
@@ -103,7 +108,7 @@ export class Updates {
 
   constructor(private readonly sys: UpdatesSys) {
     const pretend = sys.pretend ? pretendState(sys.pretend, sys.version) : null;
-    this.s = pretend ?? initialState(sys.version, sys.packaged);
+    this.s = pretend ?? initialState(sys.version, sys.packaged, sys.byHand);
     this.betaOn = sys.beta ?? isBetaVersion(sys.version);
     if (pretend) sys.log(`[updates] pretending: ${sys.pretend} (development only, nothing is checked)`);
   }
@@ -190,6 +195,24 @@ export class Updates {
       this.set({ type: 'error', message });
     }
     return this.s;
+  }
+
+  /**
+   * On a Mac: open the page the newer version is downloaded from. The address is made here from the version the check
+   * found, never taken from the page.
+   */
+  async openPage(): Promise<{ ok: boolean; text: string }> {
+    const url = this.s.byHand && this.s.phase === 'available' && this.s.version ? downloadPage(this.s.version) : null;
+    if (!url) return { ok: false, text: 'No newer version has been found yet.' };
+    if (this.pretending) { this.sys.log(`[updates] pretending: would open ${url}`); return { ok: true, text: '' }; }
+    try {
+      await this.sys.open?.(url);
+      this.sys.log(`[updates] opened ${url}`);
+      return { ok: true, text: '' };
+    } catch (err) {
+      this.sys.log(`[updates] ${url} did not open: ${err instanceof Error ? err.message : String(err)}`);
+      return { ok: false, text: `The download page did not open. In your browser, go to ${url}` };
+    }
   }
 
   /**

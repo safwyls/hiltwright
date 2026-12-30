@@ -1,6 +1,6 @@
 // IPC surface. Every handler validates its arguments; the renderer is sandboxed and untrusted by design.
 
-import { app, dialog, ipcMain, shell, BrowserWindow } from 'electron';
+import { app, dialog, ipcMain, net, shell, BrowserWindow } from 'electron';
 import { arch, release, version as osVersion } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
@@ -46,6 +46,7 @@ import { listCrashReports, pageCrash } from './crashGuard';
 import { draftStore } from './drafts';
 import { linesToLog } from './downloadProgress';
 import { Updates, WorkCounter, pickAutoUpdater, readBetaUpdates, saveBetaUpdates } from './updates';
+import { MacReleases } from './macReleases';
 import { captionOverlay, saveTheme } from './appearance';
 import { DialogFolders } from './dialogFolders';
 import { Assistant, readRequest } from './assistant';
@@ -863,11 +864,13 @@ export function registerIpc(): void {
   // In-app updates (updates.ts). Nothing is checked in a development run; HILTWRIGHT_UPDATE_STATE pretends a state
   // there, for screenshots. During the tour a check is answered with the state as it is, and nothing else runs.
   const sendUpdate = (s: UpdateState) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('updates:changed', s); };
+  const mac = process.platform === 'darwin';
   const updates = new Updates({
-    // Releases carry Windows files only, so only the installed Windows app checks: a Mac copy would find a release
-    // with nothing in it for a Mac and report a failure.
-    packaged: app.isPackaged && process.platform === 'win32', version: app.getVersion(),
-    load: async () => pickAutoUpdater(await import('electron-updater')),
+    // Releases carry files for Windows and the Mac, so only those check. A Mac copy is not signed and so cannot update
+    // itself: it looks for a newer version its own way and opens the download page.
+    packaged: app.isPackaged && (process.platform === 'win32' || mac), version: app.getVersion(), byHand: mac,
+    load: async () => (mac ? new MacReleases({ version: app.getVersion(), arch: process.arch, fetch: (url, init) => net.fetch(url, init) }) : pickAutoUpdater(await import('electron-updater'))),
+    open: (url) => shell.openExternal(url),
     emit: sendUpdate, workInMain: () => work.now(), log: (l) => console.log(l), now: () => new Date(),
     pretend: !app.isPackaged ? process.env.HILTWRIGHT_UPDATE_STATE : undefined,
     beta: readBetaUpdates(userData, app.getVersion()), saveBeta: (on) => saveBetaUpdates(userData, on),
@@ -931,6 +934,7 @@ export function registerIpc(): void {
   handle('updates:state', () => updates.state());
   handle('updates:check', (_e, asked: unknown) => updates.check(asked === true), () => updates.state());
   handle('updates:download', () => updates.download());
+  handle('updates:openPage', () => updates.openPage());
   handle('updates:install', (_e, facts: unknown) => updates.install(busyFacts(facts)));
   handle('updates:beta', () => updates.beta());
   handle('updates:setBeta', (_e, on: unknown) => { if (typeof on !== 'boolean') throw new Error('Betas are on or off'); return updates.setBeta(on); });

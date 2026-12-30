@@ -118,6 +118,8 @@ From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself:
 - Press **Restart to update**. Hiltwright closes, the installer runs, and Hiltwright opens again. Hiltwright won't restart while a build, a firmware install, a **Put back** or a copy to the card is running, or while the saber's card is borrowed, and says what to wait for.
 - To stop the checks, turn off **Check for updates when Hiltwright starts** on the About page. **Check now** still works.
 
+That's how it goes on Windows. On a Mac, Hiltwright tells you about a newer version from 0.4.1 on, and you put the new one in place yourself (section 9).
+
 The browser warning and the **Unblock** step in section 2 are only for installers you download in a browser, since an update Hiltwright downloads itself doesn't carry the mark. Smart App Control still has to stay off, though (section 3).
 
 ## 8 Where to report a problem
@@ -150,7 +152,16 @@ After that, Hiltwright opens like any other app.
 xattr -dr com.apple.quarantine /Applications/Hiltwright.app
 ```
 
-**The rest of this guide.** The one-time setup download (section 4) is the same on a Mac. A Mac needs no bootloader driver, so skip section 5. The Mac app doesn't update itself yet (section 7): for a newer version, download the new disk image, drag it to Applications over the old one, and allow it again as above. Your sabers, styles, fonts and backups are kept.
+**The rest of this guide.** The one-time setup download (section 4) is the same on a Mac. A Mac needs no bootloader driver, so skip section 5.
+
+**Newer versions.** From 0.4.1 on, Hiltwright looks for newer versions on a Mac too, and says so with the same small chip and on the **About** page. macOS only lets signed apps update themselves, so you put the new version in place by hand:
+
+1. Press **Open the download page** on About, or the chip. The page opens in your browser. For a beta, that's the beta's own page on GitHub, with the disk images under **Assets**.
+2. Download the disk image for your Mac, and quit Hiltwright.
+3. Open the disk image and drag Hiltwright to Applications, over the old one.
+4. Allow the new one as above, the first time you open it.
+
+Your sabers, styles, fonts and backups are kept. 0.4.1-beta.1 and older don't look for newer versions on a Mac, so if you're on one of those, get the latest from the [download page](https://www.hiltwright.com/download.html) once.
 
 If Hiltwright still won't open, tell us (section 8), and say which disk image you downloaded and your macOS version.
 
