@@ -59,7 +59,13 @@ export function electronStub(s: IpcState) {
   const session = { defaultSession: { on: () => undefined, setDevicePermissionHandler: () => undefined, setPermissionCheckHandler: () => undefined } };
   const image = { isEmpty: () => true, toDataURL: () => '', toPNG: () => Buffer.alloc(0), getSize: () => ({ width: 0, height: 0 }), resize: () => image };
   const nativeImage = { createFromPath: () => image, createFromBuffer: () => image, createFromDataURL: () => image, createEmpty: () => image };
-  const all = { app, ipcMain, dialog, shell, BrowserWindow, webContents, nativeTheme, session, nativeImage, crashReporter: { start: vi.fn() }, Menu: { setApplicationMenu: vi.fn(), buildFromTemplate: vi.fn() }, clipboard: { writeText: vi.fn(), readText: () => '' } };
+  // Not encryption: marked, so a test can see what went through it.
+  const safeStorage = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (t: string) => Buffer.from(`sealed:${Buffer.from(t).toString('base64')}`),
+    decryptStringAsync: async (b: Buffer) => ({ shouldReEncrypt: false, result: Buffer.from(b.toString().replace(/^sealed:/, ''), 'base64').toString() }),
+  };
+  const all = { app, ipcMain, dialog, shell, safeStorage, BrowserWindow, webContents, nativeTheme, session, nativeImage, crashReporter: { start: vi.fn() }, Menu: { setApplicationMenu: vi.fn(), buildFromTemplate: vi.fn() }, clipboard: { writeText: vi.fn(), readText: () => '' } };
   return { ...all, default: all };
 }
 

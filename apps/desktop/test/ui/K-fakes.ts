@@ -169,7 +169,9 @@ export function kApi(start: Partial<KState> = {}) {
     packs: { list: vi.fn(async () => clone(state.packs)) },
     hilts: {
       list: vi.fn(async () => clone(state.hilts)),
+      packFits: vi.fn(async () => ({})),
       room: vi.fn(async () => ({ scene: null, chosen: null, adopted: [location.origin] })),
+      setRoom: vi.fn(async (_patch: { scene?: unknown; chosen?: string | null }) => {}),
       adopt: vi.fn(async () => ({ added: 0, fits: 0, skipped: 0 })),
     },
     importer: {

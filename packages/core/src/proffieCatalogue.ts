@@ -6,7 +6,7 @@ export default {
   "params": [
    {
     "name": "MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -652,13 +652,13 @@ export default {
   "params": [
    {
     "name": "BLINK_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "a number"
    },
    {
     "name": "BLINK_PROMILLE",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "a number, defaults to 500"
    }
@@ -674,13 +674,13 @@ export default {
   "params": [
    {
     "name": "BLINK_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
    {
     "name": "BLINK_PROMILLE",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -702,13 +702,13 @@ export default {
    },
    {
     "name": "BLINK_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "a number"
    },
    {
     "name": "BLINK_PROMILLE",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "a number, defaults to 500"
    }
@@ -782,7 +782,7 @@ export default {
   "params": [
    {
     "name": "GRADE",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -830,7 +830,7 @@ export default {
    },
    {
     "name": "GRADE",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -2175,7 +2175,7 @@ export default {
    },
    {
     "name": "HOLD_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
@@ -2377,7 +2377,7 @@ export default {
   "params": [
    {
     "name": "MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -2495,13 +2495,13 @@ export default {
   "params": [
    {
     "name": "OUT_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
    {
     "name": "IN_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -2710,7 +2710,7 @@ export default {
    },
    {
     "name": "ALLOW_DISABLE",
-    "kind": "FUNCTION",
+    "kind": "INTEGER",
     "default": "1",
     "doc": ""
    }
@@ -2796,7 +2796,7 @@ export default {
    },
    {
     "name": "ALLOW_DISABLE",
-    "kind": "FUNCTION",
+    "kind": "INTEGER",
     "default": "1",
     "doc": ""
    }
@@ -4648,7 +4648,7 @@ export default {
   "params": [
    {
     "name": "PULSE_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -4664,7 +4664,7 @@ export default {
   "params": [
    {
     "name": "PULSE_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -4686,7 +4686,7 @@ export default {
    },
    {
     "name": "PULSE_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "a number"
    }
@@ -5474,7 +5474,7 @@ export default {
   "params": [
    {
     "name": "MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -5802,7 +5802,7 @@ export default {
   "params": [
    {
     "name": "RPM",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
@@ -5830,7 +5830,7 @@ export default {
   "params": [
    {
     "name": "RPM",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
@@ -6250,7 +6250,7 @@ export default {
   "params": [
    {
     "name": "RPM",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
@@ -6658,7 +6658,7 @@ export default {
    },
    {
     "name": "STROBE_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -6686,7 +6686,7 @@ export default {
    },
    {
     "name": "STROBE_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "a number"
    }
@@ -6708,7 +6708,7 @@ export default {
    },
    {
     "name": "STROBE_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    }
@@ -7390,7 +7390,7 @@ export default {
    },
    {
     "name": "N",
-    "kind": "FUNCTION",
+    "kind": "INTEGER",
     "default": null,
     "doc": "a number"
    },
@@ -7439,7 +7439,7 @@ export default {
    },
    {
     "name": "N",
-    "kind": "FUNCTION",
+    "kind": "INTEGER",
     "default": null,
     "doc": "a number"
    }
@@ -7688,13 +7688,13 @@ export default {
    },
    {
     "name": "start_rpm",
-    "kind": "FUNCTION",
+    "kind": "INTEGER",
     "default": "0",
     "doc": ""
    },
    {
     "name": "end_rpm",
-    "kind": "FUNCTION",
+    "kind": "INTEGER",
     "default": "6000",
     "doc": ""
    }
@@ -8734,19 +8734,19 @@ export default {
    },
    {
     "name": "FADE_IN_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "INTEGER"
    },
    {
     "name": "SUSTAIN_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "INTEGER"
    },
    {
     "name": "FADE_OUT_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": "INTEGER"
    },
@@ -8774,19 +8774,19 @@ export default {
    },
    {
     "name": "FADE_IN_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
    {
     "name": "SUSTAIN_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },
    {
     "name": "FADE_OUT_MILLIS",
-    "kind": "INTEGER",
+    "kind": "FUNCTION",
     "default": null,
     "doc": ""
    },

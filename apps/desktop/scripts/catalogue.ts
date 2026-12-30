@@ -64,7 +64,8 @@ function paramKind(decl: string, name: string, def: string | null, docLine: stri
   if (/\bTR\d*$|TRANSITION|^TR_|_TR$|OUT_TR|IN_TR/.test(n) || /\bTRANSITION\b/.test(d)) return 'TRANSITION';
   if (/COLOR|^(BASE|A|B|C|C1|C2|C3|LAYER|L\d|OFF|SPARK)$/.test(n) || /\bCOLOR\b/.test(d)) return 'COLOR';
   if (/^EFFECT/.test(n)) return 'EFFECT';
-  if (/MILLIS|^MS$|RPM|PERIOD|PERCENT|^N$|^TIME|DELAY|GRADE|PROMILLE|INTENSITY|WIDTH$|COUNT|SECONDS/.test(n) && /_FUNCTION|^F$/.test(n) === false && !/FUNCTION/.test(d)) return 'INTEGER';
+  // A plain number is always declared int, above. A class takes a function whatever its name suggests: Saw's `class RPM`
+  // needs Int<60>, can follow the blade's angle, and does not compile with a bare 60.
   return 'FUNCTION';
 }
 
@@ -109,12 +110,10 @@ for (const file of files) {
       const def = pm[4]?.trim() ?? null;
       params.push({ name: pname, kind: paramKind(raw, pname, def, docs?.paramDocs[pname] ?? ''), default: def, doc: docs?.paramDocs[pname] ?? '' });
     }
-    // Rules the names make plain: a ...Tr parameter is a transition; in functions/ a bare A or B is a function; an
-    // X-suffixed template takes functions where its plain twin takes numbers.
+    // Rules the names make plain: a ...Tr parameter is a transition; in functions/ a bare A or B is a function.
     for (const p of params) {
       if (/Tr$|^TR\d*$|TRANSITION/i.test(p.name) && p.kind !== 'TRANSITION' && !p.default) p.kind = 'TRANSITION';
       if (file.startsWith('functions') && /^[AB]$/.test(p.name) && p.kind === 'COLOR') p.kind = 'FUNCTION';
-      if (/X$/.test(name) && p.kind === 'INTEGER' && !/^(int|bool|uint|float|size_t)/.test(paramsText)) p.kind = 'FUNCTION';
       if (file.startsWith('transitions') && variadic && p === params[params.length - 1] && p.kind === 'FUNCTION') p.kind = 'TRANSITION'; // TrJoin<TR...>, TrRandom<TR...>
     }
     let kind = docs?.kind ?? 'OTHER';

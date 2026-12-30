@@ -7,8 +7,14 @@ export type BladeDiameter = keyof typeof BLADE_DIAMETERS;
 /** LED strips come in a few densities; 144 per metre is the usual saber strip. */
 export const STRIP_DENSITIES = [60, 100, 120, 144] as const;
 
-/** How the room is lit and drawn. Every value is a plain number the page can put on a slider. */
+/** The ways the room can draw a lit blade; their numbers are in the renderer's bladeLight.ts. The first is where it starts. */
+export const BLADE_DRAWINGS = ['film', 'core', 'hand'] as const;
+export type BladeDrawing = (typeof BLADE_DRAWINGS)[number];
+
+/** How the room is lit and drawn. */
 export interface SceneSettings {
+  /** How a lit blade is drawn. The sliders below work on top of whichever it is. */
+  drawing: BladeDrawing;
   /** Strength of the glow around the blade, and how far it spreads (0 to 1). */
   glow: number; glowSpread: number;
   /** How far past white the blade itself is drawn. Higher is hotter and paler; lower keeps more colour in the core. */
@@ -29,7 +35,7 @@ export interface SceneSettings {
   /** Show the unlit polycarbonate tube when the saber is off. Off, the blade only exists while it is lit. */
   bladeWhenOff: boolean;
 }
-export const DEFAULT_SCENE: SceneSettings = { glow: 1.2, glowSpread: 0.5, bladeBrightness: 1.2, bladeLight: 1, roomLight: 1, haze: 0.09, grid: true, bladeInches: 36, bladeDiameter: '1', ledsPerMetre: 144, staff: false, bladeWhenOff: true };
+export const DEFAULT_SCENE: SceneSettings = { drawing: 'film', glow: 1.2, glowSpread: 0.5, bladeBrightness: 1.2, bladeLight: 1, roomLight: 1, haze: 0.09, grid: true, bladeInches: 36, bladeDiameter: '1', ledsPerMetre: 144, staff: false, bladeWhenOff: true };
 
 export interface HiltFit {
   flip: boolean;
@@ -70,6 +76,7 @@ const bool = (v: unknown, dflt: boolean): boolean => (typeof v === 'boolean' ? v
 export function cleanScene(raw: unknown): SceneSettings {
   const s = obj(raw); const d = DEFAULT_SCENE;
   return {
+    drawing: (BLADE_DRAWINGS as readonly unknown[]).includes(s.drawing) ? s.drawing as BladeDrawing : d.drawing,
     glow: num(s.glow, 0, 3, d.glow),
     glowSpread: num(s.glowSpread, 0, 1, d.glowSpread),
     bladeBrightness: num(s.bladeBrightness, 0.7, 2.5, d.bladeBrightness),

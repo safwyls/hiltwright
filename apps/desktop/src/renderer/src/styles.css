@@ -356,11 +356,6 @@ td.fit{width:100%;max-width:0}
 .swatch.linked{border-style:dashed;border-color:var(--line2)}
 .swatch input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .swatch .sq{width:20px;height:20px;flex:none;border:1px solid rgba(0,0,0,.55);background:var(--c)}
-/* What a colour looks like lit on the blade (StyleEditor): a short glowing stretch of tube on the dark well. */
-.litchip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--well);color:var(--dim);font-size:11.5px;cursor:help}
-.litbar{display:inline-block;width:24px;height:8px;flex:none;border-radius:4px;background:var(--c);box-shadow:0 0 6px var(--c),0 0 12px color-mix(in srgb,var(--c) 45%,transparent);vertical-align:middle}
-/* An effect's share: a fixed width, so the chip and the slider beside it stay put while the share changes. */
-.litshare{display:inline-block;width:3.6ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
 
 /* Console */
 .console{font-family:var(--mono);font-size:12px;line-height:1.7;padding:12px 14px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-field);color:var(--dim);overflow:auto;white-space:pre-wrap}
@@ -482,7 +477,18 @@ tr.grp td{background:var(--bar);padding:8px 14px}
 .zap.on{border-style:solid;border-color:var(--holo);color:var(--holo);background:color-mix(in srgb,var(--holo) 8%,transparent)}
 .val{font-family:var(--mono);font-size:11.5px;color:var(--text);min-width:40px;text-align:right;flex:none}
 input.num{height:28px;width:84px;background:var(--field);border:1px solid var(--line2);border-radius:var(--r-field);color:var(--text);padding:0 8px;font-family:var(--mono);font-size:12px}
-.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.pickgrid .opt{padding:8px 11px}
+/* The Add panel's search and shelves stay in reach while a long shelf scrolls under them. They stick to the very top of
+   the scrolling area (its padding is the 18px), so nothing shows above them, and are only backed while stuck: a theme's
+   panel is not one flat colour. A browser that cannot tell backs them all the time. */
+.addhead{position:sticky;top:-18px;z-index:2;margin-top:-10px}
+.addbar{padding:10px 0 8px;background:var(--bg1)}
+@supports (container-type:scroll-state){
+  .addhead{container-type:scroll-state}
+  .addbar{background:none}
+  @container scroll-state(stuck:top){.addbar{background:var(--bg1);box-shadow:0 1px 0 var(--line)}}
+}
 .slotwide{min-width:0;overflow-x:auto;padding-left:2px}
 /* A reacting number: "Reacts to [sensor]" as one pill, the tilt gauge beside the two ends. */
 .zap .unzap{display:inline-flex;margin-left:2px;color:var(--mute)}
@@ -585,6 +591,47 @@ body.dragging-layer,body.dragging-layer *{cursor:grabbing!important;user-select:
 .selgroup .count{margin-left:auto;font-family:var(--mono);letter-spacing:0;font-size:10px}
 .selopt.ingroup{padding-left:18px}
 .selnone{padding:10px 12px;font-size:12.5px;color:var(--mute)}
+
+/* The assistant (Assistant.tsx): a column of its own beside the page, under the title bar. Where the window cannot give
+   it one, the sidebar folds to its icons first, and in the narrowest windows the page scrolls sideways beside it.
+   Docked against the title bar and the footer, so it has none of the shadow or frame a theme gives a card: Crait's is a
+   red line below the card, which would lie across the footer. */
+.app.chatting{grid-template-columns:224px minmax(0,1fr) 372px}
+.app.chatting .top{grid-column:2/-1}
+.panel.assist{grid-column:3;grid-row:2;min-height:0;min-width:0;display:flex;flex-direction:column;border-width:0 0 0 1px;border-radius:0;box-shadow:none;z-index:20}
+.panel.assist[hidden]{display:none}
+.assistlog{flex:1;gap:12px;padding-block:14px;font-size:13.5px;line-height:1.5}
+.assistyou,.assistai{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.assistyou{align-self:flex-end;max-width:88%;padding:8px 12px;background:var(--field);border:1px solid var(--line2);border-radius:var(--r-panel)}
+.assistidea{text-align:left;padding:9px 12px;background:transparent;border:1px solid var(--line2);border-radius:var(--r-field);color:var(--dim);font:inherit;cursor:pointer}
+.assistidea:hover{border-color:var(--sel);color:var(--text)}
+.assistidea:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+.assistdone{display:flex;gap:8px;align-items:flex-start;color:var(--dim);font-size:13px}
+.assistdone>svg{width:15px;height:15px;flex:none;margin-top:2px;color:var(--green)}
+.assistfoot{display:flex;flex-direction:column;gap:8px;padding:12px 18px 14px;border-top:var(--rule)}
+/* One line to start with, growing with what is typed. */
+.assistfoot .textarea{field-sizing:content;min-height:40px;max-height:150px;resize:none}
+/* What the page may ask, while the chat is under way: one row that a mouse wheel moves sideways, fading where more follow. */
+.assistmore{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 48px 0 18px;mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 48px),transparent)}
+.assistmore .chip{flex:none}
+@media (max-width:1559px){
+  .app.chatting{grid-template-columns:60px minmax(0,1fr) 372px}
+  .app.chatting .brand{padding:0;justify-content:center}
+  .app.chatting .brand .wordmark{display:none}
+  .app.chatting .nav{padding-inline:8px}
+  .app.chatting .nav a{position:relative;justify-content:center;gap:0;padding:0}
+  .app.chatting .nav a>span:not(.stepn):not(.badge){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .app.chatting .nav .badge{position:absolute;top:2px;right:0;padding:0 4px;background:var(--rail)}
+  .app.chatting .nav .sec{font-size:0;gap:0;padding:8px 6px}
+}
+/* As wide as a page is in the smallest window without the chat, so nothing on it is squeezed or out of reach. */
+@media (max-width:1375px){.app.chatting .main>*{min-width:895px}}
+/* The page has less room beside the chat than its window says. */
+@media (max-width:1875px){.app.chatting .editorwork{grid-template-columns:minmax(0,1fr) 340px}.app.chatting .chiptext,.app.chatting .edhint{display:none}.app.chatting .edhead .chip{padding:0 8px}}
+/* What the assistant points at (PointRing.tsx). */
+.pointring{position:fixed;z-index:85;pointer-events:none;border:2px solid var(--holo);border-radius:var(--r-panel);box-shadow:0 0 0 4px color-mix(in srgb,var(--holo) 28%,transparent);animation:pointring 1.2s ease-in-out 3}
+@keyframes pointring{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--holo) 10%,transparent)}}
+@media (prefers-reduced-motion:reduce){.pointring{animation:none}}
 
 /* The guided tour (Tour.tsx): the window dimmed around a spotlit target, and the step's card beside it. */
 .tour{position:fixed;inset:0;z-index:90;-webkit-app-region:no-drag}

@@ -179,6 +179,15 @@ Work deferred past Beta 1, one line per item. Copied from the open OpenSpec prop
 - SignPath signing: sign the Windows installer with SignPath. (Beta 2)
 - Blade ID: verify it on hardware and show it again in the app. (Beta 2)
 
+## Assistant
+
+ChatGPT comes first, on the owner's own plan (decided 2026-12-28). The style tools in `packages/core/src/styleAssist.ts` and the app tools in `apps/desktop/src/shared/appTools.ts` do not depend on it. The steps that stay the owner's are listed at the top of `appTools.ts`.
+
+- Claude: through the owner's own installed Claude Code. Ask Anthropic first whether a shipped app may do this; other apps may not offer a Claude sign-in of their own. (Later)
+- Gemini: only with the owner's own API key, since Google does not let other apps use a Gemini plan. (Later)
+- An MCP server with the same style tools, for people who already use an AI app. (Later)
+- Tour: the assistant has a line in "Help on every page" and no step of its own, since a new step renumbers the website's pictures of the tour. Give it one the next time those are retaken. (Later)
+
 ## Found on 2026-11-14
 
 - Built-in previews: drag and lightning block on the 32 HwFx styles do not follow twist and blade angle as the compiled styles do; `hw_heartbeat` drifts in timing. Listed in `packages/core/test/builtinParity.test.ts`. (Beta 2)

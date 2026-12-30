@@ -13,6 +13,8 @@ import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
 import { ContributorLogo, useContributors } from './credits';
 import { chooseCard, rememberedCardChoice } from './cardChoice';
+import { itemOf } from './pageParts';
+import { useShowing, type Showing } from './showing';
 import type { Board } from './board';
 
 const api = () => window.hiltwright;
@@ -57,7 +59,7 @@ export function useSoundPlayer() {
   return { play, stop, playing, loadingKey };
 }
 
-export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => void; board: Board }) {
+export function FontLibrary({ onDemo, board, show }: { onDemo: (folder: string) => void; board: Board; /** A font the assistant shows here. */ show?: Showing | null }) {
   const [status, setStatus] = useState<FontLibraryStatus | null>(null);
   const [fonts, setFonts] = useState<LibraryFont[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -172,6 +174,10 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
     const none = groupBy === 'maker' ? NO_MAKER : NO_BUNDLE;
     return [...m.values()].sort((a, b) => (a.key === none ? 1 : 0) - (b.key === none ? 1 : 0) || a.key.localeCompare(b.key));
   }, [visible, groupBy]);
+  useShowing(show, loaded, ({ id }) => {
+    if (!visible.some((f) => f.folder === id)) { setQ(''); setFilter({}); }
+    setFolded(new Set()); setPicked([]); setSelected(id); anchor.current = id;
+  });
   const bundles = useMemo(() => [...new Set(fonts.map((f) => f.meta.bundle?.trim()).filter((b): b is string => !!b))].sort(), [fonts]);
   const onChanged = (f: LibraryFont) => { setFonts((all) => all.map((x) => (x.folder === f.folder ? f : x))); };
   const hasFavourites = fonts.some((f) => f.meta.favourite);
@@ -260,7 +266,7 @@ export function FontLibrary({ onDemo, board }: { onDemo: (folder: string) => voi
     return { name: f.meta.name, ok: true, text: `Copied to the card (${e.report.files} sounds).` };
   });
   const row = (f: LibraryFont) => (
-    <tr key={f.folder} className={isOn(f.folder) ? 'on' : ''} aria-selected={isOn(f.folder)} data-tour="library-row" onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }} onClick={(e) => clickRow(f.folder, e)} style={{ cursor: 'pointer' }}>
+    <tr key={f.folder} className={isOn(f.folder) ? 'on' : ''} aria-selected={isOn(f.folder)} data-item={itemOf('font', f.folder)} data-tour="library-row" onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }} onClick={(e) => clickRow(f.folder, e)} style={{ cursor: 'pointer' }}>
       <td className="fit"><span className="row" style={{ gap: 8, minWidth: 0 }}><Heart font={f} onToggle={() => void setFavourite([f.folder], !f.meta.favourite)} /><span className="col" style={{ gap: 0, minWidth: 0 }}><span className="ellip" style={{ fontWeight: 600 }} title={f.meta.name}>{f.meta.name}</span>{(f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) || f.meta.maker) && <span className="hint ellip" style={{ fontSize: 11 }} title={f.meta.bundle}>{f.meta.maker && <span className="maker-sub">{f.meta.maker}{f.meta.name !== f.folder || (groupBy !== 'bundle' && f.meta.bundle) ? ' · ' : ''}</span>}{f.meta.name !== f.folder && <span className="mono">{f.folder}</span>}{f.meta.name !== f.folder && groupBy !== 'bundle' && f.meta.bundle ? ' · ' : ''}{groupBy !== 'bundle' && f.meta.bundle}</span>}</span></span></td>
       <td className="dim col-maker">{f.meta.maker ? <span className="row" style={{ gap: 8 }}><ContributorLogo name={f.meta.maker} logo={people.logoFor(f.meta.maker)} size={20} /><span>{f.meta.maker}</span></span> : <span className="mute">—</span>}</td>
       <td className="dim small"><span style={{ display: 'block' }}>{TYPE[f.support.type]}{f.support.smoothSwing ? ' · SmoothSwing' : ''}</span><span className="hint" style={{ display: 'block', fontSize: 11 }}>{[f.support.special.length ? `${f.support.special.length} special` : null, f.support.tracks ? `${f.support.tracks} track${f.support.tracks === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || 'no extras'}</span></td>

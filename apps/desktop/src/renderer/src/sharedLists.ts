@@ -6,7 +6,7 @@
 // changes one (adding fonts, putting a voice pack on) calls `refresh` so the others see it straight away.
 
 import { useEffect, useState } from 'react';
-import type { HiltwrightApi, LibraryFont, PackInfo, VoicePackChoice } from '../../shared/api';
+import type { FontMeasures, HiltwrightApi, LibraryFont, PackInfo, VoicePackChoice } from '../../shared/api';
 
 // Through globalThis: this module is also checked without the page's types (its tests run under Node).
 const api = () => (globalThis as unknown as { hiltwright: HiltwrightApi }).hiltwright;
@@ -54,6 +54,8 @@ export function sharedList<T>(fetch: () => Promise<T>): SharedList<T> {
 
 export const fontLibraryList = sharedList<LibraryFont[]>(() => api().fontLibrary.list());
 export const packList = sharedList<PackInfo[]>(() => api().packs.list());
+/** How the fonts sound, for the assistant. The first time in a run takes a moment for each font. */
+export const fontMeasures = sharedList<FontMeasures>(() => api().fontLibrary.measures());
 export type VoicePackList = { packs: VoicePackChoice[]; support: string | null; source: string | null; credit: string | null };
 export const voicePackList = sharedList<VoicePackList>(() => api().sd.voicePacks());
 

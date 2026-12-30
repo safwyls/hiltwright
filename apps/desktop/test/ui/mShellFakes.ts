@@ -22,13 +22,13 @@ type AnyProps = Record<string, unknown> & {
   ws?: { saber?: { name?: string } | null } | null;
   board?: { saber?: { name?: string } | null; status?: string } | null;
   mode?: string; touring?: boolean; updates?: unknown; editing?: { id?: string } | null; restored?: StyleDraft | null;
-  initialLook?: string | null; inBrowser?: boolean; browser?: { demo?: boolean; handOff?: (sel: unknown, yours: unknown[]) => ReactNode };
+  initialLook?: string | null; show?: { what: string; id: string } | null; inBrowser?: boolean; browser?: { demo?: boolean; handOff?: (sel: unknown, yours: unknown[]) => ReactNode };
   onLeaveGuard?: (g: ((proceed: () => void) => void) | null) => void;
 };
 
 /** The leave guard a stub installs: it keeps the proceed function it was handed, for the test to call. */
-export const guard = { calls: 0, proceed: null as null | (() => void) };
-export const leaveGuard = (proceed: () => void) => { guard.calls++; guard.proceed = proceed; };
+export const guard = { calls: 0, proceed: null as null | (() => void), stay: undefined as undefined | (() => void) };
+export const leaveGuard = (proceed: () => void, stay?: () => void) => { guard.calls++; guard.proceed = proceed; guard.stay = stay; };
 
 function line(label: string, value: unknown) {
   return createElement('p', { key: label }, `${label}: ${value === undefined ? 'undefined' : value === null ? 'null' : String(value)}`);
@@ -50,6 +50,7 @@ export function stub(name: string) {
       line('editing', props.editing?.id ?? null),
       line('restored', props.restored ? draftName(props.restored) : null),
       line('initialLook', props.initialLook),
+      line('show', props.show ? `${props.show.what}:${props.show.id}` : props.show),
       line('inBrowser', props.inBrowser),
       line('demo', props.browser?.demo),
       line('board', props.board?.status),
@@ -92,7 +93,7 @@ export function resetStubs() {
   for (const k of Object.keys(mounts)) delete mounts[k];
   for (const k of Object.keys(lastProps)) delete lastProps[k];
   throwing.clear();
-  guard.calls = 0; guard.proceed = null;
+  guard.calls = 0; guard.proceed = null; guard.stay = undefined;
   demoGate.open = true; demoGate.promise = null;
   webLooks.sel = null; webLooks.yours = [];
 }

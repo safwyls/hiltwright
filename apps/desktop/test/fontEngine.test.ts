@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  FontEngine, effectAliases, fontKind, groupSounds, lockupSounds, plainSwingConfig, plainSwingStep,
+  FontEngine, WebAudioBackend, effectAliases, fontKind, groupSounds, lockupSounds, plainSwingConfig, plainSwingStep,
   type AudioBackend, type Clip, type PlayOptions, type Voice,
 } from '../src/renderer/src/fontEngine';
 
@@ -51,6 +51,19 @@ function makeFont(files: Record<string, number> | string[], opts: { ini?: Record
 }
 
 const POLY = ['hum.wav', 'out01.wav', 'in01.wav', 'clsh01.wav', 'clsh02.wav', 'blst01.wav', 'font.wav'];
+
+describe('the sound output', () => {
+  // The demo room lets go of a font's engine when the next one loads, and once more when that one has arrived.
+  it('is closed once, however often it is let go of', () => {
+    let closed = 0;
+    vi.stubGlobal('AudioContext', class {
+      state = 'running'; destination = {};
+      createGain() { return { gain: { value: 0 }, connect: () => undefined }; }
+      close() { if (this.state === 'closed') return Promise.reject(new Error('Cannot close a closed AudioContext.')); this.state = 'closed'; closed++; return Promise.resolve(); }
+    });
+    try { const out = new WebAudioBackend(); out.close(); out.close(); expect(closed).toBe(1); } finally { vi.unstubAllGlobals(); }
+  });
+});
 
 describe('grouping a font\'s files into effects', () => {
   it('reads flat names, numbered or not', () => {

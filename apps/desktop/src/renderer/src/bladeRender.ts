@@ -6,13 +6,23 @@
 //
 // What the shader models, because these are what make a real blade look unlike its RGB numbers:
 //  - LED values are linear PWM duty and ProffieOS applies no gamma, so a channel at 30% looks far brighter than
-//    "30%" on a monitor. The output is gamma-encoded from linear light.
+//    "30%" on a monitor. All the sums are in linear light, and the output is encoded for the screen at the end.
 //  - The diffuser smears each LED across its neighbours (done on the CPU, in linear light, before upload).
-//  - Bright channels saturate and spill, which is where the pale core of a lit blade comes from.
+//  - A lit blade is far brighter than a screen's white. Its light is brought down to the screen as the demo room does it
+//    (bladeFilm.ts), so a colour stays that colour and goes white only in a core along the middle.
 //  - Light leaves the tube: a tight glow and a wide one, coloured by the nearby stretch of blade, not one LED.
 
 import 'pixi.js/unsafe-eval'; // Hiltwright's CSP forbids eval; this must load before any renderer is created.
 import { Application, BufferImageSource, Mesh, MeshGeometry, Shader } from 'pixi.js';
+import { PREVIEW_POWER } from '@hiltwright/core';
+import { ON_FILM, TIP_LENGTH, glsl } from './bladeFilm';
+
+/**
+ * The core: how much brighter the middle of the tube is, on top of PREVIEW_POWER, and how far it reaches as a share of the
+ * radius. Narrower than the demo room's, so that most of a tube a few pixels across is left for the style's own colours.
+ */
+const CORE = 4;
+const CORE_REACH = 0.3;
 
 const VERT = `#version 300 es
 in vec2 aPosition;
@@ -36,30 +46,30 @@ uniform vec2 uSize;   // quad size in px
 uniform vec4 uBlade;  // x0, x1, centre y, radius
 uniform float uCount; // LEDs in use, and the texture's width
 uniform float uTexW;
-uniform float uDot;   // 1: round at both ends (a crystal or accent LED), 0: square at the hilt
+uniform float uDot;   // 1: round at both ends (a crystal or accent LED), 0: square at the hilt, a parabolic tip at the other
 
-vec3 tone(vec3 linear) {
-  vec3 c = 1.0 - exp(-linear * 2.4);
-  return pow(c, vec3(1.0 / 2.2));
-}
-
+${ON_FILM}
 void main() {
   vec2 p = vUV * uSize;
   float x0 = uBlade.x, x1 = uBlade.y, cy = uBlade.z, r = uBlade.w;
   float u = clamp((p.x - x0) / max(1.0, x1 - x0), 0.0, 1.0);
-  float cx = clamp(p.x, x0 + r * uDot, x1 - r);
-  float d = length(p - vec2(cx, cy)) - r;
+  float tip = r * mix(${glsl(TIP_LENGTH)}, 1.0, uDot);
+  vec2 q = p - vec2(clamp(p.x, x0 + r * uDot, x1 - tip), cy);
+  // How far outside the edge this is: exact beside the tube and at a round end, close enough around the longer tip.
+  vec2 ab = vec2(q.x > 0.0 ? tip : r, r);
+  float k0 = length(q / ab), k1 = length(q / (ab * ab));
+  float d = k1 > 1e-6 ? k0 * (k0 - 1.0) / k1 : -r;
   if (uDot < 0.5 && p.x < x0) d = max(d, x0 - p.x);
 
   float tu = clamp(u * uCount, 0.5, uCount - 0.5) / uTexW; // LED i sits at texel i + 0.5; stay off the unused texels
   vec3 led = texture(uLeds, vec2(tu, 0.25)).rgb; led *= led;    // stored as sqrt to keep dark values off the 8-bit floor
   vec3 wide = texture(uLeds, vec2(tu, 0.75)).rgb; wide *= wide;
 
-  // Inside the tube: nearly even across, a little darker at the limb, a slightly paler core where channels saturate.
-  float t = clamp(-d / r, 0.0, 1.0);
-  float limb = mix(0.55, 1.0, sqrt(t));
-  float peak = max(led.r, max(led.g, led.b));
-  vec3 lit = tone(led * limb * 1.6 + vec3(peak) * 0.035 * t * t);
+  // Inside the tube: strongest where the wall faces the eye, falling away to the limb, with the core along the middle.
+  float off = min(k0, 1.0); // the middle is 0, the limb 1; measured across the tip as across the tube, so the core tapers into it
+  float t = 1.0 - off;
+  float facing = 1.0 - off * off;
+  vec3 lit = screen(onFilm(led * (${glsl(PREVIEW_POWER)} * mix(0.05, 1.0, facing) + ${glsl(CORE)} * exp(-off * off / ${glsl(CORE_REACH ** 2)}))));
   vec3 tube = vec3(0.085, 0.095, 0.105) * (0.55 + 0.45 * t);
   float litAmt = max(lit.r, max(lit.g, lit.b));
   vec4 inside = vec4(lit + tube * (1.0 - litAmt), max(litAmt, 0.6));
@@ -67,36 +77,15 @@ void main() {
 
   // Outside: a tight glow and a faint wide one, fading out before the canvas ends so no edge shows.
   float o = max(d, 0.0);
-  float fall = 0.55 * exp(-o / (r * 0.6)) + 0.2 * exp(-o / (r * 2.2));
+  float fall = 0.42 * exp(-o / (r * 0.3)) + 0.14 * exp(-o / (r * 0.8));
   float edge = min(min(p.y, uSize.y - p.y), uSize.x - p.x);
   if (uDot > 0.5) edge = min(edge, p.x);
-  vec3 glow = tone(wide * 1.6) * fall * smoothstep(0.0, r * 2.2, edge);
+  vec3 glow = screen(onFilm(wide * fall)) * smoothstep(0.0, r * 2.2, edge);
   vec4 outside = vec4(glow, max(glow.r, max(glow.g, glow.b)));
 
   float w = smoothstep(0.6, -0.6, d);
   finalColor = mix(outside, inside, w);
 }`;
-
-/**
- * The colour the shader above paints inside the tube for one LED value (linear 0..1): the same exposure (x1.6), limb
- * darkening, pale core and tone curve, taken three quarters of the way in from the edge (t = 0.75), between the pale
- * centre line and the deeper edge. The editor's "on the blade" chips use it so they match the preview. Keep the two in
- * step if the shader changes.
- */
-export function litColour(rgb: readonly number[]): string {
-  // Duty runs 0 to 1: anything outside it (a sum that overshoots, a negative from a subtraction) is taken as its end.
-  const [r, g, b] = [0, 1, 2].map((i) => Math.max(0, Math.min(1, Number(rgb[i]) || 0)));
-  const peak = Math.max(r, g, b);
-  const t = 0.75; const limb = 0.55 + 0.45 * Math.sqrt(t);
-  const tone = (x: number) => Math.pow(1 - Math.exp(-(x * limb * 1.6 + peak * 0.035 * t * t) * 2.4), 1 / 2.2);
-  return `#${[r, g, b].map((x) => Math.round(Math.min(1, tone(Math.max(0, x))) * 255).toString(16).padStart(2, '0')).join('')}`;
-}
-
-/** litColour for a picked #rrggbb colour, which the saber sends straight to the LEDs as their duty. */
-export function litHex(hex: string): string {
-  const n = parseInt(/^#?([0-9a-f]{6})$/i.exec(hex)?.[1] ?? 'ffffff', 16);
-  return litColour([((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]);
-}
 
 export interface BladeDraw {
   /** Linear 0..1 RGB triples, hilt first. */

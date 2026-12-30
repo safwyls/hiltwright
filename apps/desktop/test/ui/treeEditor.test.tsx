@@ -7,9 +7,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { CATALOGUE, RECIPES, analyzeStyleCode, defaultFor, defaultTree, newLayer, parseStyle, printStyle, setParam, type Cue, type Kind, type Node } from '@hiltwright/core';
+import { CATALOGUE, RECIPES, STYLE_PARTS, partById, partLayer, analyzeStyleCode, defaultFor, defaultTree, newLayer, parseStyle, printStyle, setParam, type Cue, type Kind, type Node } from '@hiltwright/core';
 import { PasteStyle, TreeEditor } from '../../src/renderer/src/TreeEditor';
 import { NodeCard, friendlyParam, rgbNode } from '../../src/renderer/src/NodeCard';
+import { SHELVES, shelfSections } from '../../src/renderer/src/partShelves';
 import { describe as describeEntry, friendly, friendlyDefault, layerPickList, summarise } from '../../src/renderer/src/treeWords';
 import { retarget } from '../../src/renderer/src/patterns';
 
@@ -379,41 +380,108 @@ describe('removing, duplicating and hiding', () => {
 
 describe('adding a layer', () => {
   const open = () => fireEvent.click(button('Add'));
-  const search = () => screen.getByRole('textbox', { name: 'Search templates' }) as HTMLInputElement;
+  const search = () => screen.getByRole('textbox', { name: 'Search layers' }) as HTMLInputElement;
+  const shelf = (name: string) => within(screen.getByRole('group', { name: 'What to add' })).getByRole('button', { name });
+  const go = (name: string) => fireEvent.click(shelf(name));
+  const shown = () => Array.from(document.querySelectorAll<HTMLElement>('[data-part]')).map((b) => b.dataset.part);
   // A choice's button reads its name, then its description.
   const startsWith = (words: string) => (name: string) => name.startsWith(words);
 
-  it('opens a panel with a search, the recipes and the template groups, and no layer current', () => {
+  it('opens a panel with a search and one shelf of parts, and no layer current', () => {
     render(<Stack />);
     open();
-    expect(text()).toContain('Add a layer on top');
+    expect(text()).toContain('Add to the blade');
     expect(search().value).toBe('');
-    expect(text()).toContain('Start from');
-    for (const r of RECIPES) expect(screen.getAllByRole('button', { name: startsWith(r.name) }).length).toBeGreaterThan(0);
-    for (const g of layerPickList('')) {
-      expect(text()).toContain(g.group);
-      for (const e of g.entries.slice(0, 3)) expect(screen.getAllByRole('button', { name: startsWith(friendly(e.name)) }).length).toBeGreaterThan(0);
-    }
+    expect(shelf('Moving').getAttribute('aria-pressed')).toBe('true');
+    expect(text()).toContain('Lights that stay put'); expect(shown()).toContain('ornaments'); expect(shown()).not.toContain('clash_spot');
     expect(current()).toEqual([]);
+  });
+
+  it('has every part on exactly one shelf, with the recipes under Hits and the templates on a shelf of their own', () => {
+    render(<Stack />);
+    open();
+    const seen: (string | undefined)[] = [];
+    for (const s of SHELVES) {
+      go(s.name);
+      expect(shelf(s.name).getAttribute('aria-pressed')).toBe('true'); expect(text()).toContain(s.about);
+      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+      seen.push(...shown());
+      for (const { title, choices } of shelfSections(s.id)) { expect(text()).toContain(title); expect(choices.length, title).toBeGreaterThan(0); }
+      // No shelf is a long scroll: a couple of dozen parts at most.
+      expect(shown().length, s.name).toBeLessThan(25);
+      if (s.id === 'hit') for (const r of RECIPES) expect(screen.getAllByRole('button', { name: startsWith(r.name) })).toHaveLength(1);
+      if (s.id === 'templates') for (const g of layerPickList('')) for (const e of g.entries) expect(screen.getAllByRole('button', { name: startsWith(friendly(e.name)) }).length, e.name).toBeGreaterThan(0);
+    }
+    expect([...seen].sort()).toEqual(STYLE_PARTS.map((p) => p.id).sort());
+  });
+
+  it('keeps the shelf for the next part, and leaves a search for the shelf that is pressed', () => {
+    render(<Stack />);
+    open(); go('Swing'); fireEvent.click(part('swing_tip'));
+    open(); expect(shelf('Swing').getAttribute('aria-pressed')).toBe('true'); expect(shown()).toContain('swing_wash');
+    fireEvent.change(search(), { target: { value: 'campfire' } });
+    expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(0); expect(shown()[0]).toBe('fire');
+    go('Hits');
+    expect(search().value).toBe(''); expect(shown()).toContain('clash_spot'); expect(shown()).not.toContain('fire');
   });
 
   it('puts a recipe on top of the stack, below the ignition, selected, and closes the panel', () => {
     const onChange = vi.fn();
     render(<Stack onChange={onChange} />);
-    open();
-    const tip = RECIPES.find((r) => r.name === 'Glowing tip')!;
-    fireEvent.click(screen.getAllByRole('button', { name: startsWith(tip.name) })[0]);
+    open(); go('Hits');
+    const flash = RECIPES.find((r) => r.name === 'Flash on an effect')!;
+    fireEvent.click(screen.getByRole('button', { name: startsWith(flash.name) }));
     const [tree, , step] = lastChange(onChange);
-    expect(printStyle(tree)).toBe(layersOf(BASE, CLASH, BLAST, LOCKUP, printStyle(parseStyle(tip.code)), IGNITION));
+    expect(printStyle(tree)).toBe(layersOf(BASE, CLASH, BLAST, LOCKUP, printStyle(parseStyle(flash.code)), IGNITION));
     expect(step).toBe(true);
-    expect(screen.queryByRole('textbox', { name: 'Search templates' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search layers' })).toBeNull();
     expect(current()).toEqual([rows()[0]]);
+  });
+
+  const part = (id: string) => screen.getByRole('button', { name: startsWith(`${partById(id)!.name} ${partById(id)!.description}`) });
+
+  it('puts a part on top under its own name, in colours no other layer changes', () => {
+    const onChange = vi.fn();
+    render(<Stack onChange={onChange} />);
+    open(); go('Swing'); fireEvent.click(part('swing_tip'));
+    const [tree, labels, step] = lastChange(onChange);
+    const start = parseStyle(layersOf(BASE, CLASH, BLAST, LOCKUP, IGNITION));
+    expect(printStyle(tree)).toBe(layersOf(BASE, CLASH, BLAST, LOCKUP, printStyle(partLayer(partById('swing_tip')!, start)), IGNITION));
+    expect(labels[4]).toBe('Swing tip'); expect(step).toBe(true);
+    expect(screen.queryByRole('textbox', { name: 'Search layers' })).toBeNull();
+    expect(current()).toEqual([rows()[0]]);
+  });
+
+  it('gives a new base and a new ignition the old one\'s place, and says so before', () => {
+    const onChange = vi.fn();
+    render(<Stack onChange={onChange} />);
+    open(); expect(text()).not.toContain('takes the place');
+    fireEvent.change(search(), { target: { value: 'campfire' } }); expect(part('fire').textContent).toContain('Takes the place of the blade underneath.');
+    fireEvent.change(search(), { target: { value: 'stutter' } }); expect(part('stutter').textContent).toContain('Takes the place of the ignition.');
+    fireEvent.change(search(), { target: { value: 'glitter' } }); expect(part('sparkle').textContent).not.toContain('Takes the place');
+    go('Base blade'); expect(text()).toContain('a new base takes the place of the old one');
+    fireEvent.click(part('fire'));
+    let [tree, labels] = lastChange(onChange);
+    expect(tree.args).toHaveLength(5); expect(printStyle(tree.args[0])).toMatch(/^StyleFire</); expect(labels[0]).toBe('Fire');
+    expect(tree.args.slice(1).map((n) => printStyle(n))).toEqual([CLASH, BLAST, LOCKUP, IGNITION].map((c) => printStyle(parseStyle(c))));
+    open(); go('On & off'); expect(text()).toContain('Takes the place of the ignition');
+    fireEvent.click(part('stutter'));
+    [tree, labels] = lastChange(onChange);
+    expect(tree.args).toHaveLength(5); expect(tree.args[4].name).toBe('InOutTrL'); expect(printStyle(tree.args[4])).not.toBe(printStyle(parseStyle(IGNITION))); expect(labels[4]).toBe('Stutter');
+  });
+
+  it('finds a part and a template by everyday words neither has in its name', () => {
+    render(<Stack />);
+    open();
+    const first = (words: string) => { fireEvent.change(search(), { target: { value: words } }); return screen.getAllByRole('button').filter((b) => b.dataset.part)[0]?.dataset.part; };
+    expect(first('campfire')).toBe('fire'); expect(first('police lights')).toBe('taking_turns'); expect(first('cutting through a door')).toBe('melt');
+    expect(screen.getAllByRole('button', { name: startsWith(friendly('ResponsiveMeltL')) }).length).toBeGreaterThan(0);
   });
 
   it('puts a template on top as newLayer gives it', () => {
     const onChange = vi.fn();
     render(<Stack onChange={onChange} />);
-    open();
+    open(); go('ProffieOS templates');
     expect(layerPickList('').some((g) => g.entries.some((e) => e.name === 'AudioFlickerL'))).toBe(true);
     fireEvent.click(screen.getAllByRole('button', { name: startsWith(friendly('AudioFlickerL')) })[0]);
     const [tree, , step] = lastChange(onChange);
@@ -432,8 +500,8 @@ describe('adding a layer', () => {
     expect(found.length).toBeGreaterThan(0);
     for (const e of found.slice(0, 5)) expect(screen.getAllByRole('button', { name: startsWith(friendly(e.name)) }).length).toBeGreaterThan(0);
     expect(screen.queryAllByRole('button', { name: startsWith(friendly('AudioFlickerL')) })).toHaveLength(0);
-    fireEvent.change(search(), { target: { value: 'lower end' } }); // only in Lockup spot's description
-    expect(screen.getAllByRole('button', { name: startsWith('Lockup spot') }).length).toBeGreaterThan(0);
+    fireEvent.change(search(), { target: { value: 'fades out' } }); // only in the spot's description
+    expect(screen.getAllByRole('button', { name: startsWith('Spot on an effect') }).length).toBeGreaterThan(0);
   });
 
   it('says when nothing matches', () => {
@@ -448,7 +516,7 @@ describe('adding a layer', () => {
     open();
     fireEvent.change(search(), { target: { value: 'tip' } });
     fireEvent.click(button('Close'));
-    expect(screen.queryByRole('textbox', { name: 'Search templates' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search layers' })).toBeNull();
     open();
     expect(search().value).toBe('');
   });
@@ -593,8 +661,8 @@ describe('the tree of templates (NodeCard)', () => {
   it('makes a plain colour leaf a colour input named by its label, giving Rgb<r,g,b>', () => {
     const seen = vi.fn();
     render(<Tree start="Red" label="Tint" depth={1} seen={seen} />);
-    fireEvent.change(screen.getByLabelText('Tint', { selector: 'input' }), { target: { value: '#102030' } });
-    expect(lastNode(seen)).toBe('Rgb<16,32,48>');
+    fireEvent.change(screen.getByLabelText('Tint', { selector: 'input' }), { target: { value: '#ff7800' } });
+    expect(lastNode(seen)).toBe('Rgb<255,48,0>');
   });
 
   it('makes Int<N> a number box that gives Int<N> back', () => {

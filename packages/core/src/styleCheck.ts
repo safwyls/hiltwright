@@ -3,7 +3,7 @@
 // from the OS source, so a style that passes is made of real templates in the right places; only the build can say the
 // compiler is happy with the whole. Pure, so the editor can run it on every save and tests can run it on any style.
 
-import { CATALOGUE, paramFor, type Kind, type Node } from './styleTree';
+import { CATALOGUE, paramFor, type CatParam, type Kind, type Node } from './styleTree';
 
 export interface StyleProblem {
   /** Position in the top-level Layers<> (0 is the base), or null when the problem is the style as a whole. */
@@ -52,11 +52,17 @@ function editDistanceOne(a: string, b: string): boolean {
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
 }
 
-/** Slots the catalogue types wrongly (found by running it over real styles), and slots with a bare letter for a name, which it types by guess. */
+/**
+ * Slots the catalogue types wrongly (found by running it over real styles), and slots with a bare letter for a name,
+ * which it types by guess unless the OS source says the kind outright (`// A, B: COLOR` above AudioFlicker).
+ */
 const MISTYPED = new Set(['SmoothStep:WIDTH']);
-const typedByGuess = (parent: string, param: string) => MISTYPED.has(`${parent}:${param}`) || param.length <= 2;
+const typedByGuess = (parent: string, p: CatParam) => MISTYPED.has(`${parent}:${p.name}`) || (p.name.length <= 2 && !new RegExp(`^${p.kind}\\b`).test(p.doc));
 
-function walk(n: Node, expected: Kind | null, inside: { parent: string; param: string } | null, out: string[], depth = 0): void {
+/** The slot a node sits in. `guessed`: the slot's kind is the catalogue's guess, so nothing is held to it. */
+interface Slot { parent: string; param: string; guessed: boolean }
+
+function walk(n: Node, expected: Kind | null, inside: Slot | null, out: string[], depth = 0): void {
   if (depth > 60 || n.name.endsWith('...')) return;
   const e = CATALOGUE[n.name];
   if (!e && !isConstant(n.name)) {
@@ -67,10 +73,14 @@ function walk(n: Node, expected: Kind | null, inside: { parent: string; param: s
   }
   // The kind in this slot, against what was plainly put there.
   const got = plainKind(n);
-  if (inside && expected && expected !== 'OTHER' && got && !typedByGuess(inside.parent, inside.param)) {
+  if (inside && expected && expected !== 'OTHER' && got && !inside.guessed) {
     const fits = got === 'NUMBER' ? expected === 'FUNCTION' || expected === 'INTEGER' : got === expected;
     if (!fits) out.push(`${inside.parent} needs ${KIND_WORDS[expected]} for ${friendlyParam(inside.param)}, but “${n.name}” is ${got === 'NUMBER' ? 'a number' : KIND_WORDS[got]}.`);
   }
+  // A number written the wrong way round for its slot stops the build: a function slot takes Int<300>, a plain one 300.
+  // The OS source says outright which a slot is, so this holds for the slots with a guessed kind too.
+  if (inside && expected === 'FUNCTION' && isNumber(n.name)) out.push(`${inside.parent} needs Int<${n.name}> for ${friendlyParam(inside.param)}, not a bare ${n.name}.`);
+  if (inside && expected === 'INTEGER' && n.name === 'Int' && n.args.length === 1) out.push(`${inside.parent} needs a bare ${n.args[0].name} for ${friendlyParam(inside.param)}, not Int<${n.args[0].name}>.`);
   if (!e) return; // a constant has no arguments to check
   // How many arguments the template takes, where the catalogue says.
   if (e.params.length) { // a template with no listed parameters (WavLen<EFFECT_X>) is taken as the catalogue not knowing them
@@ -83,7 +93,7 @@ function walk(n: Node, expected: Kind | null, inside: { parent: string; param: s
   }
   n.args.forEach((a, i) => {
     const p = paramFor(e, i);
-    walk(a, p ? p.kind : null, p ? { parent: n.name, param: p.name } : null, out, depth + 1);
+    walk(a, p ? p.kind : null, p ? { parent: n.name, param: p.name, guessed: typedByGuess(n.name, p) } : null, out, depth + 1);
   });
 }
 const friendlyParam = (name: string): string => `“${name.toLowerCase().replace(/_/g, ' ')}”`;
@@ -102,7 +112,7 @@ export function checkStyle(root: Node, labels: readonly (string | null)[] = []):
     // Layers<> takes any number of colours: each layer is checked on its own.
     root.args.forEach((a, i) => {
       const out: string[] = [];
-      walk(a, 'COLOR', { parent: 'Layers', param: 'a layer' }, out);
+      walk(a, 'COLOR', { parent: 'Layers', param: 'a layer', guessed: false }, out);
       add(i, out, a);
     });
   } else {

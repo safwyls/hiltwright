@@ -6,6 +6,9 @@
 // the default colours are read out of the C++ by scanStyleArgs, so they cannot drift from the code.
 
 import type { BladeRole } from './config/generate';
+import { crackedCpp } from './cracks';
+import { tipGlowCpp } from './tipGlow';
+import { BULB_GOLD, TREE_GREEN, trimmedTreeCpp } from './trimmedTree';
 
 export interface LibraryLook {
   id: string;
@@ -35,8 +38,8 @@ template<class BASE, class OUT_TR, class IN_TR> using HwFxTr = Layers<BASE,
   ResponsiveClashL<RgbArg<CLASH_COLOR_ARG, Rgb<255,255,255>>, TrInstant, TrFade<250>>,
   ResponsiveLockupL<RgbArg<LOCKUP_COLOR_ARG, Rgb<255,255,255>>, TrInstant, TrFade<300>>,
   ResponsiveLightningBlockL<RgbArg<LB_COLOR_ARG, Rgb<160,200,255>>>,
-  ResponsiveDragL<RgbArg<DRAG_COLOR_ARG, Rgb<255,180,60>>>,
-  ResponsiveStabL<RgbArg<STAB_COLOR_ARG, Rgb<255,120,0>>>,
+  ${tipGlowCpp('drag', 'RgbArg<DRAG_COLOR_ARG, Rgb<255,180,60>>')},
+  ${tipGlowCpp('stab', 'RgbArg<STAB_COLOR_ARG, Rgb<255,120,0>>')},
   InOutTrL<OUT_TR, IN_TR>>;
 // The usual way in and out: a wipe from the hilt, and back down from the tip.
 template<class BASE> using HwFx = HwFxTr<BASE, TrWipeX<IgnitionTime<300>>, TrWipeInX<RetractionTime<500>>>;`;
@@ -61,11 +64,9 @@ export const LIBRARY_LOOKS: readonly LibraryLook[] = [
     description: 'A slow, steady swell between two colours, about one breath every two and a half seconds.',
   },
   {
-    id: 'hw_unstable', name: 'Unstable', roles: ['main', 'side'], alias: 'HwUnstable', usesFx: true, kb: 0.8, preview: '#ff0000', preview2: '#ff5000',
-    define: `using HwUnstable = HwFx<Layers<RgbArg<BASE_COLOR_ARG, Rgb<255,0,0>>,
-  BrownNoiseFlickerL<${ALT(255, 80, 0)}, Int<300>>,
-  RandomPerLEDFlickerL<AlphaL<Black, Int<14000>>>>>;`,
-    description: 'A cracked-crystal blade: restless drifts of a hotter colour with dark sparks crawling through it.',
+    id: 'hw_unstable', name: 'Unstable', roles: ['main', 'side'], alias: 'HwUnstable', usesFx: true, kb: 3.2, preview: '#ff0000', preview2: '#600000',
+    define: `using HwUnstable = HwFx<${crackedCpp('RgbArg<BASE_COLOR_ARG, Rgb<255,0,0>>')}>;`,
+    description: 'A cracked-crystal blade: solid colour with dark cracks racing from the hilt to the tip, each one deepening and fading as it goes.',
   },
   {
     id: 'hw_fire', name: 'Fire', roles: ['main', 'side'], alias: 'HwFire', usesFx: true, kb: 1.1, preview: '#ff0000', preview2: '#ffff00',
@@ -108,6 +109,11 @@ export const LIBRARY_LOOKS: readonly LibraryLook[] = [
     id: 'hw_stardust', name: 'Stardust', roles: ['main', 'side'], alias: 'HwStardust', usesFx: true, kb: 0.7, preview: '#0000ff', preview2: '#ffffff',
     define: `using HwStardust = HwFx<Layers<${BASE}, SparkleL<${ALT(255, 255, 255)}, 300, 1024>>>;`,
     description: 'Pinpoints of the second colour flare up at random along the blade and melt away into their neighbours.',
+  },
+  {
+    id: 'hw_tree', name: 'Trimmed tree', roles: ['main', 'side'], alias: 'HwTree', usesFx: true, kb: 5.8, preview: '#005502', preview2: '#ff5800',
+    define: `using HwTree = HwFx<${trimmedTreeCpp(`RgbArg<BASE_COLOR_ARG, Rgb<${TREE_GREEN.join(',')}>>`, ALT(...BULB_GOLD))}>;`,
+    description: 'A green tree with ornaments that stay in their places and shimmer. Small gold bulbs between them, in the second colour, blink off at random and come back, like old lights that click off when they get warm.',
   },
   {
     id: 'hw_lava', name: 'Lava lamp', roles: ['main', 'side'], alias: 'HwLava', usesFx: true, kb: 1.3, preview: '#ff1e00', preview2: '#ffa000',

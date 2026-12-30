@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BladeSim, LIBRARY_LOOKS, SIMULATED_LOOKS } from '../src';
+import { BULB, BULBS, ORNAMENT, ORNAMENTS } from '../src/trimmedTree';
 
 const N = 132;
 const led = (f: Float32Array, i: number): [number, number, number] => [f[i * 3], f[i * 3 + 1], f[i * 3 + 2]];
@@ -251,6 +252,33 @@ describe('blade simulator', () => {
 });
 
 // Audit of baseline-styles (styles-test-coverage).
+describe('the trimmed tree', () => {
+  const at = (place: number, leds: number) => Math.min(leds - 1, Math.floor((place / 32768) * leds));
+
+  it('has a clear stretch of tree between every light', () => {
+    const lights = [...ORNAMENTS.map((o) => [o.at, ORNAMENT.ring]), ...BULBS.map((b) => [b, BULB.ring])].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < lights.length; i++) expect(lights[i][0] - lights[i][1] / 2 - (lights[i - 1][0] + lights[i - 1][1] / 2), `after light ${i}`).toBeGreaterThan(250);
+  });
+
+  it.each([72, 110, 132, 144])('keeps its ornaments lit while each bulb goes off and on in its own time, on %i LEDs', (leds) => {
+    const sim = new BladeSim('hw_tree', leds, 5);
+    sim.setOn(true);
+    const dark = BULBS.map(() => 0); const lit = BULBS.map(() => 0); const together = { all: 0, frames: 0 }; const offs = BULBS.map(() => 0); const was = BULBS.map(() => true);
+    for (let t = 0; t < 60000; t += 1000 / 60) {
+      const f = sim.frame(t);
+      if (t < 1000) continue;
+      const red = (place: number) => f[at(place, leds) * 3];
+      expect(red(ORNAMENTS[0].at)).toBeGreaterThan(0.2);
+      expect(f[at(ORNAMENTS[2].at, leds) * 3 + 2]).toBeGreaterThan(0.2);
+      const on = BULBS.map((b) => red(b) > 0.4);
+      on.forEach((x, i) => { if (x) lit[i]++; else dark[i]++; if (was[i] && !x) offs[i]++; was[i] = x; });
+      together.frames++; if (on.every((x) => x === on[0]) && !on[0]) together.all++;
+    }
+    lit.forEach((n, i) => { expect(n, `bulb ${i}`).toBeGreaterThan(dark[i] * 3); expect(offs[i], `bulb ${i}`).toBeGreaterThan(8); });
+    expect(together.all / together.frames).toBeLessThan(0.02); // they never go out as one
+  });
+});
+
 describe('style audit', () => {
   /** The largest channel difference between two frames. */
   const diff = (a: Float32Array, b: Float32Array) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };

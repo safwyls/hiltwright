@@ -5,7 +5,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList, packList } from './sharedLists';
 import { favouritesFirst, favouritesOnTop } from './favouritesFirst';
 import { stepFont } from './fontStep';
-import { PROPS, propFamily, SIMULATED_LOOKS, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, type LockupType, type LookDef } from '@hiltwright/core';
+import { SWINGS, movesFor } from './flourish';
+import { inDemoRoom, useShowing, type Showing } from './showing';
+import { itemOf, sleep } from './pageParts';
+import { ColourSwatch } from './ColourSwatch';
+import { PROPS, propFamily, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, type LockupType, type LookDef } from '@hiltwright/core';
 import { BLADE_DIAMETERS, DEFAULT_SCENE, DemoScene, STRIP_DENSITIES, ledsFor, type BladeDiameter, type ControlMode, type Motion, type SceneSettings } from './demoScene';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
@@ -20,12 +24,13 @@ import { ContributorLogo, useContributors } from './credits';
 import type { Object3D } from 'three';
 import { Select } from './Select';
 import { LookPreviewNote } from './PreviewNote';
+import { cleanScene, type BladeDrawing } from '../../shared/demoSettings';
 
 // Hiltwright's own looks; the owner's saved looks (built or pasted) join them once loaded, when they can be simulated.
 /** The hilt the room opens with: a pack that ships inside the app. */
 const BUILT_IN_PACK = 'punk-saber';
-const STARTERS = STARTER_LOOKS.filter((l) => SIMULATED_LOOKS.includes(l.id) && (l.roles.includes('main') || l.roles.includes('side')));
-const SLIDERS: { key: Exclude<keyof SceneSettings, 'grid' | 'bladeInches' | 'bladeDiameter' | 'ledsPerMetre' | 'staff' | 'bladeWhenOff'>; label: string; min: number; max: number; step: number; hint: string; centre?: number }[] = [
+const STARTERS = STARTER_LOOKS.filter((l) => inDemoRoom(l, canSimulateLook));
+const SLIDERS: { key: Exclude<keyof SceneSettings, 'drawing' | 'grid' | 'bladeInches' | 'bladeDiameter' | 'ledsPerMetre' | 'staff' | 'bladeWhenOff'>; label: string; min: number; max: number; step: number; hint: string; centre?: number }[] = [
   // Each reads as an offset from its default: the defaults are what looks right, and either way from them is a tweak.
   { key: 'glow', label: 'Glow', min: 0, max: 3, step: 0.05, hint: 'Strength of the glow around the blade', centre: DEFAULT_SCENE.glow },
   { key: 'glowSpread', label: 'Glow spread', min: 0, max: 1, step: 0.02, hint: 'How far the glow reaches', centre: DEFAULT_SCENE.glowSpread },
@@ -33,6 +38,12 @@ const SLIDERS: { key: Exclude<keyof SceneSettings, 'grid' | 'bladeInches' | 'bla
   { key: 'bladeLight', label: 'Blade light', min: 0, max: 3, step: 0.05, hint: 'How strongly the blade lights the floor and the hilt', centre: DEFAULT_SCENE.bladeLight },
   { key: 'roomLight', label: 'Room light', min: 0, max: 2.5, step: 0.05, hint: 'The room\u2019s own lamps. All the way down, only the blade lights the scene', centre: DEFAULT_SCENE.roomLight },
   { key: 'haze', label: 'Haze', min: 0, max: 0.3, step: 0.005, hint: 'How quickly the room fades with distance', centre: DEFAULT_SCENE.haze },
+];
+/** The ways to draw a lit blade, by what each looks like. */
+const DRAWINGS: { key: BladeDrawing; label: string; says: string }[] = [
+  { key: 'film', label: 'On film', says: 'A nearly white core in a wide, deep glow, as in the films.' },
+  { key: 'core', label: 'Bright core', says: 'A pale core with more colour at the edges, and a tighter glow.' },
+  { key: 'hand', label: 'In the hand', says: 'The colour right across the blade, paler in the middle, with no white core.' },
 ];
 /** A hilt in the room: one the owner loaded (key = its id) or a pack's (key = `pack:<id>`), so neither can stand for the other. */
 interface RoomHilt { key: string; id?: string; name: string; format: HiltFormat; fit: HiltFit; packId?: string; creator?: string; /** Bumped when its model is replaced, to reload it. */ rev?: number }
@@ -46,7 +57,7 @@ const HOLDS: { type: LockupType; label: string; key: string }[] = [{ type: 'norm
 const api = () => window.hiltwright;
 const LIBRARY = 'library';
 
-export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLook?: string | null; initialFont?: string | null; board: Board; /** The workshop on the website: fonts are folders opened in the page, and hilts last the visit. */ inBrowser?: boolean }) {
+export function Demo({ initialLook, initialFont, board, show, inBrowser }: { initialLook?: string | null; initialFont?: string | null; board: Board; /** A style or a font the assistant shows here. */ show?: Showing | null; /** The workshop on the website: fonts are folders opened in the page, and hilts last the visit. */ inBrowser?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<DemoScene | null>(null);
   const [saved, setSaved] = useState<LookDef[]>([]);
@@ -226,6 +237,43 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
     }
     setSoundNote(`The font "${folder}" is not in the Font library. Add it there to hear it here.`);
   };
+  // The assistant shows a style or a font: the panel turns to it, it is chosen, and the blade comes on, each a moment after
+  // the last so the owner can follow, and see where they would do it themselves. Then the saber swings, tilts or twists by
+  // itself when that is what the style answers to. A press on the saber takes it back at once.
+  const showRun = useRef(0);
+  // The last one shown to its end. Until then the chosen style and font are not marked as in view (`data-item`), so the
+  // assistant does not say the blade is on while it is still going out.
+  const [presented, setPresented] = useState<Showing | null>(null);
+  const settled = !show || presented === show;
+  const showStyleOrFont = async (s: Showing) => {
+    const { what, id, colour } = s;
+    const mine = ++showRun.current;
+    /** The room, while it is open and nothing else has been asked for since. */
+    const here = () => (mine === showRun.current ? scene.current : null);
+    const isFont = what === 'font';
+    setHold(null); here()?.setOn(false);
+    setTab(isFont ? 'sound' : 'blade'); setBladeTab('main'); setFromNote(null);
+    await sleep(700);
+    if (!here()) return;
+    if (isFont) {
+      let from: { source: Source; path: string } | null = null;
+      for (const s of sources) { const f = (await entriesOf(s)).find((x) => x.name === id); if (f) { from = { source: s, path: f.path }; break; } }
+      if (!from) { here()?.setOn(true); return; }
+      setSource(from.source); await loadFont(id, from.source, from.path);
+    } else {
+      setLookId(id); setTried(colour ? { 1: colour } : {});
+      await sleep(500);
+    }
+    here()?.setOn(true);
+    // The font's preon can hold the blade back for a while.
+    for (let n = 0; n < 80 && here() && !here()!.isLit; n++) await sleep(100);
+    if (!here()) return;
+    setPresented(s);
+    await sleep(1000);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    here()?.play(isFont ? SWINGS : movesFor(LOOKS.find((l) => l.id === id) ?? LOOKS[0]));
+  };
+  useShowing(show, show?.what === 'font' ? sourcesRead : savedRead, (s) => void showStyleOrFont(s));
   const [control, setControl] = useState<ControlMode>(() => { try { return localStorage.getItem('hiltwright.demo.control') === 'steer' ? 'steer' : 'hold'; } catch { return 'hold'; } });
   const [look3d, setLook3d] = useState<SceneSettings>({ ...DEFAULT_SCENE });
   // Hilts: the owner's own models and pack hilts, kept by the app in its data folder (main/hilts.ts) with the scene
@@ -270,7 +318,7 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
     void (async () => {
       try {
         const { room, moveNote } = await loadHiltList();
-        if (room.scene) setLook3d(room.scene);
+        if (room.scene) setLook3d(cleanScene(room.scene)); // one kept by the website, or by an older version, can lack a setting
         setHiltKey(room.chosen ?? '');
         if (moveNote) setHiltNote(moveNote);
         setRoomReady(true);
@@ -487,7 +535,8 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('dblclick', dbl); el.addEventListener('contextmenu', menu); el.addEventListener('mousedown', noAutoscroll);
     window.addEventListener('keydown', key);
-    const igniteSoon = setTimeout(() => room.setOn(true), 500);
+    // Not while the assistant shows something: the blade comes on once that is chosen.
+    const igniteSoon = setTimeout(() => { if (!showRun.current) room.setOn(true); }, 500);
     return () => {
       clearTimeout(igniteSoon); ro.disconnect(); window.removeEventListener('keydown', key);
       el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
@@ -549,7 +598,7 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
                   </div>
                 )}
                 <label className="field"><span className="label">{staff ? 'Staff blade style' : 'Style'}</span>
-                  <span className="input sans"><span className="ellip">{cur.name}</span><span className="caret"><Icon name="down" /></span>
+                  <span className="input sans" data-item={staff || !settled ? undefined : itemOf('style', curId)}><span className="ellip">{cur.name}</span><span className="caret"><Icon name="down" /></span>
                     <Select value={curId} aria-label={staff ? 'Staff blade style' : 'Style'} onChange={(e) => setId(e.target.value)}><optgroup label="Hiltwright">{STARTERS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>{saved.length > 0 && <optgroup label="Your styles">{saved.map((l) => <option key={l.id} value={l.id}>{l.name}{l.by && l.by !== 'you' ? ` (${l.by})` : ''}</option>)}</optgroup>}</Select></span>
                 </label>
                 <span className="hint" style={{ fontSize: 12 }}>{cur.description}</span>
@@ -561,11 +610,9 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
                       {cols.map((n) => {
                         const shown = curTried[n] ?? cur.defaults?.[n] ?? (n === 1 ? cur.preview : '#ffffff');
                         return (
-                          <label key={n} className={`swatch ${curTried[n] ? '' : 'linked'}`} style={{ width: 'auto', height: 28, padding: '0 8px', gap: 6 }} title={argInfo(n).name}>
-                            <span className="sq" style={{ width: 12, height: 12, background: shown, boxShadow: `0 0 8px ${shown}` }} />
+                          <ColourSwatch key={n} led={shown} label={`${argInfo(n).name}${staff ? ' of the staff blade' : ''}`} size={12} className={curTried[n] ? '' : 'linked'} style={{ width: 'auto', height: 28, padding: '0 8px', gap: 6 }} title={argInfo(n).name} onMove={(led) => setCol((t) => ({ ...t, [n]: led }))}>
                             <span className="small nowrap">{argInfo(n).name.replace(/ colour$/i, '')}</span>
-                            <input type="color" value={shown} aria-label={`${argInfo(n).name}${staff ? ' of the staff blade' : ''}`} onChange={(e) => setCol((t) => ({ ...t, [n]: e.target.value }))} />
-                          </label>
+                          </ColourSwatch>
                         );
                       })}
                     </div>
@@ -616,7 +663,7 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
                     const to = stepFont(fonts.map((f) => f.name), fontName, -1);
                     return <button type="button" className="chip" style={{ height: 28, padding: '0 7px' }} disabled={!!loading || !to} aria-label="Previous font" title={to ? `Previous font: ${libNames[to] ?? to}` : 'Previous font'} onClick={() => to && void loadFont(to)}><Icon name="chev" style={{ transform: 'scaleX(-1)' }} /></button>;
                   })()}
-                  <span className="input sans grow" style={{ height: 28, fontSize: 12, minWidth: 0 }}><span className="ellip">{(fontName && (libNames[fontName] ?? fontName)) || (fonts.length ? 'Pick a font' : 'No fonts here')}</span><span className="caret"><Icon name="down" /></span>
+                  <span className="input sans grow" data-item={loading || !settled ? undefined : itemOf('font', fontName)} style={{ height: 28, fontSize: 12, minWidth: 0 }}><span className="ellip">{(fontName && (libNames[fontName] ?? fontName)) || (fonts.length ? 'Pick a font' : 'No fonts here')}</span><span className="caret"><Icon name="down" /></span>
                     <Select value={fontName} aria-label="Sound font" disabled={!!loading} onChange={(e) => void loadFont(e.target.value)}><option value="">Pick a font</option>{(() => {
                       const opt = (f: { name: string }) => <option key={f.name} value={f.name}>{libNames[f.name] ?? f.name}</option>;
                       const favs = favFirst && source.kind === 'library' ? fonts.filter((f) => libFavs.has(f.name)) : [];
@@ -684,7 +731,7 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
         </div>
 
         {/* The deck: everything you can do to the saber, with its key. */}
-        <div className="col" style={{ gap: 8, padding: 12, borderTop: '1px solid var(--line)', background: 'color-mix(in srgb,var(--bg0) 60%,transparent)', flex: 'none' }} data-tour="demo-deck">
+        <div className="col" style={{ gap: 8, padding: 12, borderTop: '1px solid var(--line)', background: 'color-mix(in srgb,var(--bg0) 60%,transparent)', flex: 'none' }} data-tour="demo-deck" data-lit={motion.on}>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn sm pri grow" style={{ justifyContent: 'center' }} title={motion.preon ? 'Preon is playing; pressing again cancels it, as on the saber' : undefined} onClick={() => { room?.setOn(!room.isOn); setHold(null); }}><span className="b"><span className="i">{motion.on ? 'Retract' : motion.preon ? 'Cancel preon' : 'Ignite'}<kbd className="kbd">Space</kbd></span></span></button>
             <button type="button" className="chip" aria-pressed={tab === 'help'} title="Every mouse and keyboard control" onClick={toggleHelp}><kbd className="kbd" style={{ margin: '0 6px 0 0' }}>?</kbd>Controls</button>
@@ -724,6 +771,14 @@ export function Demo({ initialLook, initialFont, board, inBrowser }: { initialLo
         {sceneOpen && roomRead && (
           <div className="col scroll" style={{ gap: 7, padding: '0 12px 12px', fontSize: 12, minHeight: 0 }}>
             <button type="button" className="row between" aria-expanded={lightOpen} onClick={() => setLightOpen((o) => !o)}><span className="label">Light</span><span style={{ display: 'flex', width: 14, height: 14, color: 'var(--mute)' }}><Icon name={lightOpen ? 'down' : 'chev'} /></span></button>
+            {lightOpen && (
+              <div className="col" style={{ gap: 5 }}>
+                <div className="seg sm" role="radiogroup" aria-label="How the blade is drawn" style={{ flexWrap: 'nowrap' }}>
+                  {DRAWINGS.map((d) => <button key={d.key} type="button" role="radio" aria-checked={look3d.drawing === d.key} className={look3d.drawing === d.key ? 'on' : ''} title={d.says} style={{ flex: '1 0 auto', justifyContent: 'center', padding: '0 8px' }} onClick={() => setLook3d((v) => ({ ...v, drawing: d.key }))}>{d.label}</button>)}
+                </div>
+                <span className="hint">{DRAWINGS.find((d) => d.key === look3d.drawing)?.says}</span>
+              </div>
+            )}
             {lightOpen && SLIDERS.map((sl) => (
               <label key={sl.key} className="row" style={{ gap: 8 }} title={sl.hint}>
                 <span className="dim" style={{ width: 76, flex: 'none' }}>{sl.label}</span>

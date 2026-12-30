@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASES, BladeSim, EFFECTS, TRANSITIONS, defaultStyle, generateConfig, isStyleDoc, newBlock, registerStyleSim, sharedSettings, styleToCpp, styleToLook, styleToSim, type SaberConfigModel } from '../src';
+import { BASES, BladeSim, EFFECTS, LIBRARY_LOOKS, TRANSITIONS, defaultStyle, generateConfig, isStyleDoc, newBlock, offered, registerStyleSim, sharedSettings, styleToCpp, styleToLook, styleToSim, type SaberConfigModel } from '../src';
 
 const run = (sim: BladeSim, t0: number, t1: number) => { let f = sim.frame(t0); for (let t = t0; t <= t1; t += 1000 / 60) f = sim.frame(t); return f; };
 
@@ -16,6 +16,18 @@ describe('style editor model', () => {
       const f = run(sim, 0, 800);
       expect(f.every((v) => v >= 0 && v <= 1 && Number.isFinite(v)), `${b.kind} ${tr.kind}`).toBe(true);
     }
+  });
+
+  it('Unstable is offered once, and a style saved with the older one keeps the code it was built with', () => {
+    expect(offered(BASES, 'steady').filter((b) => b.name.startsWith('Unstable')).map((b) => b.kind)).toEqual(['cracks']);
+    expect(offered(BASES, 'unstable').filter((b) => b.name.startsWith('Unstable')).map((b) => b.name)).toEqual(['Unstable', 'Unstable (older)']);
+    const saved = { ...defaultStyle('t'), base: { kind: 'unstable', params: { base: '#ff0000', alt: '#ff5000', grade: 300, depth: 14000 } } };
+    expect(styleToCpp(saved, 'X')).toContain('Layers<RgbArg<BASE_COLOR_ARG, Rgb<255,0,0>>, BrownNoiseFlickerL<RgbArg<ALT_COLOR_ARG, Rgb<255,80,0>>, Int<300>>, RandomPerLEDFlickerL<AlphaL<Black, Int<14000>>>>');
+    // As picked, the block is the library's Unstable, letter for letter.
+    const now = { ...defaultStyle('t'), base: newBlock(BASES.find((b) => b.kind === 'cracks')!) };
+    const library = LIBRARY_LOOKS.find((l) => l.id === 'hw_unstable')!.define.replace(/^using HwUnstable = HwFx</, '').replace(/>;$/, '');
+    expect(library).toMatch(/^StripesX</);
+    expect(styleToCpp(now, 'X')).toContain(library);
   });
 
   it('a built look carries its colours as live arguments, and its define reaches the config', () => {

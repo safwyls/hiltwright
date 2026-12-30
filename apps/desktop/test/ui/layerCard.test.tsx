@@ -8,8 +8,9 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { useState, type ComponentProps } from 'react';
 import {
-  CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, RECIPES, TR_CHOICES, at, defaultFor, describeComposed, layerCue, parseStyle, printStyle, readBase, readLayer,
+  CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, TR_CHOICES, at, defaultFor, describeComposed, layerCue, parseStyle, printStyle, readBase, readLayer,
   setAt, setParam, setShape, setStrength, setWhen, trNode, trView, unlockPair, waveSize, waveWidth, type Cue, type Node, type Words,
+  rgbTemplate, swatchToLed,
 } from '@hiltwright/core';
 import { ColourControl, LayerCardView, TrControl } from '../../src/renderer/src/LayerCard';
 import { COLOR_ARGS, colourName, describe as describeEntry, friendly, friendlyEnum } from '../../src/renderer/src/treeWords';
@@ -32,7 +33,7 @@ const SEE_THROUGH = 'AlphaL<White,Int<16384>>';
 const FORCE = 'TransitionEffectL<TrConcat<TrInstant,White,TrFade<300>>,EFFECT_FORCE>';
 const lockupOf = (type: string) => `LockupTrL<AlphaL<White,Bump<Int<16384>,Int<8000>>>,TrInstant,TrFade<100>,SaberBase::LOCKUP_${type}>`;
 const effectOf = (effect: string) => `TransitionEffectL<TrConcat<TrInstant,White,TrFade<300>>,${effect}>`;
-const recipe = (name: string) => RECIPES.find((r) => r.name === name)!.code;
+const LOCKUP_SPOT = 'LockupTrL<AlphaL<White,Bump<Scale<BladeAngle<>,Int<26000>,Int<6000>>,Scale<SwingSpeed<100>,Int<9000>,Int<14000>>>>,TrInstant,TrFade<100>,SaberBase::LOCKUP_NORMAL>';
 const INOUT = 'InOutTrL<TrWipe<300>,TrWipeIn<500>>';
 
 type CardProps = ComponentProps<typeof LayerCardView>;
@@ -90,7 +91,7 @@ describe('the header and footer', () => {
   it('has "Hold it" on a lockup layer, calling onCue with its cue', async () => {
     const user = userEvent.setup();
     const onCue = vi.fn();
-    render(<Card start={recipe('Lockup spot')} onCue={onCue} />);
+    render(<Card start={LOCKUP_SPOT} onCue={onCue} />);
     await user.click(screen.getByRole('button', { name: 'Hold it' }));
     expect(onCue).toHaveBeenCalledWith({ lockup: 'normal' });
     expect(screen.queryByRole('button', { name: 'Trigger' })).toBeNull();
@@ -227,7 +228,7 @@ describe('the header and footer', () => {
 // ---------------- the sentence ----------------
 
 describe('the sentence that says what the layer does', () => {
-  it.each([SPOT, TIP, HILT, FORCE, recipe('Lockup spot')])('reads %s as describeComposed says', (s) => {
+  it.each([SPOT, TIP, HILT, FORCE, LOCKUP_SPOT])('reads %s as describeComposed says', (s) => {
     const { layer, card } = composed(s);
     render(<Card start={s} />);
     expect(text()).toContain(plain(describeComposed(layer, card, colourName)).trim());
@@ -275,7 +276,9 @@ describe('What: a plain colour', () => {
     render(<Card start={SPOT} onChange={onChange} />);
     fireEvent.change(colourInput(), { target: { value: '#00ff80' } });
     const { layer, card } = composed(SPOT);
-    expect(last(onChange)).toBe(printStyle(setAt(layer, card.colour, parseStyle('Rgb<0,255,128>'))));
+    expect(last(onChange)).toBe(printStyle(setAt(layer, card.colour, parseStyle(rgbTemplate(swatchToLed('#00ff80'))))));
+    // The colour as it was picked, not the LED values the code has.
+    expect(colourInput().value).toBe('#00ff80'); expect(colourInput().closest('label')!.title).toBe('Rgb<0,255,55> in the style code');
   });
 
   const wrapped = (s: string, arg: string, isBase = false) => {
@@ -769,7 +772,7 @@ describe('a base template', () => {
 describe('posing the saber while a Where number is touched', () => {
   it('holds the effect with no pose for a fixed number', () => {
     const onCue = vi.fn();
-    const s = recipe('Spot on an effect');
+    const s = 'TransitionEffectL<TrConcat<TrInstant,AlphaL<White,Bump<Int<16384>,Int<8000>>>,TrFade<300>>,EFFECT_CLASH>';
     render(<Card start={s} onCue={onCue} />);
     fireEvent.change(slider('Position'), { target: { value: '20000' } });
     const cue = onCue.mock.calls.at(-1)![0] as Cue;
@@ -779,7 +782,7 @@ describe('posing the saber while a Where number is touched', () => {
 
   it('poses the saber for the end of a reacting number', () => {
     const onCue = vi.fn();
-    const s = recipe('Lockup spot');
+    const s = LOCKUP_SPOT;
     render(<Card start={s} onCue={onCue} />);
     fireEvent.change(screen.getAllByRole('slider', { name: /pointing down/i })[0], { target: { value: '20000' } });
     expect(onCue.mock.calls.at(-1)![0]).toEqual({ lockup: 'normal', pose: { tilt: -90 }, hold: true });

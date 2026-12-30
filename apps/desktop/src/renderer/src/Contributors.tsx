@@ -8,6 +8,9 @@ import type { LibraryFont, PackInfo } from '../../shared/api';
 import { listHilts } from './hiltStore';
 import { Icon } from './Icon';
 import { LoadingSpace } from './Loader';
+import { itemOf } from './pageParts';
+import { colourSq } from './ColourSwatch';
+import { useShowing, type Showing } from './showing';
 import { ContributorLogo, CreditCard, NOT_A_CONTRIBUTOR, useContributors } from './credits';
 
 const api = () => window.hiltwright;
@@ -15,7 +18,7 @@ const api = () => window.hiltwright;
 interface HiltCredit { name: string; licence: string | null }
 interface Person { name: string; fonts: LibraryFont[]; looks: LookDef[]; hilts: HiltCredit[] }
 
-export function Contributors({ onFonts, onLooks, onDemo }: { onFonts: () => void; onLooks: (creator: string) => void; onDemo: () => void }) {
+export function Contributors({ onFonts, onLooks, onDemo, show }: { /** Someone the assistant shows here. */ show?: Showing | null; onFonts: () => void; onLooks: (creator: string) => void; onDemo: () => void }) {
   const people = useContributors();
   const [fonts, setFonts] = useState<LibraryFont[]>([]);
   const [saved, setSaved] = useState<LookDef[]>([]);
@@ -48,6 +51,7 @@ export function Contributors({ onFonts, onLooks, onDemo }: { onFonts: () => void
     const n = (p: Person) => p.fonts.length + p.looks.length + p.hilts.length;
     return [...m.values()].sort((a, b) => n(b) - n(a) || a.name.localeCompare(b.name));
   }, [fonts, saved, hilts, people.list]);
+  useShowing(show, !loading, ({ id }) => { setQ(''); if (id) { setSelected(id); setNote(null); } });
   const visible = everyone.filter((p) => !q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase()));
   const sel = everyone.find((p) => p.name === selected) ?? visible[0] ?? null;
   const count = (p: Person) => [p.fonts.length ? `${p.fonts.length} font${p.fonts.length === 1 ? '' : 's'}` : null, p.looks.length ? `${p.looks.length} style${p.looks.length === 1 ? '' : 's'}` : null, p.hilts.length ? `${p.hilts.length} hilt${p.hilts.length === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || 'nothing here yet';
@@ -62,7 +66,7 @@ export function Contributors({ onFonts, onLooks, onDemo }: { onFonts: () => void
         <div className="list scroll grow" role="listbox" aria-label="Contributors">
           {loading && <LoadingSpace text="Gathering everyone credited…" />}
           {!loading && visible.map((p) => (
-            <button key={p.name} type="button" role="option" aria-selected={p === sel} className={`li click ${p === sel ? 'on' : ''}`} style={{ minHeight: 56 }} onClick={() => { setSelected(p.name); setNote(null); }}>
+            <button key={p.name} type="button" role="option" data-item={itemOf('contributor', p.name)} aria-selected={p === sel} className={`li click ${p === sel ? 'on' : ''}`} style={{ minHeight: 56 }} onClick={() => { setSelected(p.name); setNote(null); }}>
               <ContributorLogo name={p.name} logo={people.logoFor(p.name)} size={32} />
               <span className="col grow" style={{ gap: 0, minWidth: 0, textAlign: 'left' }}><b className="ellip" style={{ fontWeight: 600 }}>{p.name}</b><span className="hint ellip">{count(p)}</span></span>
               {people.urlFor(p.name) && <Icon name="link" style={{ width: 14, height: 14, color: 'var(--mute)', flex: 'none' }} />}
@@ -98,7 +102,7 @@ export function Contributors({ onFonts, onLooks, onDemo }: { onFonts: () => void
             {sel.looks.length > 0 && (
               <div className="col" style={{ gap: 8 }}>
                 <div className="row between"><span className="label">Styles</span><button type="button" className="holo small" onClick={() => onLooks(sel.name)}>Show their styles</button></div>
-                <div className="row wrap" style={{ gap: 6 }}>{sel.looks.map((l) => <span key={l.id} className="chip" style={{ textTransform: 'none', letterSpacing: 0, fontFamily: 'inherit', fontSize: 12.5 }}><span style={{ display: 'inline-block', width: 9, height: 9, background: l.preview, boxShadow: `0 0 6px ${l.preview}` }} />{l.name}</span>)}</div>
+                <div className="row wrap" style={{ gap: 6 }}>{sel.looks.map((l) => <span key={l.id} className="chip" style={{ textTransform: 'none', letterSpacing: 0, fontFamily: 'inherit', fontSize: 12.5 }}><span style={{ display: 'inline-block', ...colourSq(l.preview, 9, 6) }} />{l.name}</span>)}</div>
               </div>
             )}
 

@@ -3,6 +3,7 @@
 import { readFile, readdir, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app } from 'electron';
+import { measureFont, soundFilesOf, type SoundFacts } from '@hiltwright/core';
 import { MAX_UNPACKED_BYTES, copyPackFontToCard } from './packCopy';
 import type { CopyOptions, FontEntry } from './sd';
 import { decodeMesh, readItem, readManifest, type PackManifest, type PackedMesh } from './hwpack';
@@ -82,6 +83,26 @@ export async function packFont(id: string): Promise<{ name: string; files: Recor
     bytes += b.length;
   }
   return { name: manifest.name, files, ini: manifest.ini ?? {}, smoothsw: manifest.smoothsw ?? {}, bytes, skipped: 0 };
+}
+
+const measured = new Map<string, SoundFacts | null>();
+/** How the fonts that come as packs sound, by pack id (core fontSound.ts). Measured once a run; the sounds stay here. */
+export async function packMeasures(): Promise<Record<string, SoundFacts>> {
+  const out: Record<string, SoundFacts> = {};
+  for (const p of await listPacks()) {
+    if (p.kind !== 'font') continue;
+    if (!measured.has(p.id)) {
+      try {
+        const { file, manifest, itemsStart } = await load(p.file);
+        const wavs = manifest.items.filter((i) => i.kind === 'wav'); const pick = soundFilesOf(wavs.map((i) => i.name));
+        const read = (names: string[]) => names.map((n) => new Uint8Array(readItem(file, manifest, itemsStart, wavs.find((i) => i.name === n)!)));
+        measured.set(p.id, measureFont({ hum: read(pick.hum), clash: read(pick.clash), ignition: read(pick.ignition) }));
+      } catch (err) { console.log(`[packs] ${p.id} could not be measured: ${String(err)}`); measured.set(p.id, null); }
+    }
+    const facts = measured.get(p.id);
+    if (facts) out[p.id] = facts;
+  }
+  return out;
 }
 
 /** Copy a font pack's folder to a card, all or nothing. Refused unless the pack's creator allowed copying. */

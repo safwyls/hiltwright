@@ -276,6 +276,15 @@ describe('the selected style\'s actions', () => {
     expect(props.onEdit).toHaveBeenCalledWith(built);
   });
 
+  it('keeps "Edit the layers", "Remove from library" and its question out of the part that scrolls', async () => {
+    const { user } = await show({ list: [styleToLook(defaultStyle('Ashfall'), 'look_ashfall_1')] });
+    await select(user, 'Ashfall');
+    const scrolls = panel().querySelector('.scroll')!;
+    for (const name of ['Edit the layers', 'Remove from library']) expect(scrolls.contains(within(panel()).getByRole('button', { name }))).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Remove from library' }));
+    expect(scrolls.contains(within(panel()).getByRole('alertdialog', { name: 'Remove this style' }))).toBe(false);
+  });
+
   it('offers no "Edit the layers" on a starter or a pasted style', async () => {
     const { user } = await show({ list: [pastedLook({ name: 'Crimson' })] });
     expect(screen.queryByRole('button', { name: 'Edit the layers' })).toBeNull();

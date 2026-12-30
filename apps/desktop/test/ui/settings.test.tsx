@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// Settings: the theme, favourite fonts first, beta updates, and the page's lock while the guided tour runs.
+// Settings: its tabs, the theme, favourite fonts first, updates, and the page's lock while the guided tour runs.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Settings } from '../../src/renderer/src/Settings';
+import { SETTINGS_TAB_KEY, Settings } from '../../src/renderer/src/Settings';
+import type { UpdatesView } from '../../src/renderer/src/Updates';
 import { THEMES } from '../../src/shared/themes';
 import { CHECK_ON_START_KEY, initialState, type UpdateState } from '../../src/shared/updates';
 import { FAVOURITES_FIRST_KEY, favouritesFirst } from '../../src/renderer/src/favouritesFirst';
@@ -37,6 +38,47 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const checked = (el: HTMLElement) => (el as HTMLInputElement).checked || el.getAttribute('aria-checked') === 'true';
+
+const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent);
+const openTab = (name: string) => userEvent.setup({ delay: null }).click(screen.getByRole('tab', { name }));
+
+describe('tabs', () => {
+  it('shows one subject at a time, starting with Appearance', async () => {
+    render(<Settings touring={false} />);
+    expect(tabs()).toEqual(['Appearance', 'Fonts', 'Updates']);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Appearance');
+    expect(screen.getAllByRole('radio')).toHaveLength(THEMES.length);
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    await openTab('Updates');
+    expect(screen.getByRole('tabpanel', { name: 'Updates' })).toBeTruthy();
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
+    expect(betaSwitch()).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('comes back to the tab that was open last, also when the page is drawn afresh', async () => {
+    const { unmount } = render(<Settings touring={false} />);
+    await openTab('Fonts');
+    unmount();
+    render(<Settings touring={false} />);
+    expect(favSwitch()).toBeTruthy();
+  });
+
+  it('starts from Appearance in the tour, and leaves the tab remembered alone', async () => {
+    localStorage.setItem(SETTINGS_TAB_KEY, 'updates');
+    render(<Settings touring />);
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(1);
+    await openTab('Fonts');
+    expect(localStorage.getItem(SETTINGS_TAB_KEY)).toBe('updates');
+  });
+
+  it('falls back to Appearance when the tab remembered is not there', () => {
+    install(false); localStorage.setItem(SETTINGS_TAB_KEY, 'updates');
+    render(<Settings touring={false} />);
+    expect(tabs()).toEqual(['Appearance', 'Fonts']);
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(1);
+  });
+});
 
 describe('theme', () => {
   it('is a radio group "Theme" with one radio per theme, the current one checked', () => {
@@ -79,6 +121,8 @@ describe('theme', () => {
 });
 
 describe('favourite fonts first', () => {
+  beforeEach(() => localStorage.setItem(SETTINGS_TAB_KEY, 'fonts'));
+
   it('reflects the setting', () => {
     localStorage.setItem(FAVOURITES_FIRST_KEY, '1');
     render(<Settings touring={false} />);
@@ -99,11 +143,18 @@ describe('favourite fonts first', () => {
 });
 
 describe('updates', () => {
-  it('has no updates section when the app has no updates (the website)', () => {
-    install(false);
-    render(<Settings touring={false} />);
-    expect(screen.queryByRole('switch', { name: /beta/i })).toBeNull();
-    expect(favSwitch()).toBeTruthy();
+  beforeEach(() => localStorage.setItem(SETTINGS_TAB_KEY, 'updates'));
+
+  it('has the choice About shows as well, to check when Hiltwright starts', async () => {
+    const setAuto = vi.fn();
+    const view: UpdatesView = { state: idle(), auto: true, setAuto, run: vi.fn(), refused: null };
+    const { rerender } = render(<Settings touring={false} checks={view} />);
+    const start = () => screen.getByRole('switch', { name: 'Check for updates when Hiltwright starts' });
+    expect(checked(start())).toBe(true);
+    await userEvent.setup({ delay: null }).click(start());
+    expect(setAuto).toHaveBeenCalledWith(false);
+    rerender(<Settings touring={false} checks={{ ...view, auto: false }} />);
+    expect(checked(start())).toBe(false);
   });
 
   it('keeps the beta switch disabled until the app says what it is, then shows it', async () => {
@@ -179,11 +230,16 @@ describe('updates', () => {
 });
 
 describe('during the guided tour', () => {
-  it('disables every choice, and says nothing is saved while the tour runs', () => {
-    render(<Settings touring />);
+  it('disables every choice, and says nothing is saved while the tour runs', async () => {
+    render(<Settings touring checks={{ state: idle(), auto: true, setAuto: vi.fn(), run: vi.fn(), refused: null }} />);
     for (const r of screen.getAllByRole('radio')) expect((r as HTMLInputElement).disabled).toBe(true);
-    for (const s of screen.getAllByRole('switch')) expect((s as HTMLInputElement).disabled || s.getAttribute('aria-disabled') === 'true').toBe(true);
     expect(document.body.textContent).toMatch(/nothing is saved/i);
+    for (const [name, count] of [['Fonts', 1], ['Updates', 2]] as const) {
+      await openTab(name);
+      const switches = screen.getAllByRole('switch');
+      expect(switches).toHaveLength(count);
+      for (const s of switches) expect((s as HTMLInputElement).disabled || s.getAttribute('aria-disabled') === 'true').toBe(true);
+    }
   });
 
   it('does not change the theme when a theme is pressed', async () => {
@@ -197,6 +253,7 @@ describe('during the guided tour', () => {
   it('does not change the favourites setting when it is pressed', async () => {
     const user = userEvent.setup();
     render(<Settings touring />);
+    await openTab('Fonts');
     await user.click(favSwitch());
     expect(favouritesFirst()).toBe(false);
   });

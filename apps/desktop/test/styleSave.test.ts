@@ -1,9 +1,23 @@
 // style-editor "The editor has a simple and a full mode" (style-save-integrity ST29, ST31).
 
 import { describe, expect, it } from 'vitest';
-import { saveTarget } from '../src/renderer/src/styleSave';
+import { defaultStyle, defaultTree, parseStyle } from '@hiltwright/core';
+import { sameDoc, sameTree, saveTarget } from '../src/renderer/src/styleSave';
 
 const base = { docChanged: false, treeChanged: false, originalMode: 'tree' as const, isNew: false };
+
+describe('the same style', () => {
+  it('is one with the same things in it, whichever copy it is', () => {
+    expect(sameDoc(defaultStyle(), defaultStyle())).toBe(true); expect(sameTree(defaultTree(), defaultTree())).toBe(true);
+    expect(sameDoc(defaultStyle(), defaultStyle('Other'))).toBe(false); expect(sameTree(defaultTree(), { ...defaultTree(), name: 'Other' })).toBe(false);
+    const d = defaultStyle(); d.effects.reverse(); expect(sameDoc(defaultStyle(), d)).toBe(false);
+  });
+  it('has the same layer names, where no name and an empty one are alike', () => {
+    const t = (labels?: (string | null)[]) => ({ version: 2 as const, name: 'A', tree: parseStyle('Layers<Red,BlastL<White>,InOutTrL<TrInstant,TrInstant>>'), labels });
+    expect(sameTree(t(), t([null, ' ', null]))).toBe(true); expect(sameTree(t(), t([null, 'Shots']))).toBe(false); expect(sameTree(t(['Shots']), t([null, 'Shots']))).toBe(false);
+    expect(sameTree(t(), { ...t(), tree: parseStyle('Layers<Blue,BlastL<White>,InOutTrL<TrInstant,TrInstant>>') })).toBe(false);
+  });
+});
 
 describe('what Save writes', () => {
   it('writes the showing half when it was changed', () => {

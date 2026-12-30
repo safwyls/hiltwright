@@ -29,13 +29,19 @@ Every color in a Simple style is a live setting once the style is on a saber, so
 
 > **Note:** Ignition and retraction times are live settings on the saber (300 and 500 ms unless you change them on Presets), so they are not set in the editor.
 
+In versions after 0.3.0, **Unstable** is a solid blade in one color with dark cracks racing from the hilt to the tip, because the older pattern's hot color turned a red blade orange. A style you saved with the older pattern keeps it, listed as **Unstable (older)**, and choosing **Unstable** on the **Blade** card switches the style to the new one.
+
 ## Full: every layer
 
 ![The Style editor in Full mode, with the layer list on the left and one layer's card open](shots/clean-40.png)
 
 On the left is the list of layers, with **Add** at the top and the reminder "Top paints over the ones below." The bottom layer is the blade itself, and the ignition and retraction layer stays pinned at the top. Those two can't be moved, hidden or removed.
 
-**Add** opens a search box, "Search every ProffieOS template", with ready-made recipes and every layer the program knows about, each with a short description.
+**Add** opens our library of ready-made parts. There are 89 of them, so they're sorted by when they show, and the buttons along the top switch between the groups: **Moving**, **One place**, **Swing**, **Tilt & twist**, **Hits**, **Lockups**, **Base blade** and **On & off**. Each part is tested and built to stack with the others. A part goes on top as a new layer, in colors that no other layer is using, so you can change one without changing the rest. A new base or ignition takes the place of the old one, and the panel says so before you pick.
+
+Search in your own words. "Campfire", "police lights" and "melting through a door" all find something, even though no layer has those names. A search looks through every group at once. Two layers under **Hits** work for any effect you pick, and **ProffieOS templates** holds the layers that come with ProffieOS, so nothing the program can do is out of reach.
+
+> **Tip:** The styles people love most are deep ones, often 8 to 14 layers. Layers that show at different moments never get in each other's way, so stack those freely. We'd keep it to one or two that move all the time, since more than that turns to mush.
 
 ### What, Where and When
 
@@ -65,15 +71,32 @@ If the preview can show part of a style only roughly, a note under the preview s
 
 ## Colors on the blade
 
-The blade rarely looks exactly like the color swatches, and the preview isn't wrong about that, a real saber does the same. There are three reasons, and **Why the blade looks different from the color swatches** under the preview gives the short version in the app.
+In versions after 0.3.0, the color you pick is the color the blade shows. A lit LED looks a lot brighter than the same number does on a screen, so Hiltwright works out the LED values that look like your color and puts those in the style. Pick the orange `#ff7800` and the style code says `Rgb<255,48,0>`, because an LED at `Rgb<255,120,0>` is really gold.
 
-- **A lit LED is brighter and paler than the color on a screen.** ProffieOS sends a color to the LEDs as power, with no correction, so a channel at 30% looks a lot brighter than 30% does on a monitor, and the diffuser washes bright colors paler. Orange `#ff7800` is close to yellow once lit, and a little green in a red goes a long way.
-- **Effects are painted over the blade, not in place of the blade.** Each effect has a strength that changes along the blade. A clash, blast or lockup is the full color only in the middle of the hit and fades into the blade around it. A stab at the ProffieOS standard size never gets the whole way, even at the tip (about 57% on a level blade, less pointing down), and a drag gets about 85% with the hilt flat, so a blue blade under an orange stab gives a pale pinkish tip rather than orange.
-- **Two-color patterns mix the same way.** Unstable lays the hot color over about half the blade at any moment, with dark sparks over the rest, so a red blade with an orange hot color looks orange overall. Fire, Lava lamp and Energy flow mix their colors too.
+The swatches work the same way round. A swatch shows how the color looks lit, so a style from an older version, or one you pasted, can show a different color in its swatch than before. The style itself hasn't changed, and neither has the blade. In **Full**, hold the mouse over a swatch to see the LED values.
 
-In Simple, every color has an **On the blade** chip beside the swatch showing the color lit. On an effect, the chip shows the effect's strongest spot with the blade under it, plus how much of the effect's color that spot gets (**full**, or a percentage when it only gets part), and under the **Blade** card a line gives how much of the blade each color makes up and what the whole blade averages out to. We measure these by running the same simulator as the preview, on a level blade, so they follow your settings.
+A few things are still worth knowing:
 
-If you want the full color at the tip, Stab and Drag have a **Reach** slider, the share of the blade from the tip down to where the glow is at half strength. The lowest setting, 2%, is the ProffieOS standard, and turning Reach up moves the glow further down the blade so the tip fills in (from about 15% for a stab on a level blade, or about 23% pointing down, and from about 4% for a drag with the hilt flat, or about 17% turned a quarter). We'd suggest changing the effect color only after you've set Reach, since the mix with the blade is what you'll actually see.
+- **A darker color is a dimmer blade.** An LED has no other way to be dark. For a deep red that's still bright, keep the red near the top and leave green and blue at zero, rather than picking a dark red.
+- **The color is in the glow.** The middle of a bright blade goes nearly white, on a real saber as in the preview.
+- **Effects fade into the blade at their edges.** A clash, blast or lockup is your color in the middle of the hit and mixes with the blade around it. Stab and Drag are your color at the tip, and **Reach** sets how far down the blade they spread.
+- **Two-color patterns mix.** The blobs in Lava lamp give about half the light at any moment, so a red blade with orange blobs looks orange overall. Pulsing and Energy flow mix their colors too.
+
+The ProffieOS stab and drag never quite reach their color at the tip (a stab gets about 57% on a level blade), so our styles use their own sizes. A style you saved in Simple before this keeps the old stab and drag until you open it in the editor and save it again.
+
+## Describe a style
+
+In versions after 0.3.0, you can describe a style in your own words and have ChatGPT build it for you. Press **Describe a style** at the top of the **On the blade** panel to open the [assistant](assistant.html) beside the editor, then say what you want, such as "a deep green that glows with the hum, and gold clashes". You can also ask for a change to the style you have open, or what a part of the style does. If you haven't used the assistant before, sign in with **Continue with ChatGPT** first.
+
+The assistant builds from the same parts you find under **Add**: ChatGPT picks the parts and their colors and decides how to stack them, and Hiltwright writes the code. When no part does what you asked for, ChatGPT writes that layer itself. The assistant tries the style on a simulated blade and puts the result in the Full editor. The try-out matches what you asked about, so a swing effect is tried from a slow swing up to a hard one, and a clash is tried close up. If a word could mean two things ("unstable" is a good example), the assistant makes the likelier one and tells you how it took the word, so say so if you meant the other.
+
+You can ask for a change to one layer too, such as "make the dark streak run faster as I raise the blade" or "slow the sparkles down". Anything that moves can speed up as you raise, lower or swing the blade. The assistant finds the layer by its name, its color and what it does, so a style with named layers is easier to talk about. Before a change goes in, Hiltwright compares the style with the one you have open and tells the assistant which layers are different.
+
+A change goes into the style you have open as an unsaved change, and one **Undo** takes the whole of it back. A new style opens in an editor of its own, and if the one you have open isn't saved yet, you're asked about that first. Nothing is saved until you press Save or ask the assistant to. If you change the style yourself while the assistant is working, yours stays, and you can choose the assistant's version from the chat.
+
+A style the assistant had a hand in says so in the credit when you save, such as "Yours, made with ChatGPT".
+
+> **Note:** The assistant can make mistakes. Hiltwright checks each style it makes for the problems listed below, but only a build can say for certain that the compiler accepts the style, and colors look different on a real blade.
 
 ## Checks before saving
 

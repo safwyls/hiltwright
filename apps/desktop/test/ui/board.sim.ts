@@ -96,6 +96,9 @@ export class SimSaber {
   ignoreSets = false;
   /** get_preset is not understood (older firmware), so the current preset is not known. */
   presetUnknown = false;
+  /** Settings this firmware can change while it runs. Null: not built in, so its commands are unknown. */
+  dimming: number | null = null;
+  clash: number | null = null;
   latency = 5;
 
   /** Every command line the saber received, in order. */
@@ -148,7 +151,7 @@ export class SimSaber {
   breakLink(): void { this.readable?.fail(new Error('NetworkError: The device has been lost.')); this.isOpen = false; }
 
   /** Commands sent that change something on the saber. */
-  writes(): string[] { return this.sent.filter((c) => /^(set_|duplicate_preset|move_preset|delete_preset)/.test(c)); }
+  writes(): string[] { return this.sent.filter((c) => /^(set_|duplicate_preset|move_preset|delete_preset|on$|off$|clash$)/.test(c)); }
 
   private emit(text: string): void {
     if (this.silent || !text) return;
@@ -196,6 +199,14 @@ export class SimSaber {
       case 'battery': return `Battery voltage: ${this.battery.toFixed(2)}\r\n`;
       case 'battery_voltage': return this.os === 8 ? `${this.battery.toFixed(2)}\n` : null;
       case 'get_volume': return `${this.volume}\r\n`;
+      case 'set_volume': this.volume = Number(arg); return '';
+      case 'get_blade_dimming': return this.dimming === null ? null : `${this.dimming}\r\n`;
+      case 'set_blade_dimming': if (this.dimming === null) return null; this.dimming = Number(arg); return '';
+      case 'get_clash_threshold': return this.clash === null ? null : `${this.clash.toFixed(2)}\r\n`;
+      case 'set_clash_threshold': if (this.clash === null) return null; this.clash = Number(arg); return '';
+      case 'on': this.on = true; return '';
+      case 'off': this.on = false; return '';
+      case 'clash': return '';
       case 'get_preset': return this.presetUnknown ? null : `${this.current}\r\n`;
       case 'get_on': return this.on ? '1\r\n' : '0\r\n';
       case 'get_variation': return '0\r\n';

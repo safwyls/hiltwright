@@ -6,8 +6,10 @@
 // and the simulator it runs as (built from the simulator's own primitives). Colours are standard edit-mode
 // arguments, so a built look's colours can be changed live on the saber like any library look.
 
+import { crackedCpp } from './cracks';
 import { argInfo, scanStyleArgs, type LookDef } from './looks';
 import { prims, type ColorFn, type LayerFn, type Tr } from './sim';
+import { TIP_REACH, reachOf, tipGlow, tipGlowCpp, type TipGlow, type TipKind } from './tipGlow';
 
 export type Knob = { key: string; label: string; kind: 'number'; min: number; max: number; step: number; unit?: string; hint?: string }
   | { key: string; label: string; kind: 'color'; arg: number; hint?: string }
@@ -19,7 +21,12 @@ export interface BlockDef {
   description: string;
   knobs: Knob[];
   defaults: Record<string, number | string>;
+  /** Kept only so styles saved with this block still open and preview: not offered for a new one. */
+  retired?: boolean;
 }
+
+/** The blocks to choose from where `current` is in use: all but the retired ones, and `current` even if retired. */
+export const offered = <T extends BlockDef>(list: readonly T[], current: string): T[] => list.filter((b) => !b.retired || b.kind === current);
 
 export interface Block { kind: string; params: Record<string, number | string> }
 export interface StyleDoc {
@@ -71,7 +78,15 @@ export const BASES: BaseImpl[] = [
     sim: (p) => prims.layers(simArg(1, hex(p.base)), prims.alphaL(simArg(2, hex(p.alt)), prims.soundCompat())),
   },
   {
-    kind: 'unstable', name: 'Unstable', description: 'Restless drifts of a hotter colour with dark sparks crawling through it.',
+    kind: 'cracks', name: 'Unstable', description: 'A solid blade with dark cracks racing from the hilt to the tip, each one deepening and fading as it goes.',
+    knobs: [colour('base', 'Colour', 1), number('speed', 'Speed', 30, 200, 5, '%', 'How fast the cracks race to the tip'), number('depth', 'Crack depth', 20, 100, 5, '%', 'How dark the cracks get. At 100% the deepest go fully dark')], defaults: { base: '#ff0000', speed: 100, depth: 100 },
+    cpp: (p) => crackedCpp(rgbArg(1, hex(p.base)), num(p, 'speed', 100), num(p, 'depth', 100)),
+    sim: (p) => prims.cracked(() => simArg(1, hex(p.base)), num(p, 'speed', 100), num(p, 'depth', 100)),
+  },
+  {
+    // Unstable as it was before the racing cracks. A saved style keeps the code it was built with, so its preview has
+    // to stay this pattern too.
+    kind: 'unstable', name: 'Unstable (older)', retired: true, description: 'Restless drifts of a hotter colour with dark sparks crawling through it. Choose Unstable for the newer pattern, which stays in one colour.',
     knobs: [colour('base', 'Colour', 1), colour('alt', 'Hot colour', 2), number('grade', 'Restlessness', 50, 1200, 10, '', 'How fast the hot patches drift'), number('depth', 'Sparks', 0, 30000, 500, '', 'How dark the sparks are')], defaults: { base: '#ff0000', alt: '#ff5000', grade: 300, depth: 14000 },
     cpp: (p) => `Layers<${rgbArg(1, hex(p.base))}, BrownNoiseFlickerL<${rgbArg(2, hex(p.alt))}, Int<${num(p, 'grade', 300)}>>, RandomPerLEDFlickerL<AlphaL<Black, Int<${num(p, 'depth', 14000)}>>>>`,
     sim: (p) => prims.layers(simArg(1, hex(p.base)), prims.alphaL(simArg(2, hex(p.alt)), prims.brownNoise(num(p, 'grade', 300))), prims.alphaL(prims.alphaL(prims.solid(prims.BLACK), prims.constInt(num(p, 'depth', 14000))), prims.randomPerLed())),
@@ -116,16 +131,18 @@ export const BASES: BaseImpl[] = [
 // ---------------- effect layers ----------------
 
 /**
- * Stab and drag glow from the tip through a SmoothStep whose halfway point is LOCATION, 32000 by default. That puts
- * the halfway point almost at the tip, so even the last LED only gets about half the effect colour (a stab on a level
- * blade: 57%), and the rest is the blade showing through. Reach moves the halfway point down the blade, measured from
- * the tip: the glow grows longer and the tip fills with the full colour.
+ * Stab and drag glow from the tip. `glow` says how far down the blade they reach, as a share of the blade in percent, and
+ * the tip is always the whole colour (tipGlow.ts).
  *
- * Reach is a share of the blade in percent. The lowest, 2%, is the ProffieOS standard (LOCATION 32000, which is 2.3%)
- * and writes the plain template.
+ * A style saved before that has `reach` in its place, and its code was written with ProffieOS's own sizes, where the tip
+ * may only get part of the colour. Its preview goes on drawing that code, since that is what runs on the saber, until the
+ * style is opened in the editor (inFullColour). The lowest reach, 2%, was the ProffieOS standard, written as the plain
+ * template (LOCATION 32000, which is 2.3%).
  */
-const STANDARD_REACH = 2;
+const MIN_GLOW = 4;
 const MAX_REACH = 50;
+const glowKnob = (what: TipKind): Knob => number('glow', 'Reach', MIN_GLOW, MAX_REACH, 1, '%', `How far down from the tip the ${what} glow spreads, as a share of the blade. The tip itself is always the whole colour`);
+const STANDARD_REACH = 2;
 const BLADE_UNITS_PER_PCT = 32768 / 100;
 /** Reach in blade units, 32768 being the whole blade. A value over 100 is from a style saved while reach was in blade units. */
 const reachUnits = (p: Record<string, number | string>) => {
@@ -135,10 +152,31 @@ const reachUnits = (p: Record<string, number | string>) => {
   return pct <= STANDARD_REACH ? 32768 - 32000 : Math.round(pct * BLADE_UNITS_PER_PCT);
 };
 const isStandardReach = (p: Record<string, number | string>) => reachUnits(p) === 32768 - 32000;
-const reachKnob = (what: 'stab' | 'drag'): Knob => number('reach', 'Reach', STANDARD_REACH, MAX_REACH, 1, '%',
-  what === 'stab'
-    ? 'How far down from the tip the stab glow is at half strength, as a share of the blade. At the lowest (the ProffieOS standard) the tip only gets about half the colour, mixed with the blade under it. From about 15% the tip shows the full colour on a level blade, and from about 23% pointing down.'
-    : 'How far down from the tip the drag glow is at half strength, as a share of the blade. At the lowest (the ProffieOS standard) the tip gets about 85% of the colour with the hilt flat, and less as the hilt turns. From about 4% the tip shows the full colour with the hilt flat, and from about 17% turned a quarter.');
+/** A block saved before `glow`, and not opened since. A new one always has it (newBlock). */
+const isOlderTip = (p: Record<string, number | string>) => p.glow === undefined;
+const tipSizes = (what: TipKind, p: Record<string, number | string>): TipGlow => {
+  if (!isOlderTip(p)) return tipGlow(what, reachOf(Math.max(MIN_GLOW, Math.min(MAX_REACH, num(p, 'glow', TIP_REACH[what])))));
+  const [from, to] = what === 'stab' ? [14000, 8000] : [2000, 10000];
+  return { from, to, at: 32768 - reachUnits(p) };
+};
+
+/** A saved style as the editor opens it: a stab or a drag from before `glow` gets the whole of its colour at the tip. */
+export function inFullColour(doc: StyleDoc): StyleDoc {
+  if (!doc.effects.some((b) => (b.kind === 'stab' || b.kind === 'drag') && b.params.glow === undefined)) return doc;
+  return { ...doc, effects: doc.effects.map((b) => {
+    if ((b.kind !== 'stab' && b.kind !== 'drag') || b.params.glow !== undefined) return b;
+    const { reach: _reach, ...params } = b.params;
+    return { ...b, params: { ...params, glow: isStandardReach(b.params) ? TIP_REACH[b.kind] : Math.max(MIN_GLOW, Math.round(reachUnits(b.params) / BLADE_UNITS_PER_PCT)) } };
+  }) };
+}
+
+/** ResponsiveStabL and ResponsiveDragL<COLOR, TR1, TR2, SIZE1, SIZE2, LOCATION>: the glow is SmoothStep<LOCATION, Scale<the angle or twist, SIZE1, SIZE2>>. */
+const tipCpp = (what: TipKind, c: string, p: Record<string, number | string>): string => {
+  if (!isOlderTip(p)) return tipGlowCpp(what, c, 32768 - tipSizes(what, p).at);
+  const name = what === 'stab' ? 'ResponsiveStabL' : 'ResponsiveDragL'; const { from, to, at } = tipSizes(what, p);
+  return isStandardReach(p) ? `${name}<${c}>` : `${name}<${c}, ${what === 'stab' ? 'TrWipeIn<600>, TrWipe<600>' : 'TrInstant, TrInstant'}, Int<${from}>, Int<${to}>, Int<${at}>>`;
+};
+const tipShape = (what: TipKind, p: Record<string, number | string>) => { const { from, to, at } = tipSizes(what, p); return prims.smoothStep(prims.constInt(at), prims.scale(what === 'stab' ? prims.bladeAngle() : prims.twistAngle(), from, to)); };
 
 export const EFFECTS: LayerImpl[] = [
   {
@@ -161,10 +199,9 @@ export const EFFECTS: LayerImpl[] = [
   },
   {
     kind: 'drag', name: 'Drag', description: 'The tip glows while dragged along the ground.',
-    knobs: [colour('color', 'Colour', 13), reachKnob('drag')], defaults: { color: '#ffb43c', reach: STANDARD_REACH },
-    // ResponsiveDragL<COLOR, TR1, TR2, SIZE1, SIZE2, LOCATION>: the glow is SmoothStep<LOCATION, Scale<TwistAngle<>, SIZE1, SIZE2>>.
-    cpp: (p) => (isStandardReach(p) ? `ResponsiveDragL<${rgbArg(13, hex(p.color))}>` : `ResponsiveDragL<${rgbArg(13, hex(p.color))}, TrInstant, TrInstant, Int<2000>, Int<10000>, Int<${32768 - reachUnits(p)}>>`),
-    sim: (p) => prims.lockupL('drag', prims.alphaL(simArg(13, hex(p.color)), prims.smoothStep(prims.constInt(32768 - reachUnits(p)), prims.scale(prims.twistAngle(), 2000, 10000))), { kind: 'instant' }, { kind: 'instant' }),
+    knobs: [colour('color', 'Colour', 13), glowKnob('drag')], defaults: { color: '#ffb43c', glow: TIP_REACH.drag },
+    cpp: (p) => tipCpp('drag', rgbArg(13, hex(p.color)), p),
+    sim: (p) => prims.lockupL('drag', prims.alphaL(simArg(13, hex(p.color)), tipShape('drag', p)), { kind: 'instant' }, { kind: 'instant' }),
   },
   {
     kind: 'lightning', name: 'Lightning block', description: 'Wandering crackles along the blade while blocking Force lightning.',
@@ -174,16 +211,15 @@ export const EFFECTS: LayerImpl[] = [
   },
   {
     kind: 'stab', name: 'Stab', description: 'The tip lights when the blade is thrust, and the glow slides back.',
-    knobs: [colour('color', 'Colour', 16), reachKnob('stab')], defaults: { color: '#ff7800', reach: STANDARD_REACH },
-    // ResponsiveStabL<COLOR, TR1, TR2, SIZE1, SIZE2, LOCATION>: the glow is SmoothStep<LOCATION, Scale<BladeAngle<>, SIZE1, SIZE2>>.
-    cpp: (p) => (isStandardReach(p) ? `ResponsiveStabL<${rgbArg(16, hex(p.color))}>` : `ResponsiveStabL<${rgbArg(16, hex(p.color))}, TrWipeIn<600>, TrWipe<600>, Int<14000>, Int<8000>, Int<${32768 - reachUnits(p)}>>`),
-    sim: (p) => prims.effectL('stab', { kind: 'wipein', ms: 600 }, prims.alphaL(simArg(16, hex(p.color)), prims.smoothStep(prims.constInt(32768 - reachUnits(p)), prims.scale(prims.bladeAngle(), 14000, 8000))), { kind: 'wipe', ms: 600 }),
+    knobs: [colour('color', 'Colour', 16), glowKnob('stab')], defaults: { color: '#ff7800', glow: TIP_REACH.stab },
+    cpp: (p) => tipCpp('stab', rgbArg(16, hex(p.color)), p),
+    sim: (p) => prims.effectL('stab', { kind: 'wipein', ms: 600 }, prims.alphaL(simArg(16, hex(p.color)), tipShape('stab', p)), { kind: 'wipe', ms: 600 }),
   },
   {
     kind: 'swing', name: 'Swing flare', description: 'The blade washes toward a colour the harder you swing.',
-    knobs: [colour('color', 'Colour', 18), number('max', 'Full at', 200, 900, 50, '°/s', 'Swing speed for the full effect'), number('amount', 'Strength', 4000, 32768, 1000, '')], defaults: { color: '#ffffff', max: 500, amount: 28000 },
-    cpp: (p) => `AlphaL<${rgbArg(18, hex(p.color))}, Scale<SwingSpeed<${num(p, 'max', 500)}>, Int<0>, Int<${num(p, 'amount', 28000)}>>>`,
-    sim: (p) => prims.alphaL(simArg(18, hex(p.color)), prims.scale(prims.swingSpeed(num(p, 'max', 500)), 0, num(p, 'amount', 28000))),
+    knobs: [colour('color', 'Colour', 18), number('max', 'Full at', 200, 900, 50, '°/s', 'Swing speed for the full effect'), number('amount', 'Strength', 4000, 32000, 1000, '', 'How much of the colour a full swing gives. At the top it is the whole colour')], defaults: { color: '#ffffff', max: 500, amount: 32000 },
+    cpp: (p) => `AlphaL<${rgbArg(18, hex(p.color))}, Scale<SwingSpeed<${num(p, 'max', 500)}>, Int<0>, Int<${num(p, 'amount', 32000)}>>>`,
+    sim: (p) => prims.alphaL(simArg(18, hex(p.color)), prims.scale(prims.swingSpeed(num(p, 'max', 500)), 0, num(p, 'amount', 32000))),
   },
   {
     kind: 'emitter', name: 'Emitter flare', description: 'A hot glow where the blade leaves the hilt, swelling with the sound.',

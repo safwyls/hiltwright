@@ -95,4 +95,16 @@ describe('built-in styles: hand-written simulation against the compiled C++ (ST2
       expect(stale, `${id}: allow-listed but now matching`).toEqual([]);
     } finally { unregisterStyleSim(`cpp_${id}`); }
   });
+
+  it('hw_tree keeps in step for as long as the bulbs take to go off and on several times', () => {
+    const { make } = evaluateStyle(compiled(LIBRARY_LOOKS.find((l) => l.id === 'hw_tree')!.define));
+    registerStyleSim('cpp_long', make);
+    try {
+      const [hand, cpp] = ['hw_tree', 'cpp_long'].map((id) => new BladeSim(id, N, 11));
+      for (const s of [hand, cpp]) { s.frame(0); s.setOn(true); } // off to begin with, as in session()
+      let worst = 0;
+      for (let t = STEP; t < 30000; t += STEP) { const a = hand.frame(t); const b = cpp.frame(t); for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i])); }
+      expect(worst).toBeLessThanOrEqual(TOLERANCE);
+    } finally { unregisterStyleSim('cpp_long'); }
+  });
 });

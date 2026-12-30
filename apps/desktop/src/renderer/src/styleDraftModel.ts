@@ -9,7 +9,7 @@ export const STYLE_DRAFT_KEY = 'style-editor';
 export const DRAFT_DELAY_MS = 700;
 
 /** What undo and redo move between in the editor: both editors' documents, and which editor is showing. */
-export interface EditorDraft { doc: StyleDoc; tree: TreeDoc; mode: EditorMode; /** The full editor's layer keys, not saved. */ keys?: string[] }
+export interface EditorDraft { doc: StyleDoc; tree: TreeDoc; mode: EditorMode; /** The full editor's layer keys, not saved. */ keys?: string[]; /** The AI assistant that wrote or changed `tree`, for the credit; undoing its change undoes this. */ madeWith?: string }
 
 export interface StyleDraft {
   version: 1;

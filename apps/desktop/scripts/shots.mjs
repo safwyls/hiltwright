@@ -38,15 +38,31 @@ const sleep = 'const sleep = (ms) => new Promise((r) => setTimeout(r, ms));';
 const click = "const click = (sel, text) => { const e = [...document.querySelectorAll(sel)].find((x) => !text || x.textContent.trim().toLowerCase().includes(text.toLowerCase())); if (!e) throw new Error('not found: ' + sel + ' ' + text); e.click(); return e; };";
 const typeInto = "const typeInto = (el, v) => { const set = Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set; set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };";
 const run = (body) => `(async () => { ${sleep} ${click} ${typeInto} ${body} })()`;
+// A style of the owner's own, made and saved in the editor and then picked on Styles.
+const YOURS = "typeInto(document.querySelector('input[aria-label=\"Style name\"]') ?? document.querySelector('main input, .edhead input'), 'Night watch'); await sleep(300); click('button', 'save as a style'); await sleep(900); window.hiltwrightGoto('fake:looks'); await sleep(1200); click('button, li, [role=button]', 'Night watch'); await sleep(700);";
+const COLOURS = (blade, drag) => `const c = [...document.querySelectorAll('input[type=color][aria-label="Colour"]')]; typeInto(c[1], '${drag}'); await sleep(100); typeInto(c.at(-1), '${blade}'); await sleep(900); click('button', 'drag'); await sleep(900); console.log('[shots] swatches: ' + [...document.querySelectorAll('input[type=color]')].map((i) => i.value + ' = ' + i.dataset.led).join(', '));`;
 const STATES = {
+  'settings-tab-appearance': { page: 'settings', js: run("click('[role=tab]', 'appearance'); await sleep(300);") },
+  'settings-tab-assistant': { page: 'settings', js: run("click('[role=tab]', 'assistant'); await sleep(500);") },
   'armory-remove': { page: 'armory', js: run("click('button[aria-label=\"Remove Spare Saber\"]'); await sleep(700);") },
   'about-licence': { page: 'about', js: run("click('button', 'show the licence'); await sleep(900);") },
   'about-notices': { page: 'about', js: run("click('button', 'show the third-party notices'); await sleep(900);") },
+  'looks-tree': { page: 'looks', js: run("click('button, li, [role=button]', 'Trimmed tree'); await sleep(2500);") },
   'looks-battery': { page: 'looks', js: run("click('button, li, [role=button]', 'Battery gauge'); await sleep(500);") },
+  'looks-yours': { page: 'editor', js: run(`${YOURS}`) },
+  'looks-yours-remove': { page: 'editor', js: run(`${YOURS} click('button', 'remove from library'); await sleep(500);`) },
   'looks-paste': { page: 'looks', js: run("click('button', 'paste style code'); await sleep(500);") },
   'presets-sets': { page: 'presets', js: run("click('[role=tab]', 'sets'); await sleep(400);") },
   'presets-history': { page: 'presets', js: run("click('[role=tab]', 'history'); await sleep(600);") },
+  // Picked colours beside the blade they give: a green blade with an orange drag held, and a dark red one with a violet drag.
+  'editor-colours': { page: 'editor', js: run(COLOURS('#20c060', '#ff7800')) },
+  'editor-colours-dark': { page: 'editor', js: run(COLOURS('#8b0000', '#8040ff')) },
   'editor-full': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700);") },
+  'editor-add': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500);") },
+  'editor-add-base': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'base blade'); await sleep(400);") },
+  'editor-add-scrolled': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'base blade'); await sleep(300); document.querySelector('[data-part=\"ripple\"]').scrollIntoView({ block: 'center' }); await sleep(400);") },
+  'editor-add-templates': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'proffieos templates'); await sleep(400);") },
+  'editor-add-search': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); typeInto(document.querySelector('input[aria-label=\"Search layers\"]'), 'cutting through a door'); await sleep(500);") },
   'fonts-preset': { page: 'fonts', js: run("click('[role=tab]', 'preset fonts'); await sleep(500);") },
   'fonts-add': { page: 'fonts', js: run("click('[role=tab]', 'add a font'); await sleep(500);") },
   'fonts-tracks': { page: 'fonts', js: run("click('[role=tab]', 'tracks'); await sleep(500);") },
@@ -146,10 +162,10 @@ STATES['library-favourite-many'] = { page: 'library', js: run(`${rowClick}
   const before = click(panel + ' button', 'favourite').textContent; await sleep(600);
   console.log('[shots] pressed "' + before + '" -> button now "' + [...document.querySelectorAll(panel + ' button')].find((b) => /favourite/i.test(b.textContent)).textContent + '", ' + state());
 `) };
-// Favourites first (Settings › Font pickers): the switch pressed on Settings, and the font picker opened on Live ›
+// Favourites first (Settings › Fonts): the switch pressed on Settings, and the font picker opened on Live ›
 // Presets and Install › Presets with the setting on. The fixture's favourites are Kylo Ren, Cal Kestis and Starkiller.
 const favSwitch = '[role=switch][aria-label="Show favourite fonts first"]';
-STATES['settings-favourites-first'] = { page: 'settings', js: run(`const before = document.querySelector('${favSwitch}').getAttribute('aria-checked'); click('${favSwitch}'); await sleep(300); console.log('[shots] favourites first: ' + before + ' -> ' + document.querySelector('${favSwitch}').getAttribute('aria-checked') + ', stored ' + localStorage.getItem('hiltwright.fonts.favouritesFirst'));`) };
+STATES['settings-favourites-first'] = { page: 'settings', js: run(`click('[role=tab]', 'fonts'); await sleep(200); const before = document.querySelector('${favSwitch}').getAttribute('aria-checked'); click('${favSwitch}'); await sleep(300); console.log('[shots] favourites first: ' + before + ' -> ' + document.querySelector('${favSwitch}').getAttribute('aria-checked') + ', stored ' + localStorage.getItem('hiltwright.fonts.favouritesFirst'));`) };
 const pickerFavs = `localStorage.setItem('hiltwright.fonts.favouritesFirst', '1'); click('button[aria-label^="Sound font:"]'); for (let i = 0; i < 50 && !document.querySelector('[role=dialog] .li b'); i++) await sleep(200); await sleep(300);
   console.log('[shots] picker: ' + [...document.querySelectorAll('[role=dialog] .listsec, [role=dialog] .li b')].slice(0, 9).map((e) => e.classList.contains('listsec') ? '[' + e.firstChild.textContent + ']' : e.textContent).join(', '));`;
 STATES['live-presets-favourites-first'] = { page: 'live-presets', js: run(pickerFavs) };
@@ -194,10 +210,72 @@ STATES['presets-per-font-offer'] = { page: 'fonts', js: perFont(false) };
 STATES['presets-per-font'] = { page: 'fonts', js: perFont(true) };
 // Beta updates on Settings: the switch pressed, and main asked what it now holds (kept in the fixture's data folder).
 const betaSwitch = '[role=switch][aria-label="Get beta updates"]';
-STATES['settings-beta'] = { page: 'settings', js: run(`for (let i = 0; i < 25 && document.querySelector('${betaSwitch}').disabled; i++) await sleep(200);
+STATES['settings-beta'] = { page: 'settings', js: run(`click('[role=tab]', 'updates'); await sleep(200); for (let i = 0; i < 25 && document.querySelector('${betaSwitch}').disabled; i++) await sleep(200);
   const before = document.querySelector('${betaSwitch}').getAttribute('aria-checked'); click('${betaSwitch}'); await sleep(500);
-  console.log('[shots] beta updates: ' + before + ' -> ' + document.querySelector('${betaSwitch}').getAttribute('aria-checked') + ', main says ' + (await window.hiltwright.updates.beta()) + ', note ' + (document.querySelector('[aria-label="Updates"] [role=alert]')?.textContent ?? 'none'));
-  document.querySelector('[aria-label="Updates"]').scrollIntoView(); await sleep(200);`) };
+  console.log('[shots] beta updates: ' + before + ' -> ' + document.querySelector('${betaSwitch}').getAttribute('aria-checked') + ', main says ' + (await window.hiltwright.updates.beta()) + ', note ' + (document.querySelector('[aria-label="Updates"] [role=alert]')?.textContent ?? 'none'));`) };
+// The assistant, from signing in to a used-up limit: a change on Presets, a part of a page pointed at, styles shown, one made, then
+// every theme and Settings.
+// It talks to the tests' stand-in for OpenAI on this computer: no account, no browser and nothing sent anywhere.
+const DEMO_STYLE = `Layers<
+  AudioFlicker<Rgb<0,90,20>,Rgb<0,200,60>>,
+  AlphaL<Rgb<120,255,120>,SmoothStep<Scale<NoisySoundLevel,Int<0>,Int<32768>>,Int<-6000>>>,
+  ResponsiveLockupL<White,TrInstant,TrFade<100>>,
+  ResponsiveBlastL<White>,
+  ResponsiveClashL<Rgb<255,190,40>,TrInstant,TrFade<700>>,
+  InOutTrL<TrWipeX<IgnitionTime<300>>,TrWipeInX<RetractionTime<500>>>>`;
+let openai = null;
+async function standInForOpenAi() {
+  const { FakeOpenAi, call, message, reasoning } = await import('../test/fakeOpenAi.ts');
+  openai ??= await new FakeOpenAi().start();
+  openai.replies = [
+    { items: [reasoning(), call('look_up', { what: 'setup', search: null })] },
+    { items: [call('put_style', { where: 'setup', presets: [1, 2, 3, 4, 5, 6, 7], blade: null, style: null, settings: [{ setting: 'Clash colour', value: '#ffbf28' }] })] },
+    { items: [message('Every preset now has a gold clash. This is in the setup, so the saber shows it after your next build and install.')] },
+    { items: [reasoning(), call('look_up', { what: 'check', search: null })] },
+    { items: [call('point_at', { part: 'wiring-confirm' })] },
+    { items: [message('Your wiring is not confirmed yet, and nothing can be installed until it is. I have ringed the switch for you. Check each pin against what your installer wrote down before you turn it on. That check has to be yours.')] },
+    { items: [call('show', { what: 'style', name: 'glows from the tip when I swing', play: false, colour: null })] },
+    { items: [message('This is Tip comet. A white glow starts at the tip and reaches further down the faster you swing. Drag the saber to try it yourself.')] },
+    { items: [call('show', { what: 'style', name: 'a style that matches Obi-Wan', play: false, colour: null })] },
+    { items: [message('This is a blue blade like Obi-Wan\'s, on the Film flicker style.')] },
+    { items: [call('show', { what: 'font', name: 'deep and aggressive', play: false, colour: null })] },
+    { items: [message('None of your fonts measures as really aggressive, so this is the nearest: a very deep hum, though its clashes are soft.')] },
+    { items: [call('show', { what: 'style', name: 'like Kylo Ren', play: false, colour: null })] },
+    { items: [message('Unstable is the closest: solid red with dark cracks racing to the tip. I have ringed it for you.')] },
+    { items: [reasoning(), message('Let me try a deep green with a gold clash.'), call('find_templates', { query: 'responsive clash', kind: 'COLOR' }), call('preview_style', { code: DEMO_STYLE, scene: 'fight' })] },
+    { items: [reasoning(), call('propose_style', { code: DEMO_STYLE, name: 'Forest', layer_names: ['Green base', 'Hum glow', 'Lockup', 'Blaster shot', 'Gold clash', null], summary: 'A deep green blade that glows with the hum, and gold clashes that fade slowly.', new_style: true })] },
+    { items: [message('Your blade is a deep green that brightens near the hilt as the hum gets louder. Clashes flash gold and fade over about a second. The preview cannot show the exact green, so check the colour on the saber once the style is installed.')] },
+    { status: 429, body: { error: { code: 'subscription_sharing_usage_limit_exceeded' } } },
+  ];
+  return { HILTWRIGHT_FAKE_OPENAI: openai.origin };
+}
+const until = "const until = async (what, f) => { for (let i = 0; i < 60; i++) { if (f()) return; await sleep(150); } console.log('[shots] never came: ' + what); };";
+const ask = (words) => `const box = document.querySelector('textarea[aria-label="Message to the assistant"]'); typeInto(box, ${JSON.stringify(words)}); await sleep(100); click('.assistfoot button', 'send'); await sleep(200); await until('an answer', () => [...document.querySelectorAll('.assistfoot button')].some((b) => b.textContent === 'Send')); await sleep(900);
+  console.log('[shots] chat: ' + [...document.querySelectorAll('.assistlog > *')].map((e) => e.textContent).filter(Boolean).join(' | ') + ' || page: ' + document.querySelector('.top h1').textContent + (document.querySelector('.edstatus') ? ', style: ' + document.querySelector('input[aria-label="Style name"]').value + ', ' + document.querySelector('.edstatus').textContent : '') + (document.querySelector('.pointring') ? ', ring shown' : ''));`;
+SERIES.assistant = { page: 'armory', prepare: standInForOpenAi, shots: [
+  { name: 'assistant-signed-out', js: run("click('.top button', 'assistant'); await sleep(700);") },
+  { name: 'assistant-welcome', js: run(`${until} click('.assistfoot button', 'continue with chatgpt'); await until('the message box', () => document.querySelector('.assistfoot textarea')); await sleep(300);`) },
+  // The welcome is shown once, so only the first window size has it.
+  { name: 'assistant-empty', js: run("if (document.querySelector('#chatgpt-welcome')) click('.dialog button', 'got it'); await sleep(700);") },
+  { name: 'assistant-presets', js: run(`${until} window.hiltwrightGoto('fake:presets'); await sleep(1200); ${ask('Make every clash gold')}`) },
+  { name: 'assistant-point', js: run(`${until} ${ask('Is there anything I should fix before I build?')}`) },
+  // The blade is mid-swing in the first, about two seconds after it came on.
+  { name: 'assistant-show-demo', js: run(`${until} window.hiltwrightGoto('fake:demo'); await sleep(2500); ${ask('Show me a style that glows from the tip when I swing')} await sleep(1700);`) },
+  { name: 'assistant-show-saber', js: run(`${until} ${ask('Pick a style that matches Obi-Wan')} await sleep(1700);`) },
+  { name: 'assistant-show-font', js: run(`${until} ${ask('Pick a deep and aggressive font')} await sleep(1700);`) },
+  { name: 'assistant-show-styles', js: run(`${until} window.hiltwrightGoto('fake:looks'); await sleep(1200); ${ask('Find me a style like Kylo Ren\'s')} await sleep(500);`) },
+  { name: 'assistant-style', js: run(`${until} ${ask('Make me a deep green blade that glows with the hum, and gold clashes')}`) },
+  ...themeIds.map((id) => ({ name: `assistant-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(500);`) })),
+  { name: 'assistant-limit', js: run(`${until} document.documentElement.dataset.theme = '${themeIds[0]}'; ${ask('Now make it blue')}`) },
+  { name: 'assistant-settings', js: run("window.hiltwrightGoto('fake:settings'); await sleep(600); click('.dialog button', 'leave without saving'); await sleep(900); click('.main [role=tab]', 'assistant'); await sleep(300);") },
+  // Signed out at the end, so the next window size starts from the beginning.
+  { name: 'assistant-signed-out-again', js: run("click('.main [aria-label=\"Assistant\"] button', 'sign out'); await sleep(900);") },
+] };
+// Only the open panel, in every theme: how it meets the title bar, the page and the footer.
+SERIES['assistant-themes'] = { page: 'presets', shots: [
+  { name: 'assistant-open', js: run("click('.top button', 'assistant'); await sleep(700);") },
+  ...themeIds.map((id) => ({ name: `assistant-open-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(500);`) })),
+] };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }
@@ -321,8 +399,12 @@ function shoot({ name, page, js, file: fileName, shots, env: extraEnv }, { w, h 
 
 let failed = 0;
 try {
-  for (const size of SIZES) for (const job of jobs) if (!(await shoot(job, size))) failed++;
+  for (const size of SIZES) for (const job of jobs) if (!(await shoot(job.prepare ? { ...job, env: { ...job.env, ...(await job.prepare()) } } : job, size))) failed++;
 } finally {
+  // What each "show" told the model, from the stand-in's side.
+  const told = new Set((openai?.asked ?? []).flatMap((b) => (Array.isArray(b.input) ? b.input : [])).filter((i) => i.type === 'function_call_output' && /in the demo room|with a ring around it/.test(JSON.stringify(i.output))).map((i) => (typeof i.output === 'string' ? i.output : JSON.stringify(i.output))));
+  for (const t of told) console.log(`  [shots] shown: ${t}`);
+  await openai?.stop();
   rmSync(base, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

@@ -9,7 +9,7 @@ import { LoadingSpace } from './Loader';
 
 interface Setting { key: string; label: string; get: string; set: (v: number) => string; min: number; max: number; step: number; unit: string; show: (v: number) => string; hint: string }
 
-const SETTINGS: Setting[] = [
+export const SABER_SETTINGS: Setting[] = [
   { key: 'volume', label: 'Volume', get: 'get_volume', set: (v) => `set_volume ${Math.round(v)}`, min: 0, max: 3000, step: 50, unit: '', show: (v) => String(Math.round(v)), hint: '0 to 3000. The compiled default is usually 1800; above 2000 can distort small speakers.' },
   { key: 'dimming', label: 'Blade brightness', get: 'get_blade_dimming', set: (v) => `set_blade_dimming ${Math.round(v)}`, min: 1638, max: 16384, step: 819, unit: '%', show: (v) => String(Math.round((v / 16384) * 100)), hint: 'Dims every blade. Lower saves battery and runs cooler.' },
   { key: 'clash', label: 'Clash sensitivity', get: 'get_clash_threshold', set: (v) => `set_clash_threshold ${v.toFixed(1)}`, min: 1, max: 8, step: 0.1, unit: ' g', show: (v) => v.toFixed(1), hint: 'The hit needed to register a clash. Lower is more sensitive; too low and swings trigger clashes.' },
@@ -37,7 +37,7 @@ export function SaberControls({ board, bare }: { board: Board; bare?: boolean })
   }, [board]); // eslint-disable-line react-hooks/exhaustive-deps
   const readNow = async () => {
     const next: Record<string, number | null> = {};
-    for (const s of SETTINGS) {
+    for (const s of SABER_SETTINGS) {
       try {
         const r = await board.send(s.get, { idleMs: 400 });
         const line = r.lines.find((l) => /^-?\d+(\.\d+)?$/.test(l.trim()));
@@ -72,7 +72,7 @@ export function SaberControls({ board, bare }: { board: Board; bare?: boolean })
     if (cmd === 'on' || cmd === 'off') { const r = await board.send('get_on', { idleMs: 400 }); if (!wasRejected(r.lines)) setOn(r.lines.some((l) => l.trim() === '1')); }
   };
 
-  const known = SETTINGS.filter((s) => values[s.key] != null);
+  const known = SABER_SETTINGS.filter((s) => values[s.key] != null);
   const state = (
     <div className="row" style={{ gap: 8 }}>{on != null && <span className={`chip ${on ? 'ok' : ''}`}><span className="dot" />{on ? 'Blade on' : 'Blade off'}</span>}<button type="button" className="chip" disabled={!connected} onClick={() => void read()}><Icon name="undo" />Read again</button></div>
   );

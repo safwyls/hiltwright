@@ -16,7 +16,7 @@ import { activeWant, wantSerial } from './serialGate';
 import { readFile, rename, stat as statFile, writeFile } from 'node:fs/promises';
 import { checkFontDir, checkSameCard, clearPresetsFiles, copyFont, findConfigFiles, listFonts, listTracks, lookForCards, mountedRoots, readVoicePack, ejectVolume, readFontSounds, hasFolder } from './sd';
 import { cancelSetup, chooseToolchainRoot, ensureToolchainRoot, installToolchain, plannedToolchainRoot, repairToolchainFolder, setupOnce, toolchainStatus, userBuildRoot } from './toolchain';
-import { copyFontToCard, listPacks, packFont, packMesh, userPacksDir } from './packs';
+import { copyFontToCard, listPacks, packFont, packMeasures, packMesh, userPacksDir } from './packs';
 import { inspectVoicePack, installVoicePack } from './voicePackInstall';
 import { listChoices, readCatalogue, voicePackFile } from './voicePackCatalogue';
 import { FontLibrary, type ImportResult } from './fontLibrary';
@@ -47,8 +47,13 @@ import { draftStore } from './drafts';
 import { Updates, WorkCounter, pickAutoUpdater, readBetaUpdates, saveBetaUpdates } from './updates';
 import { captionOverlay, saveTheme } from './appearance';
 import { DialogFolders } from './dialogFolders';
+import { Assistant, readRequest } from './assistant';
+import { ChatGptApi } from './chatgptApi';
+import { ChatGptAuth, ChatGptError, OPENAI, endpointsFor } from './chatgptAuth';
+import { systemSealer } from './sealer';
+import type { AssistantEvent } from '../shared/assistant';
 import { WORK_CHANNELS, type BusyFacts, type UpdateState, type WorkKind } from '../shared/updates';
-import type { FontLibraryStatus, JobEvent } from '../shared/api';
+import type { FontLibraryStatus, FontMeasures, JobEvent } from '../shared/api';
 import type { FirmwareManifest } from '@hiltwright/core';
 import type { SaberIdentity, SaberPatch, SaberRecord } from '../shared/api';
 import { rememberSerials } from './redact';
@@ -288,6 +293,7 @@ export function registerIpc(): void {
   fontHandle('fontlib:status', () => libStatus());
   fontHandle('fontlib:list', () => fontLib.list());
   fontHandle('fontlib:detail', (_e, f: unknown) => fontLib.detail(folder(f)));
+  fontHandle('fontlib:measures', async (): Promise<FontMeasures> => ({ library: await fontLib.measures(), packs: await packMeasures() }));
   fontHandle('fontlib:setMeta', (_e, f: unknown, patch: unknown) => {
     const p = (patch ?? {}) as Record<string, unknown>;
     const out: { name?: string; maker?: string; notes?: string; bundle?: string; favourite?: boolean } = {};
@@ -865,6 +871,52 @@ export function registerIpc(): void {
     }
     return theme.id;
   });
+
+  // The assistant (assistant.ts), on the owner's own ChatGPT plan (chatgptAuth.ts). Nothing goes to OpenAI until the
+  // owner signs in, and then only what they send. HILTWRIGHT_FAKE_OPENAI names a stand-in on this computer for a
+  // development run, whose sign-in page answers by itself, so no browser opens.
+  const openaiAt = endpointsFor(process.env.HILTWRIGHT_FAKE_OPENAI);
+  const userAgent = `Hiltwright/${app.getVersion()}`;
+  const chatgpt = new ChatGptAuth({
+    file: join(userData, 'chatgpt-account.json'), sealer: systemSealer, endpoints: openaiAt, userAgent,
+    openBrowser: async (url) => { if (openaiAt === OPENAI) await shell.openExternal(url); else void fetch(url).catch(() => undefined); },
+  });
+  const assistant = new Assistant(chatgpt, new ChatGptApi(chatgpt, { userAgent }));
+  // Told to every window, so Settings and the chat agree on who is signed in.
+  const tellSignIn = async () => { const status = await chatgpt.status(); for (const w of BrowserWindow.getAllWindows()) w.webContents.send('ai:event', { type: 'status', status } satisfies AssistantEvent); return status; };
+  handle('ai:status', () => chatgpt.status());
+  handle('ai:signIn', async (_e, other: unknown) => {
+    const before = (await chatgpt.status()).account?.email;
+    try {
+      const done = chatgpt.signIn(other === true);
+      done.catch(() => undefined); // told below
+      await tellSignIn();
+      const status = await done;
+      if (status.account?.email !== before) assistant.accountChanged();
+      return { status, problem: null };
+    } catch (err) {
+      if (!(err instanceof ChatGptError)) throw err;
+      return { status: await chatgpt.status(), problem: err.message };
+    } finally { await tellSignIn(); }
+  });
+  handle('ai:cancelSignIn', () => chatgpt.cancelSignIn());
+  handle('ai:signOut', async () => { assistant.accountChanged(); const r = await chatgpt.signOut(); await tellSignIn(); return r; });
+  handle('ai:welcomed', async () => { await chatgpt.welcomed(); return tellSignIn(); });
+  handle('ai:models', () => assistant.models());
+  handle('ai:setModel', async (_e, id: unknown) => {
+    const model = str(id);
+    if (!(await assistant.models()).models.some((m) => m.id === model)) throw new Error('That model is not on offer for this account.');
+    await chatgpt.setModel(model);
+  });
+  handle('ai:send', async (e, request: unknown) => {
+    const outcome = await assistant.send(readRequest(request), (event) => { if (!e.sender.isDestroyed()) e.sender.send('ai:event', event); });
+    if (!outcome.ok && outcome.kind === 'signed-out') await tellSignIn();
+    return outcome;
+  });
+  handle('ai:toolResult', (_e, id: unknown, result: unknown) => assistant.toolResult(str(id), result));
+  handle('ai:stop', () => assistant.stop());
+  handle('ai:reset', () => assistant.reset());
+  handle('ai:openUsage', () => shell.openExternal('https://chatgpt.com/settings/usage'));
 
   handle('updates:state', () => updates.state());
   handle('updates:check', (_e, asked: unknown) => updates.check(asked === true), () => updates.state());
