@@ -6,6 +6,8 @@ export default defineConfig({
     root: '.',
     include: ['test/**/*.test.ts'],
     environment: 'node',
+    // A pause after each test, so a long file is not taken for a hung one.
+    setupFiles: ['./test/pause.ts'],
     // The style audits run every library style through the simulator: about 2 s here, but over 5 s (vitest's default)
     // on a GitHub Windows runner with coverage on. A real hang still fails, just later.
     testTimeout: 20_000,
