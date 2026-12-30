@@ -139,7 +139,7 @@ export interface ButtonModel {
 
 /** The stock props whose code turns the saber on and off from a latching switch (props/saber.h, saber_fett263_buttons.h). */
 const LATCH_PROPS = ['default', 'fett263'];
-const PROP_WORD: Record<string, string> = { fett263: 'Fett263', sa22c: 'SA22C', bc: 'BC', default: 'ProffieOS default' };
+const PROP_WORD: Record<string, string> = { fett263: 'Fett263', sa22c: 'SA22C', bc: 'BC', sf24: 'Shadowfoil SF24', default: 'ProffieOS default' };
 /** The stock prop whose rules apply (propFamily in generate.ts, which this file cannot import): null when none does. */
 const latchFamily = (m: ButtonModel): string | null => (m.prop === 'custom' ? m.customProp?.like ?? null : m.prop ?? null);
 

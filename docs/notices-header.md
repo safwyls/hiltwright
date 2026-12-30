@@ -12,6 +12,13 @@ Hiltwright is licensed under GPL-3.0-or-later; the full text is on the About pag
 - Use in Hiltwright: the blade simulator is ported from ProffieOS's GPL headers. The firmware that Hiltwright compiles is built from ProffieOS pinned at tag `v8.10`, downloaded from https://github.com/profezzorn/ProffieOS/archive/refs/tags/v8.10.zip on first run.
 - Source of Hiltwright itself: each release is built from the tag of the same name in the public repository, https://github.com/safwyls/hiltwright. The About page links to the exact tag. The firmware Hiltwright builds for a saber comes from the ProffieOS release above and the configuration the app shows on the Build & Install page.
 
+### Shadowfoil SF24 prop file
+
+- Author: Shadowfoil, from ProffieOS's `props/saber_sa22c_buttons.h`. The file credits fett263 for the battle mode, multi-blast and gesture ignitions.
+- Licence: GPL-3.0, as the ProffieOS file it is made from.
+- Use in Hiltwright: `saber_SF24_buttons.h` ships inside the app and is compiled into the firmware of a saber that uses the Shadowfoil SF24 prop. Changed on 2026-12-30 to compile with ProffieOS 8; the comments in the file say what changed.
+- Source: `apps/desktop/resources/props/saber_SF24_buttons.h` in Hiltwright's repository.
+
 ## Tools downloaded at first run (not bundled)
 
 Hiltwright does not ship these. The first-run toolchain install and the driver step fetch them on the owner's click.

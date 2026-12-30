@@ -59,7 +59,8 @@ const strip = (dataPin: string, powerPins: string[], pixels = 144, order = 'GRB'
 describe('wiring from a config file', () => {
   it("reads an installer's config: board, buttons, and the blade's pins, whatever its prop and styles", () => {
     const w = wiringFromConfig(SHADOWFOIL)!;
-    expect(w).toMatchObject({ board: 'V2', buttons: 1, numBlades: 1, rows: 1, unreadable: [], prop: { include: '../props/saber_SF24_buttons.h', stock: null } });
+    expect(w).toMatchObject({ board: 'V2', buttons: 1, numBlades: 1, rows: 1, unreadable: [], prop: { include: '../props/saber_SF24_buttons.h', stock: 'sf24' } });
+    expect(wiringFromConfig(SHADOWFOIL.replace('saber_SF24_buttons.h', 'my_buttons.h'))!.prop).toEqual({ include: '../props/my_buttons.h', stock: null });
     expect(w.blades).toHaveLength(1);
     expect(w.blades[0]).toMatchObject({ type: 'pixel', pixels: 144, order: 'GRB', wiring: { kind: 'own', dataPin: 'bladePin', powerPins: ['bladePowerPin2', 'bladePowerPin3'] } });
   });

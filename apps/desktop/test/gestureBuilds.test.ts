@@ -23,6 +23,7 @@ describe.skipIf(!root)('gesture controls on the real toolchain', () => {
       ['fett263', 1, { 'at once': ALL }],
       ['sa22c', 2, { 'with Battle Mode': { ...ALL, battleMode: true } }],
       ['bc', 2, { 'with Battle Mode': { ...ALL, battleMode: true } }],
+      ['sf24', 2, { 'with Battle Mode': { ...ALL, battleMode: true } }],
     ] as [StockProp, 1 | 2, Record<string, GestureSettings>][]) {
       const plain = await build(`${prop} without`, model(`hw_gestures_${prop}`, prop, buttons));
       for (const [form, g] of Object.entries(forms)) {

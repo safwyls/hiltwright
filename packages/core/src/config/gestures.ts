@@ -4,6 +4,7 @@
 // what the owner wants in plain terms (`gestures`) and this file writes it for the prop the saber uses. A saber that
 // sets none gets exactly the config it always did. Names and rules are ProffieOS v8.10's, read from
 // props/saber_fett263_buttons.h, saber_sa22c_buttons.h and saber_BC_buttons.h. The default prop has no such options.
+// SF24 is the Shadowfoil prop that comes with Hiltwright (generate.ts BUNDLED_PROPS), with SA22C's gestures.
 
 import type { StockProp } from './generate';
 
@@ -40,11 +41,15 @@ export interface GestureSupport {
   pushWithout: 'never' | 'battle mode';
   preon: boolean;
 }
-const SUPPORT: Record<Exclude<StockProp, 'default'>, GestureSupport> = {
+type GestureProp = Exclude<StockProp, 'default'>;
+const SUPPORT: Record<GestureProp, GestureSupport> = {
   fett263: { on: ON_GESTURES, push: 'any time', pushWithout: 'battle mode', preon: true },
   sa22c: { on: ON_GESTURES, push: 'battle mode', pushWithout: 'never', preon: false },
   bc: { on: ['swing', 'twist', 'thrust'], push: 'any time', pushWithout: 'never', preon: false },
+  sf24: { on: ON_GESTURES, push: 'battle mode', pushWithout: 'never', preon: false },
 };
+/** What each prop's gesture defines start with. */
+const PREFIX: Record<GestureProp, string> = { fett263: 'FETT263', sa22c: 'SA22C', bc: 'BC', sf24: 'SF24' };
 
 /** What a prop family can do by gesture, or null when it has no gesture options Hiltwright knows. */
 export function gestureSupport(family: StockProp | null): GestureSupport | null {
@@ -80,13 +85,13 @@ export function gestureDefines(family: StockProp | null, settings: GestureSettin
   if (!can || !g) return [];
   const on = can.on.filter((x) => g.on?.includes(x));
   const out: string[] = [];
-  const pre = family === 'fett263' ? 'FETT263' : family === 'sa22c' ? 'SA22C' : 'BC';
+  const pre = PREFIX[family as GestureProp];
   for (const x of on) {
     const name = `${pre}_${x.toUpperCase()}_ON`;
     out.push(can.preon && g.preon ? `${name}_PREON` : name);
     if (family === 'fett263' && !g.battleMode) out.push(`${name}_NO_BM`);
   }
-  if (on.length && g.battleMode && family === 'sa22c') out.push('GESTURE_AUTO_BATTLE_MODE');
+  if (on.length && g.battleMode && (family === 'sa22c' || family === 'sf24')) out.push('GESTURE_AUTO_BATTLE_MODE');
   if (on.length && g.battleMode && family === 'bc') out.push('BC_GESTURE_AUTO_BATTLE_MODE');
   if (on.includes('swing') && g.swingSpeed !== undefined) out.push(`${pre}_SWING_ON_SPEED ${g.swingSpeed}`);
   if (g.twistOff) out.push(`${pre}_TWIST_OFF`);
@@ -96,13 +101,13 @@ export function gestureDefines(family: StockProp | null, settings: GestureSettin
 }
 
 /** A gesture define's parts, whichever prop's it is. */
-const ON = /^(?:FETT263|SA22C|BC)_(SWING|TWIST|STAB|THRUST)_ON(_PREON)?$/;
+const ON = /^(?:FETT263|SA22C|BC|SF24)_(SWING|TWIST|STAB|THRUST)_ON(_PREON)?$/;
 const NO_BM = /^FETT263_(SWING|TWIST|STAB|THRUST)_ON_NO_BM$/;
-const TWIST_OFF = /^(?:FETT263|SA22C|BC)_TWIST_OFF$/;
-const PUSH = /^(?:FETT263_FORCE_PUSH_ALWAYS_ON|SA22C_FORCE_PUSH|BC_FORCE_PUSH)$/;
+const TWIST_OFF = /^(?:FETT263|SA22C|BC|SF24)_TWIST_OFF$/;
+const PUSH = /^(?:FETT263_FORCE_PUSH_ALWAYS_ON|SA22C_FORCE_PUSH|BC_FORCE_PUSH|SF24_FORCE_PUSH)$/;
 const AUTO_BM = /^(?:BC_)?GESTURE_AUTO_BATTLE_MODE$/;
-const SPEED = /^(?:FETT263|SA22C|BC)_SWING_ON_SPEED (\d{1,4})$/;
-const LENGTH = /^(?:FETT263|SA22C|BC)_FORCE_PUSH_LENGTH (\d{1,4})$/;
+const SPEED = /^(?:FETT263|SA22C|BC|SF24)_SWING_ON_SPEED (\d{1,4})$/;
+const LENGTH = /^(?:FETT263|SA22C|BC|SF24)_FORCE_PUSH_LENGTH (\d{1,4})$/;
 /** Force push in Battle Mode, which the Fett263 prop has with or without it (8.10): the define changes nothing. */
 const NO_EFFECT = 'FETT263_FORCE_PUSH';
 

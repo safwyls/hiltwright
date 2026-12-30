@@ -89,6 +89,8 @@ const STATES = {
   'wiring-button-pins': { page: 'wiring', js: run("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(600);") },
   // A latching power switch and a touch aux switch: the kind lists and the touch threshold field.
   'wiring-switch-kinds': { page: 'wiring', js: run("click('button[aria-label=\"Power switch kind\"]'); await sleep(300); click('[role=option]', 'Latching'); await sleep(500); click('button[aria-label=\"Aux switch kind\"]'); await sleep(300); click('[role=option]', 'Touch'); await sleep(600);") },
+  // The Shadowfoil prop chosen, with its gestures open: SA22C's choices, and no preon.
+  'wiring-sf24': { page: 'wiring', js: run("click('[role=combobox][aria-label=\"Prop file\"]'); await sleep(300); click('[role=option]', 'Shadowfoil SF24'); await sleep(500); click('[data-testid=gestures] > button'); await sleep(500);") },
   // Fonts already on the card: the list under the chosen ones, a used font's X, and backing up and removing, asked and done
   // (the fixture card loses its last font each time).
   'fonts-also-on-card': { page: 'fonts', js: run(OWN_CARD + "[...document.querySelectorAll('.listsec')].find((e) => e.textContent.includes('Also on the card')).scrollIntoView({ block: 'center' }); await sleep(300);") },

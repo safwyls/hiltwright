@@ -13,7 +13,7 @@ A small extra LED or LED strip on the saber, apart from the main blade. An accen
 A copy of the saber's whole firmware, saved to your computer before each install. **Put back** on the Backups tab writes one onto the saber exactly as it was. See [Build & Flash](build-and-install.html).
 
 ## Battle Mode
-A mode of the Fett263, SA22C and BC prop files for sparring and choreography. In Battle Mode, a clash you hold becomes a lockup without pressing a button. A [gesture](wiring.html#gestures) can start Battle Mode as the blade lights.
+A mode of the Fett263, SA22C, BC and Shadowfoil SF24 prop files for sparring and choreography. In Battle Mode, a clash you hold becomes a lockup without pressing a button. A [gesture](wiring.html#gestures) can start Battle Mode as the blade lights.
 
 ## Blade
 In Hiltwright, anything the saber lights or runs on its own: the main blade, a side blade, a crystal chamber, an accent LED or a motor. You set how many there are on the [Wiring](wiring.html) page.

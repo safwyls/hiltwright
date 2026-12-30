@@ -11,7 +11,7 @@ const added = (m: SaberConfigModel) => { const before = new Set(topDefines(gener
 
 describe('gesture controls in a build', () => {
   it('a saber that sets none builds exactly as before, whatever is left in the settings', () => {
-    for (const prop of ['fett263', 'sa22c', 'bc', 'default'] as const) {
+    for (const prop of ['fett263', 'sa22c', 'bc', 'sf24', 'default'] as const) {
       const plain = generateConfig({ ...base, prop }).text;
       // Nothing that is only a detail of a gesture reaches a build without the gesture.
       for (const gestures of [undefined, {}, { on: [] }, { twistOff: false, push: false }, { preon: true, battleMode: true, swingSpeed: 400 }] as (GestureSettings | undefined)[]) expect(generateConfig({ ...base, prop, gestures }).text).toBe(plain);
@@ -23,6 +23,7 @@ describe('gesture controls in a build', () => {
     expect(added({ ...base, gestures: g })).toEqual(['FETT263_SWING_ON', 'FETT263_SWING_ON_NO_BM', 'FETT263_THRUST_ON', 'FETT263_THRUST_ON_NO_BM', 'FETT263_TWIST_OFF', 'FETT263_FORCE_PUSH_ALWAYS_ON']);
     expect(added({ ...base, prop: 'sa22c', gestures: g })).toEqual(['SA22C_SWING_ON', 'SA22C_THRUST_ON', 'SA22C_TWIST_OFF', 'SA22C_FORCE_PUSH']);
     expect(added({ ...base, prop: 'bc', gestures: g })).toEqual(['BC_SWING_ON', 'BC_THRUST_ON', 'BC_TWIST_OFF', 'BC_FORCE_PUSH']);
+    expect(added({ ...base, prop: 'sf24', gestures: g })).toEqual(['SF24_SWING_ON', 'SF24_THRUST_ON', 'SF24_TWIST_OFF', 'SF24_FORCE_PUSH']);
     expect(added({ ...base, prop: 'default', gestures: g })).toEqual([]);
   });
 
@@ -33,6 +34,10 @@ describe('gesture controls in a build', () => {
     expect(added({ ...base, prop: 'sa22c', gestures: EVERYTHING })).toEqual([
       'SA22C_SWING_ON', 'SA22C_TWIST_ON', 'SA22C_STAB_ON', 'SA22C_THRUST_ON', 'GESTURE_AUTO_BATTLE_MODE',
       'SA22C_SWING_ON_SPEED 350', 'SA22C_TWIST_OFF', 'SA22C_FORCE_PUSH', 'SA22C_FORCE_PUSH_LENGTH 8']);
+    // SF24's Battle Mode define has no prefix, as SA22C's.
+    expect(added({ ...base, prop: 'sf24', gestures: EVERYTHING })).toEqual([
+      'SF24_SWING_ON', 'SF24_TWIST_ON', 'SF24_STAB_ON', 'SF24_THRUST_ON', 'GESTURE_AUTO_BATTLE_MODE',
+      'SF24_SWING_ON_SPEED 350', 'SF24_TWIST_OFF', 'SF24_FORCE_PUSH', 'SF24_FORCE_PUSH_LENGTH 8']);
     // BC has no stab, and no preon to choose.
     expect(added({ ...base, prop: 'bc', gestures: EVERYTHING })).toEqual([
       'BC_SWING_ON', 'BC_TWIST_ON', 'BC_THRUST_ON', 'BC_GESTURE_AUTO_BATTLE_MODE',
@@ -74,7 +79,7 @@ describe('gesture controls in a build', () => {
 
 describe('gestures from an installer’s config', () => {
   it('reads back what a build writes, for every prop', () => {
-    for (const family of ['fett263', 'sa22c', 'bc'] as const) for (const g of [{ on: ['swing', 'twist'], twistOff: true }, { on: ['thrust'], battleMode: true, swingSpeed: 400, push: true, pushLength: 2 }, { push: true }] as GestureSettings[]) {
+    for (const family of ['fett263', 'sa22c', 'bc', 'sf24'] as const) for (const g of [{ on: ['swing', 'twist'], twistOff: true }, { on: ['thrust'], battleMode: true, swingSpeed: 400, push: true, pushLength: 2 }, { push: true }] as GestureSettings[]) {
       const defines = gestureDefines(family, g);
       const back = gesturesFromDefines(defines);
       expect(back.from).toEqual(defines);

@@ -3,7 +3,7 @@
 // it is changed; Build & Flash compiles from it.
 
 import { useEffect, useRef, useState } from 'react';
-import { buttonPins, carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel } from '@hiltwright/core';
+import { BUNDLED_PROPS, buttonPins, carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel, type StockProp } from '@hiltwright/core';
 import { saberCardIn } from './cardOwner';
 import { sharedLook } from './cardCache';
 import { bladeWords, buttonWords, boardDefinesDiffer, configGestures, gesturesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, importedGestures, referenceFrom } from './wiringImport';
@@ -20,7 +20,7 @@ import { boardCorrection, boardSuggestion } from './saberModel';
 import { checkBoard, type BoardCheck } from './installFlow';
 
 export const PROPS: { value: Prop; label: string }[] = [
-  { value: 'fett263', label: 'Fett263 · edit mode, gestures' }, { value: 'sa22c', label: 'SA22C' }, { value: 'bc', label: 'BC' }, { value: 'default', label: 'ProffieOS default' },
+  { value: 'fett263', label: 'Fett263 · edit mode, gestures' }, { value: 'sa22c', label: 'SA22C' }, { value: 'bc', label: 'BC' }, { value: 'sf24', label: 'Shadowfoil SF24' }, { value: 'default', label: 'ProffieOS default' },
   { value: 'custom', label: 'Custom prop file…' },
 ];
 
@@ -30,6 +30,8 @@ export function propLabel(m: Pick<SaberConfigModel, 'prop' | 'customProp'> | nul
   if (m.prop === 'custom') return m.customProp ? `Custom · ${m.customProp.file}` : 'Custom prop file (not chosen)';
   return PROPS.find((p) => p.value === m.prop)?.label ?? m.prop;
 }
+/** A stock prop's name inside a sentence: its label without what follows the dot. */
+const stockName = (p: StockProp): string => (PROPS.find((x) => x.value === p)?.label ?? p).split(' · ')[0];
 
 export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (page: 'presets' | 'armory' | 'fonts') => void }) {
   const { saber, info, model, live } = ws;
@@ -204,7 +206,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
             <div className={`note${draft.customProp ? '' : ' amber'}`}><Icon name={draft.customProp ? 'info' : 'warn'} /><span className="col" style={{ gap: 8 }}>
               {draft.customProp
                 ? <span>Building with the prop file <b style={{ fontWeight: 600 }}>{draft.customProp.file}</b> ({draft.customProp.propType ?? 'no PROP_TYPE'}). {draft.customProp.like
-                    ? `The file is a version of the ${PROPS.find((p) => p.value === draft.customProp?.like)?.label ?? draft.customProp.like} prop, so Hiltwright adds that prop's options and checks, as it would for the one that comes with ProffieOS.`
+                    ? `The file is a version of the ${PROPS.find((p) => p.value === draft.customProp?.like)?.label ?? draft.customProp.like} prop, so Hiltwright adds that prop's options and checks, as it would for the one that comes with ${BUNDLED_PROPS[draft.customProp.like] ? 'Hiltwright' : 'ProffieOS'}.`
                     : 'Hiltwright does not know this prop, so it adds none of its options and checks nothing about it: options it needs go in the prop file itself. The compiler still checks it.'} Hiltwright keeps its own copy: change the file, then choose it again to build with the new version.</span>
                 : <span>Choose the prop file (a .h file) to build with. Hiltwright puts the file beside the props that come with ProffieOS, so it can include them.</span>}
               <span className="row"><button type="button" className="btn sm" onClick={() => void pickProp()}><span className="b"><span className="i">{draft.customProp ? 'Choose another file…' : 'Choose the prop file…'}</span></span></button></span>
@@ -224,6 +226,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
                 {w.unreadable.length > 0 && <span className="small">Hiltwright cannot read {w.unreadable.map((u) => `blade ${u.blade}`).join(', ')} ({w.unreadable[0].text}). Check {w.unreadable.length === 1 ? 'its' : 'their'} pins against the config by hand.</span>}
                 {w.rows > 1 && <span className="small">The config file has {w.rows} blade configurations (Blade ID); this is the first.</span>}
                 {w.prop && !w.prop.stock && draft.prop !== 'custom' && <span className="small">The config file uses the prop {w.prop.include.split('/').pop()}. If you have that file, choose it above as a custom prop file.</span>}
+                {w.prop?.stock && draft.prop !== 'custom' && draft.prop !== w.prop.stock && <span className="small">The config file uses the {stockName(w.prop.stock)} prop. For buttons that behave as the installer set them up, choose that prop file above.</span>}
                 {/* Its own settings (issue #14): a few describe the hilt and are carried into builds, the rest are not. */}
                 {w.defines.length > 0 && (() => {
                   const carried = carriedDefines(w.defines);

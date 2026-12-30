@@ -51,7 +51,7 @@ const ORDER_FLAGS: Record<string, number> = { WS2811_RGB: 0, WS2811_RBG: 1, WS28
 const SPEED_FLAGS = new Set(['WS2811_800kHz', 'WS2811_400kHz', 'WS2813_800kHz', 'WS2811_580kHz', 'WS2811_ACTUALLY_800kHz']);
 const DEFAULT_POWER = ['bladePowerPin1', 'bladePowerPin2', 'bladePowerPin3'];
 const BUTTON_TYPES = ['BUTTON_POWER', 'BUTTON_AUX', 'BUTTON_AUX2'];
-const STOCK_PROP_FILES: Record<string, StockProp> ={ 'saber_fett263_buttons.h': 'fett263', 'saber_sa22c_buttons.h': 'sa22c', 'saber_BC_buttons.h': 'bc', 'saber.h': 'default' };
+const STOCK_PROP_FILES: Record<string, StockProp> ={ 'saber_fett263_buttons.h': 'fett263', 'saber_sa22c_buttons.h': 'sa22c', 'saber_BC_buttons.h': 'bc', 'saber_SF24_buttons.h': 'sf24', 'saber.h': 'default' };
 
 /** The colour order a WS2811BladePtr CONFIG gives, as ProffieOS's ByteOrderFromFlags does; null when it cannot be told. */
 function orderFromFlags(config: string): string | null {

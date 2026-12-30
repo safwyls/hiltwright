@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_NOT_CHOSEN, bladeTables, boardHint, commentSafe, customPropFileName, generateConfig, inspectPropText, propFamily, getDefine, hasDefine, parseConfig, presetArrays, readGeneratedHeader, rowToBlades, validateModel, withWiringConfirmation, type LookDef, type ModelBlade, type SaberConfigModel } from '../src';
+import { BOARD_NOT_CHOSEN, BUNDLED_PROPS, bladeTables, boardHint, commentSafe, customPropFileName, generateConfig, inspectPropText, propFamily, getDefine, hasDefine, parseConfig, presetArrays, readGeneratedHeader, rowToBlades, validateModel, withWiringConfirmation, type LookDef, type ModelBlade, type SaberConfigModel } from '../src';
 
 const hote2: SaberConfigModel = {
   name: 'hiltwright_hote2', board: 'V2', boardFrom: 'owner', buttons: 2, prop: 'fett263',
@@ -189,6 +189,23 @@ describe('a custom prop file', () => {
     expect(validateModel({ ...hote2, prop: 'custom', customProp: { ...fettLike, file: '..\\evil.h' } }).join(' ')).toMatch(/not recorded properly/);
     expect(validateModel({ ...hote2, prop: 'custom', customProp: fettLike })).toEqual([]);
     expect(generateConfig({ ...hote2, prop: 'sa22c', customProp: fettLike }).text).toContain('#include "../props/saber_sa22c_buttons.h"');
+  });
+});
+
+describe('a prop that comes with Hiltwright', () => {
+  const sf24: SaberConfigModel = { ...hote2, prop: 'sf24' };
+
+  it('is included beside ProffieOS’s own, with its hash, so a new version of the prop is a new build', () => {
+    expect(validateModel(sf24)).toEqual([]);
+    expect(generateConfig(sf24).text).toContain(`#ifdef CONFIG_PROP\n#include "../props/saber_SF24_buttons.h"\n// Shadowfoil SF24, which comes with Hiltwright, sha256 ${BUNDLED_PROPS.sf24!.sha256}\n#endif`);
+    // The props ProffieOS has are written as they always were.
+    expect(generateConfig({ ...hote2, prop: 'sa22c' }).text).toContain('#ifdef CONFIG_PROP\n#include "../props/saber_sa22c_buttons.h"\n#endif');
+  });
+
+  it('gets none of Fett263’s options, and a changed SF24 file is known as a version of it', () => {
+    expect(hasDefine(parseConfig(generateConfig(sf24).text), 'FETT263_EDIT_MODE_MENU')).toBe(false);
+    expect(inspectPropText('#define PROP_TYPE SaberSF24Buttons\n')).toEqual({ propType: 'SaberSF24Buttons', like: 'sf24' });
+    expect(validateModel({ ...hote2, prop: 'custom', customProp: { file: 'saber_SF24_buttons.h', sha256: 'e'.repeat(64), propType: 'SaberSF24Buttons', like: 'sf24' } })).toEqual([]);
   });
 });
 
