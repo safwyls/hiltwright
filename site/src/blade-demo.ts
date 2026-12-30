@@ -27,11 +27,16 @@ const word = (rgb: [number, number, number]) => {
   const led = swatchToLed(`#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`);
   return [1, 3, 5].map((i) => parseInt(led.slice(i, i + 2), 16) * 257).join(',');
 };
-/** Rows across the blade, limb to limb. The middle is the brightest: the white core. These numbers are bladeRender.ts's. */
+/**
+ * Rows across the blade, limb to limb. The middle is the brightest: the white core. The app's small previews draw it the
+ * same way (bladeRender.ts), but this tube is bigger and has room for a wider core, nearer the demo room's.
+ */
 const ROWS = 24;
+/** How much brighter the core is than the rest of the tube, and how far it reaches as a share of the radius. */
+const CORE = 4, CORE_REACH = 0.65;
 const POWER = Array.from({ length: ROWS }, (_, y) => {
   const off = Math.abs((y + 0.5) / (ROWS / 2) - 1);
-  return PREVIEW_POWER * (0.05 + 0.95 * (1 - off * off)) + 4 * Math.exp(-(off * off) / 0.3 ** 2);
+  return PREVIEW_POWER * (0.05 + 0.95 * (1 - off * off)) + CORE * Math.exp(-(off * off) / CORE_REACH ** 2);
 });
 /** How long the parabolic tip is, in radii (bladeFilm.ts). */
 const TIP = 2.2;
