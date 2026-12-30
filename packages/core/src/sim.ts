@@ -61,6 +61,7 @@ export const PROPS: Record<string, PropBehaviour> = {
   fett263: { name: 'Fett263', stylesCanPower: true, abilities: 4, abilitiesDefine: 'FETT263_SPECIAL_ABILITIES', abilityGesture: 'hold Power and turn right (1), turn left (2); with Aux for 3 and 4', transitionSounds: true },
   bc: { name: 'BC', stylesCanPower: false, abilities: 8, abilityGesture: 'hold Power and twist; 5 to 8 with the blade off', transitionSounds: true },
   sa22c: { name: 'sa22c', stylesCanPower: false, abilities: 0, transitionSounds: false },
+  sf24: { name: 'Shadowfoil SF24', stylesCanPower: false, abilities: 0, transitionSounds: false },
   default: { name: 'ProffieOS default', stylesCanPower: false, abilities: 0, transitionSounds: false },
 };
 export const propBehaviour = (prop: string | null | undefined): PropBehaviour => PROPS[prop ?? ''] ?? PROPS.fett263;

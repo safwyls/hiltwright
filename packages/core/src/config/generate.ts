@@ -13,9 +13,18 @@ import { defineName } from './boardDefines';
 import { gestureDefines, tidyGestures, type GestureSettings } from './gestures';
 import { LIBRARY_LOOKS, LOOK_FX } from '../lookLibrary';
 
-export type Prop = 'fett263' | 'sa22c' | 'bc' | 'default' | 'custom';
-/** The props that come with ProffieOS, which Hiltwright knows the options and checks of. */
+export type Prop = 'fett263' | 'sa22c' | 'bc' | 'sf24' | 'default' | 'custom';
+/** The props Hiltwright knows the options and checks of: those that come with ProffieOS, and those in BUNDLED_PROPS. */
 export type StockProp = Exclude<Prop, 'custom'>;
+
+/**
+ * The stock props that come with Hiltwright, as ProffieOS does not have them. The app holds their text
+ * (apps/desktop/resources/props) and the build puts it beside ProffieOS's own props. `sha256` is of that text: the
+ * config names it, so a saber built with an older version of the prop shows as needing a build.
+ */
+export const BUNDLED_PROPS: Partial<Record<StockProp, { name: string; file: string; sha256: string }>> = {
+  sf24: { name: 'Shadowfoil SF24', file: 'saber_SF24_buttons.h', sha256: '16c153a63f4c4416078d74bd58b85e9d507ace20681e4fdd60eb436824830b24' },
+};
 
 /**
  * A prop file the owner loaded (`prop: 'custom'`). The app keeps its text under its SHA-256, and the build puts it in
@@ -33,7 +42,7 @@ export interface CustomProp {
 }
 
 /** Each stock prop's class, as its `#define PROP_TYPE` names it. */
-export const STOCK_PROP_TYPES: Record<string, StockProp> = { SaberFett263Buttons: 'fett263', SaberSA22CButtons: 'sa22c', SaberBCButtons: 'bc', Saber: 'default' };
+export const STOCK_PROP_TYPES: Record<string, StockProp> = { SaberFett263Buttons: 'fett263', SaberSA22CButtons: 'sa22c', SaberBCButtons: 'bc', SaberSF24Buttons: 'sf24', Saber: 'default' };
 
 /** What a prop file's text says about itself: the class it defines as PROP_TYPE, and the stock prop that class is. */
 export function inspectPropText(text: string): { propType: string | null; like: StockProp | null } {
@@ -168,6 +177,7 @@ const PROP_INCLUDE: Record<StockProp, string> = {
   fett263: '../props/saber_fett263_buttons.h',
   sa22c: '../props/saber_sa22c_buttons.h',
   bc: '../props/saber_BC_buttons.h',
+  sf24: '../props/saber_SF24_buttons.h',
   default: '../props/saber.h',
 };
 
@@ -346,7 +356,8 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   ];
   // A custom prop file gets the options of the stock prop it is a version of, and none when it is none of them.
   const family = propFamily(m);
-  const propName = m.prop === 'custom' ? `custom ${m.customProp?.file ?? ''}`.trim() : m.prop;
+  const bundled = m.prop === 'custom' ? undefined : BUNDLED_PROPS[m.prop];
+  const propName = m.prop === 'custom' ? `custom ${m.customProp?.file ?? ''}`.trim() : bundled?.name ?? m.prop;
   if (family === 'fett263') defines.push('FETT263_EDIT_MODE_MENU', 'FETT263_SAY_BATTERY_PERCENT', 'FETT263_SAY_COLOR_LIST', 'FETT263_SAY_COLOR_LIST_CC');
   const gestures = gestureDefines(family, m.gestures);
   defines.push(...gestures);
@@ -393,7 +404,7 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   const presets = presetsWith(true);
   const usedLooks = modelLooks(m).filter((l) => slotLooks.some((row) => row.some((x) => x.id === l.id)));
   const pastedHeaders = usedLooks.filter((l) => l.source !== 'starter' && l.header).map((l) => `// Look "${commentSafe(l.name, 'line')}" (${commentSafe(l.by, 'line')}):\n${l.header}`);
-  // Special abilities (EFFECT_USER1..4) are gestures the prop raises: Fett263 needs a define for them, sa22c has none.
+  // Special abilities (EFFECT_USER1..4) are gestures the prop raises: Fett263 needs a define for them, sa22c and SF24 have none.
   const abilityLooks = usedLooks.filter((l) => /EFFECT_USER[1-8]\b/.test(`${l.define ?? ''} ${l.code}`));
   if (abilityLooks.length) {
     const names = abilityLooks.map((l) => `"${l.name}"`).join(', ');
@@ -450,7 +461,7 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     ...(m.prop === 'custom' && m.customProp
       // The text's hash is in the config, so a new version of the file makes a new build.
       ? [`#include "../props/${customPropFileName(m.customProp)}"`, `// Custom prop file ${commentSafe(m.customProp.file, 'line')}, sha256 ${m.customProp.sha256}`]
-      : [`#include "${PROP_INCLUDE[m.prop === 'custom' ? 'fett263' : m.prop]}"`]),
+      : [`#include "${PROP_INCLUDE[m.prop === 'custom' ? 'fett263' : m.prop]}"`, ...(bundled ? [`// ${bundled.name}, which comes with Hiltwright, sha256 ${bundled.sha256}`] : [])]),
     '#endif',
     '',
     '#ifdef CONFIG_STYLES',

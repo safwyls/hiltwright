@@ -5,6 +5,7 @@ import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:
 import { basename, join, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { customPropFileName, generateConfig, validateModel, type GeneratedConfig, type SaberConfigModel, type SlotLines } from '@hiltwright/core';
+import { bundledProp } from './bundledProps';
 import { readCustomProp } from './customProps';
 import { addDfuSuffix } from './dfuSuffix';
 import { saberBuildDir } from './firmwareColours';
@@ -254,12 +255,13 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
   await writeFile(configPath, gen.text, 'utf8');
   const base = { configPath, configHash: gen.hash, flashBytes, warnings: gen.warnings, manifest: gen.manifest, os: PROFFIEOS_TAG, board: opts.model.board };
 
-  // A custom prop file: the version the owner chose, from the app's own copy, checked against its hash.
-  let customProp: { name: string; text: string } | null = null;
+  // A prop ProffieOS does not have: one that comes with Hiltwright, or a custom file, which is the version the owner
+  // chose, from the app's own copy, checked against its hash.
+  let addedProp = bundledProp(opts.model.prop);
   if (opts.model.prop === 'custom' && opts.model.customProp) {
     try {
       if (!opts.customPropsDir) throw new Error('Custom prop files are not available here.');
-      customProp = { name: customPropFileName(opts.model.customProp), text: await readCustomProp(opts.customPropsDir, opts.model.customProp) };
+      addedProp = { name: customPropFileName(opts.model.customProp), text: await readCustomProp(opts.customPropsDir, opts.model.customProp) };
     } catch (err) {
       const problem = err instanceof Error ? err.message : String(err);
       onLine(`build stopped before compiling: ${problem}`);
@@ -270,8 +272,8 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
   // Options the chosen prop refuses together, caught from its own rules before the compiler runs (FW14).
   const propFile = /#ifdef CONFIG_PROP\s*\n#include "([^"]+)"/.exec(gen.text)?.[1];
   if (propFile) {
-    let propText: string | null = customProp?.text ?? null;
-    if (!customProp) { try { propText = await readFile(join(p.osDir, 'props', basename(propFile)), 'utf8'); } catch { /* not readable: the compiler still checks */ } }
+    let propText: string | null = addedProp?.text ?? null;
+    if (!addedProp) { try { propText = await readFile(join(p.osDir, 'props', basename(propFile)), 'utf8'); } catch { /* not readable: the compiler still checks */ } }
     if (propText) {
       let ino = '';
       try { ino = await readFile(join(p.osDir, 'ProffieOS.ino'), 'utf8'); } catch { /* unknown */ }
@@ -296,8 +298,11 @@ export async function buildFirmware(opts: { toolchainRoot: string; buildRoot?: s
 
   const sketch = await prepareSketch(p, saberDir, onLine);
   await writeFile(inside(join(sketch, 'config', `${opts.model.name}.h`)), gen.text, 'utf8');
-  // Beside the stock props, so its own #includes of them work; under a name of its own, so none is replaced.
-  if (customProp) { await writeFile(inside(join(sketch, 'props', customProp.name)), customProp.text, 'utf8'); onLine(`using the custom prop file ${opts.model.customProp?.file} as props/${customProp.name}`); }
+  // Beside ProffieOS's own props, so its own #includes of them work; under a name of its own, so none is replaced.
+  if (addedProp) {
+    await writeFile(inside(join(sketch, 'props', addedProp.name)), addedProp.text, 'utf8');
+    onLine(opts.model.prop === 'custom' ? `using the custom prop file ${opts.model.customProp?.file} as props/${addedProp.name}` : `using props/${addedProp.name}, which comes with Hiltwright`);
+  }
   const inoPath = join(sketch, 'ProffieOS.ino');
   await writeFile(inoPath, sketchIno(await readFile(inoPath, 'utf8'), opts.model.name), 'utf8');
 

@@ -81,7 +81,7 @@ export function Gestures({ model, onChange }: { model: SaberConfigModel; onChang
       </button>
       {open && !can && (
         <div className="small dim" style={{ padding: '2px 14px 14px' }}>{family === 'default'
-          ? 'The ProffieOS default prop has no gestures to turn on. Choose Fett263, SA22C or BC as the prop file to use them.'
+          ? 'The ProffieOS default prop has no gestures to turn on. Choose Fett263, SA22C, BC or Shadowfoil SF24 as the prop file to use them.'
           : 'Hiltwright does not know this prop file’s options, so any gestures the prop has are set in the file itself.'}</div>
       )}
       {open && can && (

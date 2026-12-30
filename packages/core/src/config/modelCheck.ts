@@ -11,10 +11,10 @@ import { isGestureSettings } from './gestures';
 
 const BOARDS = ['V2', 'V3'];
 const BOARD_FROM = ['bootloader', 'firmware', 'owner'];
-const PROPS = ['fett263', 'sa22c', 'bc', 'default', 'custom'];
+const PROPS = ['fett263', 'sa22c', 'bc', 'sf24', 'default', 'custom'];
 const ROLES = ['main', 'crystal', 'accent', 'side', 'motor'];
 const TYPES = ['pixel', 'simple'];
-const STOCK = ['fett263', 'sa22c', 'bc', 'default'];
+const STOCK = ['fett263', 'sa22c', 'bc', 'sf24', 'default'];
 /** Every pin either board has: the board-specific check is wiringProblems'. */
 const PINS = new Set([...BOARD_PINS.V3.data, ...BOARD_PINS.V3.power.map((p) => p.pin), ...BOARD_PINS.V2.data, ...BOARD_PINS.V2.power.map((p) => p.pin)]);
 

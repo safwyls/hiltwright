@@ -89,6 +89,7 @@ describe('switch kinds', () => {
     expect(validateModel({ ...latching, prop: 'default' })).toEqual([]);
     expect(validateModel({ ...latching, prop: 'sa22c' })).toEqual(['The power button is a latching switch, which the SA22C prop never turns the saber on or off with. Choose the Fett263 or ProffieOS default prop, or a momentary switch.']);
     expect(validateModel({ ...latching, prop: 'bc', buttonKinds: [{ kind: 'latching' }, { kind: 'latching-inverted' }] })[0]).toMatch(/^The power button and the aux button are latching switches, which the BC prop/);
+    expect(validateModel({ ...latching, prop: 'sf24' })[0]).toMatch(/^The power button is a latching switch, which the Shadowfoil SF24 prop never/);
     // A custom prop that is a version of a stock one follows its rules; one Hiltwright does not know is a warning.
     const sha256 = 'a'.repeat(64);
     expect(validateModel({ ...latching, prop: 'custom', customProp: { file: 'mine.h', sha256, propType: 'SaberSA22CButtons', like: 'sa22c' } })).toHaveLength(1);

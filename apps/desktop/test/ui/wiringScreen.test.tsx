@@ -231,13 +231,14 @@ describe('the board', () => {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+async function chooseProp(user: ReturnType<typeof userEvent.setup>, option: string | RegExp) {
+  await user.click(screen.getByRole('combobox', { name: 'Prop file' }));
+  const list = screen.getByRole('listbox', { name: 'Prop file' });
+  await user.click(within(list).getByRole('option', { name: option }));
+}
+
 describe('buttons and prop file', () => {
   const PROP: CustomProp = { file: 'saber_my_buttons.h', sha256: 'ab'.repeat(32), propType: 'SaberMyButtons', like: null };
-  async function chooseProp(user: ReturnType<typeof userEvent.setup>, option: string | RegExp) {
-    await user.click(screen.getByRole('combobox', { name: 'Prop file' }));
-    const list = screen.getByRole('listbox', { name: 'Prop file' });
-    await user.click(within(list).getByRole('option', { name: option }));
-  }
 
   it('saves the number of buttons', async () => {
     const s = await setup(rec());
@@ -246,14 +247,17 @@ describe('buttons and prop file', () => {
     expect(s.lastSave().buttons).toBe(3);
   });
 
-  it('offers the four stock props and a custom one, and saves the choice', async () => {
+  it('offers the stock props and a custom one, and saves the choice', async () => {
     const s = await setup(rec());
     await s.user.click(screen.getByRole('combobox', { name: 'Prop file' }));
     const opts = within(screen.getByRole('listbox', { name: 'Prop file' })).getAllByRole('option').map((o) => o.textContent);
-    for (const p of ['Fett263 · edit mode, gestures', 'SA22C', 'BC', 'ProffieOS default', 'Custom prop file…']) expect(opts).toContain(p);
+    for (const p of ['Fett263 · edit mode, gestures', 'SA22C', 'BC', 'Shadowfoil SF24', 'ProffieOS default', 'Custom prop file…']) expect(opts).toContain(p);
     await s.user.click(screen.getByRole('option', { name: 'SA22C' }));
     await settle();
     expect(s.lastSave().prop).toBe('sa22c');
+    await chooseProp(s.user, 'Shadowfoil SF24');
+    await settle();
+    expect(s.lastSave().prop).toBe('sf24');
   });
 
   it('changes nothing when choosing a custom prop file is cancelled', async () => {
@@ -374,7 +378,7 @@ describe('gestures', () => {
     const plain = await setup(rec({}, { prop: 'default', gestures: g }));
     expect(section().textContent).toContain('Not with this prop file');
     await open(plain.user);
-    expect(section().textContent).toContain('Choose Fett263, SA22C or BC as the prop file to use them.');
+    expect(section().textContent).toContain('Choose Fett263, SA22C, BC or Shadowfoil SF24 as the prop file to use them.');
     expect(within(section()).queryAllByRole('switch')).toHaveLength(0);
   });
 
@@ -396,6 +400,20 @@ describe('the installer\'s config', () => {
     expect(s.api.fn.configFiles).toHaveBeenCalledWith('E:\\');
     expect(pageText()).toContain(`Blade 1: ${bladeWords(CFG.blades[0])}`);
     expect(pageText()).toContain(`Blade 2: ${bladeWords(CFG.blades[1])}`);
+  });
+
+  it('names the prop the config uses while another is chosen here', async () => {
+    const using = (file: string) => CONFIG.replace('#ifdef CONFIG_PRESETS', `#ifdef CONFIG_PROP\n#include "../props/${file}"\n#endif\n#ifdef CONFIG_PRESETS`);
+    const s = await fromCard(rec(withCard(), { prop: 'fett263' }), using('saber_SF24_buttons.h'));
+    await waitFor(() => expect(pageText()).toContain('The config file uses the Shadowfoil SF24 prop.'));
+    await chooseProp(s.user, 'Shadowfoil SF24');
+    await waitFor(() => expect(pageText()).not.toContain('The config file uses the'));
+    cleanup();
+    await fromCard(rec(withCard(), { prop: 'sf24' }), using('saber_fett263_buttons.h'));
+    await waitFor(() => expect(pageText()).toContain('The config file uses the Fett263 prop.'));
+    cleanup();
+    await fromCard(rec(withCard()), using('my_buttons.h'));
+    await waitFor(() => expect(pageText()).toContain('The config file uses the prop my_buttons.h. If you have that file, choose it above as a custom prop file.'));
   });
 
   it('reads no card that is not the saber\'s', async () => {

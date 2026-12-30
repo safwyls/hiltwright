@@ -16,15 +16,16 @@ Start here with every saber.
 
 - **Board.** Choose "Proffieboard V2" or "Proffieboard V3" (the label on the board says V2.2 or V3.x). Until you choose, a warning says "Which Proffieboard is this?" and nothing is built.
 - **Buttons.** Choose 1, 2 or 3.
-- **Prop file (how the buttons behave).** The prop file is the part of ProffieOS that decides what each button press does, such as ignite, change preset or edit mode. Four come with ProffieOS, and you can load your own:
+- **Prop file (how the buttons behave).** The prop file is the part of ProffieOS that decides what each button press does, such as ignite, change preset or edit mode. Four come with ProffieOS, the Shadowfoil one comes with Hiltwright, and you can load your own:
 
 | Label | Notes |
 | --- | --- |
 | Fett263 · edit mode, gestures | The default for a saber planned in the Armory. Needs a voice pack on the card, see [Live › Card](fonts-and-sd.html). |
 | SA22C | Has [gestures](#gestures) too. |
 | BC | Has [gestures](#gestures) too, except the stab. |
+| Shadowfoil SF24 | Shadowfoil's own version of SA22C, with the same [gestures](#gestures). A triple click while the blade is on plays a quote from the font. |
 | ProffieOS default | No gestures. |
-| Custom prop file… | A prop file (`.h`) from your computer: a newer or changed version of one of the four, or another prop altogether. |
+| Custom prop file… | A prop file (`.h`) from your computer: a newer or changed version of one of these, or another prop altogether. |
 
 ### Gestures
 
@@ -43,7 +44,7 @@ Two more choices show up once a gesture turns the blade on:
 - **Play the preon first** (Fett263 only) plays the font's preon sound before the blade lights. Without this, the blade lights at once.
 - **Start Battle Mode too** puts the saber in Battle Mode as the blade lights, where a clash you hold becomes a lockup without pressing a button.
 
-With the Fett263 prop, force push always works in Battle Mode, and the switch makes force push work any time the blade is on. With SA22C, force push only works in Battle Mode.
+With the Fett263 prop, force push always works in Battle Mode, and the switch makes force push work any time the blade is on. With SA22C and Shadowfoil SF24, force push only works in Battle Mode.
 
 We recommend starting with one gesture and trying the saber for a day before adding more, since every extra gesture is another way to light the blade by accident. If the blade comes on too easily, set **How hard to swing** to Medium or Hard, and if the push sound goes off when you didn't mean to push, set **How long to push** to Long. A saber with the Fett263 prop can also put its turn-on gestures to sleep, and the line under the gestures says which buttons to hold.
 
@@ -81,7 +82,7 @@ Wiring lists which of the config's settings builds take over and which they leav
 
 Choose **Custom prop file…** and pick the file. Hiltwright checks that the file is a ProffieOS prop file (it has a `#define PROP_TYPE`) and keeps its own copy. The build puts the copy next to the props that come with ProffieOS, so the file can include them, and gives the copy a name of its own so none of them is replaced. **Choose another file…** swaps the file, and choosing a stock prop and then Custom again goes back to the same file.
 
-Hiltwright reads which prop the file is from its `PROP_TYPE`. A version of one of the four, such as a newer Fett263 prop, gets that prop's options and checks (for Fett263, the edit mode and the voice pack check). Any other prop gets none, so the options that prop needs go in the file itself and the compiler checks the rest.
+Hiltwright reads which prop the file is from its `PROP_TYPE`. A version of a prop in the table above, such as a newer Fett263 prop, gets that prop's options and checks (for Fett263, the edit mode and the voice pack check). Any other prop gets none, so the options that prop needs go in the file itself and the compiler checks the rest.
 
 Hiltwright builds with the copy it kept. After you edit your file, choose the file again so the next build uses the new version.
 
