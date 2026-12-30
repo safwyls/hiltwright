@@ -39,21 +39,31 @@ export async function listChoices(cat: VoicePackCatalogue, resDir: string, cache
 
 export type Fetcher = (url: string, onBytes: (got: number, total: number) => void) => Promise<Buffer>;
 
-/** A download held in memory (packs are under 40 MB), with progress, that gives up after five quiet minutes. */
-export const fetchBytes: Fetcher = async (url, onBytes) => {
-  const res = await fetch(url, { signal: AbortSignal.timeout(5 * 60 * 1000) });
-  if (!res.ok || !res.body) throw new Error(`The download failed (${res.status}). Check the internet connection, then try again.`);
-  const total = Number(res.headers.get('content-length') ?? 0);
-  const parts: Buffer[] = []; let got = 0;
-  const reader = res.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(Buffer.from(value)); got += value.length;
-    onBytes(got, total);
-  }
-  return Buffer.concat(parts);
-};
+/**
+ * A download held in memory (packs are under 40 MB), with progress. A slow one goes on for as long as it needs; one that
+ * nothing arrives for in `quietMs` has stalled, and stops.
+ */
+export async function fetchBytes(url: string, onBytes: (got: number, total: number) => void, quietMs = 2 * 60 * 1000): Promise<Buffer> {
+  const ctrl = new AbortController();
+  const stalled = () => ctrl.abort(new Error('The download stopped: nothing more arrived. Check the internet connection, then try again.'));
+  let quiet = setTimeout(stalled, quietMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok || !res.body) throw new Error(`The download failed (${res.status}). Check the internet connection, then try again.`);
+    const total = Number(res.headers.get('content-length') ?? 0);
+    const parts: Buffer[] = []; let got = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      clearTimeout(quiet);
+      quiet = setTimeout(stalled, quietMs);
+      parts.push(Buffer.from(value)); got += value.length;
+      onBytes(got, total);
+    }
+    return Buffer.concat(parts);
+  } finally { clearTimeout(quiet); }
+}
 
 /**
  * The zip for pack `id` on this computer: the one beside the app, one downloaded before, or a fresh download from the

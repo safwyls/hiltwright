@@ -21,7 +21,7 @@ Everything up to the flash works with the saber unplugged, once Hiltwright has s
 
 ## The compiler
 
-The first build needs the compiler, the program that turns the settings into firmware. Press **Download and install**. The compiler is about 360 MB to download and takes about 1.9 GB on disk, and setup puts the compiler in Hiltwright's own folder and touches nothing else. The panel shows the free space. On a fast connection the download takes about a minute, and after that nothing more is downloaded.
+The first build needs the compiler, the program that turns the settings into firmware. Press **Download and install**. The compiler is about 360 MB to download and takes about 1.9 GB on disk, and setup puts the compiler in Hiltwright's own folder and touches nothing else. The panel shows the free space. On a fast connection the download takes about a minute, and on a slow one it can take half an hour or more. The panel shows how much has arrived, and **Cancel** stops the download. After that nothing more is downloaded.
 
 - If there isn't enough space, or the folder path is too long, a red note says so and the button is off. Free some space and press **Try again**.
 - If another Windows account on this computer owns the compiler folder or could change the folder, Hiltwright runs nothing from it, and an amber note offers **Repair**. Repair limits the folder to administrators and your account. If the other account had put files there, Repair removes them and the compiler is downloaded again. Windows may ask for approval.

@@ -44,6 +44,7 @@ import { runLog, runLogs } from './log';
 import { cleanSnapshot, composeBundle, writeBundle, type LastBuild } from './supportBundle';
 import { listCrashReports, pageCrash } from './crashGuard';
 import { draftStore } from './drafts';
+import { linesToLog } from './downloadProgress';
 import { Updates, WorkCounter, pickAutoUpdater, readBetaUpdates, saveBetaUpdates } from './updates';
 import { captionOverlay, saveTheme } from './appearance';
 import { DialogFolders } from './dialogFolders';
@@ -636,10 +637,10 @@ export function registerIpc(): void {
   let toolchainRoot = process.env.HILTWRIGHT_TOOLCHAIN_DIR || plannedToolchainRoot(userData);
   // A shared folder that already holds a toolchain is used only once its owner and permissions check out (#20).
   const rootChosen = process.env.HILTWRIGHT_TOOLCHAIN_DIR ? Promise.resolve() : chooseToolchainRoot(userData).then((r) => { toolchainRoot = r; }, () => undefined);
-  const emit = (job: JobEvent['job'], line: string) => {
+  const emit = (job: JobEvent['job'], line: string, log = true) => {
     const ev: JobEvent = { job, line, at: Date.now() };
     for (const w of BrowserWindow.getAllWindows()) w.webContents.send('job:event', ev);
-    console.log(`[${job}] ${line}`);
+    if (log) console.log(`[${job}] ${line}`);
   };
   const model = (v: unknown): SaberConfigModel => {
     const m = v as SaberConfigModel;
@@ -649,7 +650,9 @@ export function registerIpc(): void {
   handle('toolchain:status', async () => { await rootChosen; return toolchainStatus(toolchainRoot); });
   // One setup at a time: pressing Install again joins the running one. Cancel stops it between or during steps.
   handle('toolchain:install', () => setupOnce(async (signal) => {
-    const onLine = (l: string) => emit('toolchain', l);
+    // The page sees every progress line, the log only some of them.
+    const toLog = linesToLog();
+    const onLine = (l: string) => emit('toolchain', l, toLog(l));
     await rootChosen;
     if (!process.env.HILTWRIGHT_TOOLCHAIN_DIR) toolchainRoot = await ensureToolchainRoot(toolchainRoot, userData, onLine);
     return installToolchain(toolchainRoot, onLine, undefined, signal);
