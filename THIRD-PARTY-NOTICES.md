@@ -14,7 +14,7 @@ Hiltwright is licensed under GPL-3.0-or-later; the full text is on the About pag
 
 ### Shadowfoil SF24 prop file
 
-- Author: Shadowfoil, from ProffieOS's `props/saber_sa22c_buttons.h`. The file credits fett263 for the battle mode, multi-blast and gesture ignitions.
+- Author: Shadowfoil Props, from ProffieOS's `props/saber_sa22c_buttons.h`. The file credits fett263 for the battle mode, multi-blast and gesture ignitions.
 - Licence: GPL-3.0, as the ProffieOS file it is made from.
 - Use in Hiltwright: `saber_SF24_buttons.h` ships inside the app and is compiled into the firmware of a saber that uses the Shadowfoil SF24 prop. Changed on 2026-12-30 to compile with ProffieOS 8; the comments in the file say what changed.
 - Source: `apps/desktop/resources/props/saber_SF24_buttons.h` in Hiltwright's repository.
