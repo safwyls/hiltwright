@@ -1,15 +1,20 @@
 // Install › Fonts: choose the sound fonts this saber will carry, from the font library, with new fonts added to the
 // library right here, and the voice pack its Fett263 controls speak in. Nothing here needs the saber or its card: the
 // choices are kept with the saber's setup, and go onto the card on Install › Card. Every font a preset names counts as
-// chosen (saberFonts.ts). The card is read when it can be, to say whether its voice pack works (voiceChoice.ts).
+// chosen (saberFonts.ts); taking one of those off the list takes its presets off too, once the owner has seen which.
+// The card is read when it can be, to say whether its voice pack works (voiceChoice.ts) and what else is on it: with
+// the card in a reader, fonts can be backed up and removed from it here (RemoveFonts.tsx).
 
-import { useEffect, useMemo, useState } from 'react';
-import { propFamily } from '@hiltwright/core';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { propFamily, type SaberConfigModel } from '@hiltwright/core';
 import type { ImportResult, LibraryFont, PackInfo } from '../../shared/api';
 import { fontLibraryList, packList, useSharedList, voicePackList, type VoicePackList } from './sharedLists';
 import { contributorsChanged } from './credits';
 import { importSummary } from '../../shared/fontBulk';
-import { chosenFonts, presetsUsing, withFontChosen, withFontDropped } from './saberFonts';
+import { chosenFonts, isCardFont, presetsLosing, presetsUsing, withFontAndPresetsDropped, withFontChosen, withFontDropped } from './saberFonts';
+import { startedList } from './saberModel';
+import { cachedRead, sharedRead } from './cardCache';
+import { RemoveFonts, type RemoveFontsAsk } from './RemoveFonts';
 import { FavouriteMark, mb } from './FontLibrary';
 import { favouritesFirst, favouritesOnTop } from './favouritesFirst';
 import { Icon } from './Icon';
@@ -28,6 +33,32 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const NO_FONTS: LibraryFont[] = [];
 const NO_PACKS: PackInfo[] = [];
 const NO_VOICES: VoicePackList = { packs: [], support: null, source: null, credit: null };
+
+/** Under a chosen font that presets use: what taking it off the list does to them, and the ways out. */
+function DropAsk({ folder, model, saberName, onCard, busy, onDrop, onPresets, onKeep }: { folder: string; model: SaberConfigModel; saberName: string; onCard: boolean; busy: boolean; onDrop: () => void; onPresets: () => void; onKeep: () => void }) {
+  const { own, extra } = presetsLosing(model, folder);
+  // Seen from its first line: the button that keeps the font takes the keys without scrolling the words out of view.
+  const box = useRef<HTMLDivElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => { keep.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: 'nearest' }); }, []);
+  const named = (ix: number[]) => ix.map((i) => `${i + 1}${model.presets[i].name.trim() ? ` (${model.presets[i].name.replace(/\s*\n\s*/g, ' ')})` : ''}`).join(', ');
+  return (
+    <div ref={box} style={{ padding: '10px 14px', borderBottom: 'var(--rule)' }} role="group" aria-label={`Take ${folder} off the list`} onKeyDown={(e) => { if (e.key === 'Escape') onKeep(); }}>
+      <div className="note amber"><Icon name="warn" /><span className="col grow" style={{ gap: 8, minWidth: 0 }}>
+        <span style={{ overflowWrap: 'anywhere' }}>
+          {own.length > 0 && `Preset${own.length === 1 ? '' : 's'} ${named(own)} ${own.length === 1 ? 'plays' : 'play'} ${folder}, so ${own.length === 1 ? 'that preset goes' : `those ${own.length} presets go`} with the font. `}
+          {extra.length > 0 && `Preset${extra.length === 1 ? '' : 's'} ${named(extra)} ${extra.length === 1 ? 'takes' : 'take'} some sounds from ${folder} and ${extra.length === 1 ? 'carries' : 'carry'} on without them. `}
+          This changes the list for the next install: nothing on {saberName} changes now.{onCard ? ` ${folder} also stays on the card until you remove it there.` : ''}
+        </span>
+        <span className="row wrap" style={{ gap: 8 }}>
+          <button type="button" className="btn sm danger" disabled={busy} onClick={onDrop}><span className="b"><span className="i">{own.length ? `Take off the font and ${own.length === 1 ? 'its preset' : `its ${own.length} presets`}` : 'Take off the font'}</span></span></button>
+          {own.length > 0 && <button type="button" className="btn sm" onClick={onPresets}><span className="b"><span className="i">Choose another font on Presets</span></span></button>}
+          <button type="button" ref={keep} className="btn sm ghost" onClick={onKeep}><span className="b"><span className="i">Keep the font</span></span></button>
+        </span>
+      </span></div>
+    </div>
+  );
+}
 
 export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Board; /** A font the assistant shows here. */ show?: Showing | null; go: (page: 'armory' | 'presets' | 'library' | 'build' | 'card') => void }) {
   const { saber, model, info } = ws;
@@ -49,6 +80,10 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
   /** After adding fonts: every page's library list, and the credits (new fonts can bring their makers). */
   const refresh = async () => { await fontLibraryList.refresh(); contributorsChanged(); };
   useEffect(() => api().fontLibrary.onProgress(setProgress), []);
+  // A chosen font that presets use, while the owner decides whether they go too.
+  const [dropping, setDropping] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<RemoveFontsAsk | null>(null);
+  useEffect(() => { setDropping(null); setRemoving(null); }, [saber?.id]);
 
   const chosen = useMemo(() => chosenFonts(model), [model]);
   if (!saber && ws.loading) return <section className="panel fill"><LoadingSpace text="Reading your sabers…" /></section>;
@@ -62,6 +97,12 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
   };
   const add = (folder: string) => void save(withFontChosen(model, folder), `${folder} is chosen for ${saber.name}.`);
   const drop = (folder: string) => void save(withFontDropped(model, folder), `${folder} is no longer chosen for ${saber.name}.`);
+  /** Off the list with the presets that play it: a change to the list for the next install, as deleting them on Presets is. */
+  const dropWithPresets = (folder: string) => {
+    const n = presetsLosing(model, folder).own.length;
+    setDropping(null);
+    void save({ ...withFontAndPresetsDropped(model, folder), presetsFrom: model.presetsFrom ?? startedList(info) }, `${folder} is no longer chosen for ${saber.name}${n ? `, and ${n === 1 ? 'its preset is' : `its ${n} presets are`} off the list for the next install` : ''}.`);
+  };
   // New fonts go into the library, and are chosen for this saber at once.
   const importFonts = async (what: () => Promise<ImportResult | null>) => {
     setBusy(true); setNote(null); setProgress(null);
@@ -84,6 +125,14 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
   // What the saber's card has: read just now (in a reader, or by the saber), else as last read; nothing for a saber never read.
   const cardFonts = card.cardCheck?.source === 'reader' || (card.cardCheck?.source === 'saber' && card.cardCheck.fonts.length) ? card.cardCheck.fonts : info && info.fonts.length ? info.fonts : null;
   const onCard = (folder: string) => (cardFonts ? cardFonts.some((x) => same(x, folder)) : null);
+  // The fonts on the card that are not chosen. Removing any needs the card as a drive: in a reader, or lent over USB.
+  const onCardOnly = (cardFonts ?? []).filter((f) => isCardFont(f) && !chosen.some((c) => same(c, f)));
+  const inReader = card.cardCheck?.source === 'reader' ? card.cardCheck.card : null;
+  const cardEntries = cachedRead(inReader)?.fonts ?? [];
+  const askRemove = async () => {
+    if (!inReader) return;
+    try { setRemoving({ card: inReader, fonts: (await sharedRead(inReader)).fonts }); } catch (err) { setNote({ tone: 'red', text: `The card could not be read: ${cleanErr(err)}` }); }
+  };
   const toCopy = chosen.filter((f) => onCard(f) !== true && (libFont(f) || packFont(f)));
   const copyBytes = toCopy.reduce((n, f) => n + (libFont(f)?.bytes ?? 0), 0);
   const missing = read ? chosen.filter((f) => !libFont(f) && !packFont(f) && onCard(f) !== true) : [];
@@ -118,17 +167,39 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
               const users = presetsUsing(model, f);
               const card = onCard(f);
               return (
-                <div key={f} className="li" data-item={itemOf('font', f)} style={{ gap: 12, minHeight: 56 }}>
+                <Fragment key={f}>
+                <div className="li" data-item={itemOf('font', f)} style={{ gap: 12, minHeight: 56 }}>
                   <span className="n" aria-hidden="true">{i + 1}</span>
                   <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
                     <b className="ellip" style={{ fontWeight: 600 }}>{f}</b>
                     <span className="hint ellip">{lf ? `${lf.meta.name || f}${lf.meta.maker ? ` by ${lf.meta.maker}` : ''} · ${mb(lf.bytes)}` : pf ? `${pf.creator ? `by ${pf.creator} · ` : ''}comes with Hiltwright` : read ? 'Not in the font library' : 'Looking in the font library…'}{users.length ? ` · used by preset${users.length === 1 ? '' : 's'} ${users.map((u) => u + 1).join(', ')}` : ' · no preset uses it yet'}</span>
                   </span>
                   {card === true ? <span className="chip ok"><Icon name="check" />On the card</span> : lf || pf ? <span className="chip"><Icon name="sd" />Copied on the Card step</span> : read ? <span className="chip warn"><Icon name="warn" />{card === false ? 'Missing' : 'Not in the library'}</span> : null}
-                  <button type="button" className="chip" disabled={busy || users.length > 0} title={users.length ? `Preset ${users.map((u) => u + 1).join(', ')} uses it: change ${users.length === 1 ? 'its' : 'their'} font first` : `Do not carry ${f}`} aria-label={`Remove ${f}`} onClick={() => drop(f)}><Icon name="x" /></button>
+                  <button type="button" className="chip" disabled={busy} aria-expanded={users.length ? dropping === f : undefined} title={users.length ? `Used by preset${users.length === 1 ? '' : 's'} ${users.map((u) => u + 1).join(', ')}: see what taking ${f} off the list does` : `Do not carry ${f}`} aria-label={`Remove ${f}`} onClick={() => { if (!users.length) drop(f); else setDropping((d) => (d === f ? null : f)); }}><Icon name="x" /></button>
                 </div>
+                {dropping === f && users.length > 0 && <DropAsk folder={f} model={model} saberName={saber.name} onCard={card === true} busy={busy} onDrop={() => dropWithPresets(f)} onPresets={() => go('presets')} onKeep={() => setDropping(null)} />}
+                </Fragment>
               );
             })}
+            {cardFonts && cardFonts.some(isCardFont) && <>
+              <div className="listsec">Also on the card{onCardOnly.length > 0 && <span className="count">{onCardOnly.length}</span>}</div>
+              <div className="row between" style={{ padding: '4px 18px 10px', gap: 12 }}>
+                <span className="hint">{onCardOnly.length ? 'These stay on the card until you remove them. Add one to use its sounds in a preset.' : 'Every font on the card is on the list above.'}{inReader ? '' : ' To remove fonts from the card, put the card in a card reader, or borrow it from the saber on the Card step.'}</span>
+                {inReader
+                  ? <button type="button" className="btn sm" style={{ flex: 'none' }} disabled={busy || card.cardChecking} onClick={() => void askRemove()}><span className="b"><span className="i"><Icon name="trash" />Back up and remove…</span></span></button>
+                  : <button type="button" className="btn sm ghost" style={{ flex: 'none' }} onClick={() => go('card')}><span className="b"><span className="i"><Icon name="sd" />Go to Card</span></span></button>}
+              </div>
+              {onCardOnly.map((f) => {
+                const lf = libFont(f);
+                const size = cardEntries.find((e) => e.name === f)?.report.bytes ?? null;
+                return (
+                  <div key={`card:${f}`} className="li" data-item={lf ? undefined : itemOf('font', f)} style={{ gap: 12, minHeight: 48 }}>
+                    <span className="col grow" style={{ gap: 2, minWidth: 0 }}><b className="ellip" style={{ fontWeight: 600 }}>{f}</b><span className="hint ellip">{[size === null ? '' : mb(size), lf || packFont(f) ? 'a font of this name is in your library' : read ? 'not in your font library' : ''].filter(Boolean).join(' · ')}</span></span>
+                    <button type="button" className="btn sm" disabled={busy} aria-label={`Choose ${f}`} onClick={() => add(f)}><span className="b"><span className="i"><Icon name="plus" />Add</span></span></button>
+                  </div>
+                );
+              })}
+            </>}
           </div>
           <div className="row between" style={{ marginTop: 'auto', padding: '12px 18px', borderTop: '1px solid var(--line)', gap: 12 }}>
             <span className="hint">{[
@@ -188,6 +259,7 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
           <div className="hint" style={{ marginTop: 'auto', padding: '12px 18px', borderTop: '1px solid var(--line)' }}>Listen to fonts and edit their details in the <button type="button" className="holo" onClick={() => go('library')}>Font library</button>.</div>
         </section>
       </div>
+      {removing && <RemoveFonts ask={removing} saberName={saber.name} presets={info?.presets ?? []} carried={chosen} route={board.card.shared && removing.card.root === board.card.root ? 'saber' : 'reader'} onClose={() => setRemoving(null)} onChanged={card.again} />}
     </>
   );
 }

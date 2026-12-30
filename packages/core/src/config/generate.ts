@@ -10,6 +10,7 @@ import { STARTER_LOOKS, formatStyleArgs, hexToColorWord, parseStyleArgs, starter
 import { BUTTON_KINDS, DEFAULT_BUTTON_PINS, buttonPinProblems, buttonPins, buttonSwitches, buttonWarnings, wiringProblems, type ButtonSwitch } from './pinRules';
 import { modelFormProblems } from './modelCheck';
 import { defineName } from './boardDefines';
+import { gestureDefines, tidyGestures, type GestureSettings } from './gestures';
 import { LIBRARY_LOOKS, LOOK_FX } from '../lookLibrary';
 
 export type Prop = 'fett263' | 'sa22c' | 'bc' | 'default' | 'custom';
@@ -90,6 +91,11 @@ export interface SaberConfigModel {
   prop: Prop;
   /** The prop file loaded by the owner, when `prop` is 'custom'. */
   customProp?: CustomProp;
+  /**
+   * The gesture controls the owner turned on (gestures.ts), in plain terms: the generator writes them for the prop in
+   * use, and leaves out what that prop does not have. Absent: none.
+   */
+  gestures?: GestureSettings;
   blades: ModelBlade[];
   /**
    * Presets to carry over. `looks` names the look compiled into each blade slot (index 0 = blade 1); a missing or
@@ -342,6 +348,8 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   const family = propFamily(m);
   const propName = m.prop === 'custom' ? `custom ${m.customProp?.file ?? ''}`.trim() : m.prop;
   if (family === 'fett263') defines.push('FETT263_EDIT_MODE_MENU', 'FETT263_SAY_BATTERY_PERCENT', 'FETT263_SAY_COLOR_LIST', 'FETT263_SAY_COLOR_LIST_CC');
+  const gestures = gestureDefines(family, m.gestures);
+  defines.push(...gestures);
   if (swapping) {
     // Blade ID on a pixel blade only reads right with the blade powered, and rescanning makes a swap take effect
     // without a restart. These go in as soon as swapping is on, so readings taken before the rows exist still match.
@@ -426,6 +434,7 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
     ...(switches.some((s) => s.kind !== 'momentary') ? { buttonKinds: switches } : {}),
     prop: m.prop,
     ...(m.prop === 'custom' && m.customProp ? { customProp: { file: m.customProp.file, sha256: m.customProp.sha256 } } : {}),
+    ...(gestures.length ? { gestures: tidyGestures(m.gestures) } : {}),
     blades: m.blades.map((b) => ({ role: b.role, type: b.type, pixels: b.pixels, wiring: b.wiring })),
     presets: m.presets.length,
     looks: manifest.looks.map((l) => l.id),

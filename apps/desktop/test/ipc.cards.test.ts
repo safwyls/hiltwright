@@ -98,6 +98,7 @@ describe('card roots must come from main\'s own look for cards', () => {
       ['sd:configFiles', [elsewhere]],
       ['sd:clearPresets', [elsewhere, saber.id, null]],
       ['sd:copyFont', [src, elsewhere, false, null]],
+      ['sd:removeFont', [elsewhere, 'Kyber', null]],
       ['sd:eject', [elsewhere]],
     ];
     for (const [channel, args] of requests) {
@@ -105,6 +106,18 @@ describe('card roots must come from main\'s own look for cards', () => {
     }
     // Nothing was changed on the folder that was named.
     await expect(stat(join(elsewhere, 'presets.ini'))).resolves.toBeTruthy();
+  });
+
+  it('a font taken off the card is in the font library, and another card in its place is refused', async () => {
+    const [found] = await locate();
+    await expect(call('sd:removeFont', card, 'Kyber', 'FFFF0000')).rejects.toThrow();
+    await expect(stat(join(card, 'Kyber', 'hum.wav'))).resolves.toBeTruthy();
+    expect(await call('sd:removeFont', card, 'Kyber', found.volumeId)).toEqual({ folder: 'Kyber', had: false });
+    await expect(stat(join(card, 'Kyber'))).rejects.toThrow();
+    expect((await call('fontlib:list') as { folder: string }[]).map((f) => f.folder)).toEqual(['Kyber']);
+    // The presets file, and with it every edit made on the saber, is not the fonts' business.
+    await expect(stat(join(card, 'presets.ini'))).resolves.toBeTruthy();
+    for (const bad of [null, 42, '', '../card/Kyber', 'x'.repeat(300)]) await expect(call('sd:removeFont', card, bad, found.volumeId), String(bad).slice(0, 20)).rejects.toThrow();
   });
 
   it('a parent of the card, a folder inside it, or a path that climbs out of it is not the card', async () => {

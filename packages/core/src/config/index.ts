@@ -7,6 +7,7 @@ export { bladeRowsFor, BLADE_ID_MIN_SEPARATION, type BladeVariant } from './gene
 export { wiringFingerprint, wiringConfirmed, withWiringConfirmation } from './wiring';
 export { wiringFromConfig, compareWiring, differenceText, type ConfigWiring, type WiringDifference } from './configWiring';
 export { CARRIED_DEFINE_NAMES, carriedDefines, droppedDefines, droppedDefineText, isCarriedDefine, topDefines, type DroppedDefine } from './boardDefines';
+export { ON_GESTURES, PUSH_LENGTH, SWING_SPEED, gestureDefines, gestureSupport, gestureWords, gesturesFromDefines, isGestureSettings, tidyGestures, type GestureSettings, type GestureSupport, type OnGesture } from './gestures';
 export { modelFormProblems, assertModelForm, lookProblems, isTemplateToken } from './modelCheck';
 export { BOARD_PINS, bladeKind, wiringProblems, BUTTON_NAMES, DEFAULT_BUTTON_PINS, BUTTON_PIN_OPTIONS, buttonPins, buttonPinLabel, buttonPinProblems, BUTTON_KINDS, TOUCH_DEFAULT_THRESHOLD, TOUCH_MAX_THRESHOLD, buttonSwitches, buttonWarnings, switchWords, type ButtonKind, type ButtonSwitch, type ButtonModel, type BladeKind, type PowerOption, type WiringProblem, type ButtonPinOption } from './pinRules';
 export { baseColourOnSaber, compiledColours, followerStyles, followingBlades, type SaberColours } from './compiledColours';

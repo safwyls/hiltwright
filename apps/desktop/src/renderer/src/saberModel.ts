@@ -125,6 +125,8 @@ export function draftModel(info: BoardInfo, saber: SaberRecord, overrides: { bla
     prop: overrides.prop ?? saved?.prop ?? 'fett263',
     // A custom prop file chosen before is kept, also while a stock prop is chosen, so choosing Custom again reuses it.
     ...(saved?.customProp ? { customProp: saved.customProp } : {}),
+    // The gesture controls turned on (Wiring).
+    ...(saved?.gestures ? { gestures: saved.gestures } : {}),
     // The installer's config the wiring is checked against (Wiring, Build & Flash).
     ...(saved?.wiringReference ? { wiringReference: saved.wiringReference } : {}),
     // Board settings taken from that config (issue #14): its orientation, display, volume and the like.
@@ -151,6 +153,12 @@ export function draftModel(info: BoardInfo, saber: SaberRecord, overrides: { bla
 /** The saber's presets as a list for the next install starts: what `presetDrift` later compares with. */
 export function presetBase(info: BoardInfo | null): { name: string; font: string }[] | undefined {
   return info ? info.presets.map((p) => ({ name: p.name, font: p.font })) : undefined;
+}
+
+/** What marks a model's presets as a list for the next install, started now: it remembers the saber's own as they were, so a later change on the saber can be noticed. */
+export function startedList(info: BoardInfo | null, why = 'edits made here'): NonNullable<SaberConfigModel['presetsFrom']> {
+  const base = presetBase(info);
+  return { name: why, at: new Date().toISOString(), ...(base ? { base } : {}) };
 }
 
 /**

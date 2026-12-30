@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import { buttonPins, carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel } from '@hiltwright/core';
 import { saberCardIn } from './cardOwner';
 import { sharedLook } from './cardCache';
-import { bladeWords, buttonWords, boardDefinesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, referenceFrom } from './wiringImport';
+import { bladeWords, buttonWords, boardDefinesDiffer, configGestures, gesturesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, importedGestures, referenceFrom } from './wiringImport';
 import { ButtonPins } from './ButtonPins';
+import { Gestures } from './Gestures';
 import { HardwareEditor } from './Hardware';
 import { FEATURES } from './features';
 import type { Board } from './board';
@@ -37,7 +38,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
   const [draft, setDraft] = useState<SaberConfigModel | null>(model);
   const pending = useRef<{ t: ReturnType<typeof setTimeout>; next: SaberConfigModel } | null>(null);
   // What this page edits, as last loaded or saved here: a model that differs from it was changed elsewhere.
-  const wiringOf = (m: SaberConfigModel) => JSON.stringify({ board: m.board, boardFrom: m.boardFrom ?? null, buttons: m.buttons, buttonPins: m.buttonPins ?? null, buttonKinds: m.buttonKinds ?? null, prop: m.prop, customProp: m.customProp ?? null, blades: m.blades, bladeId: m.bladeId ?? null, boardDefines: m.boardDefines ?? null });
+  const wiringOf = (m: SaberConfigModel) => JSON.stringify({ board: m.board, boardFrom: m.boardFrom ?? null, buttons: m.buttons, buttonPins: m.buttonPins ?? null, buttonKinds: m.buttonKinds ?? null, prop: m.prop, customProp: m.customProp ?? null, gestures: m.gestures ?? null, blades: m.blades, bladeId: m.bladeId ?? null, boardDefines: m.boardDefines ?? null });
   const known = useRef<string | null>(model ? wiringOf(model) : null);
   const [outside, setOutside] = useState<string | null>(null);
   // Checking the board: the saber visits its bootloader for its flash size and comes straight back (design D8).
@@ -146,12 +147,13 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
       ...importedButtonKinds(w, draft.buttonKinds),
       // Its orientation, display, volume and the like (issue #14): builds would drop them otherwise.
       ...importedBoardDefines(w),
+      ...importedGestures(draft, w),
       wiringReference: referenceFrom(config.name, config.from, w),
     });
     setConfigNote(keepBoard && w.board && w.board !== draft.board ? `The board stays a Proffieboard ${draft.board}: that was read from the saber itself, and the config says ${w.board}.` : null);
   };
-  /** Only the config's board settings (issue #14), for wiring that already matches it: the blades, and so the wiring confirmation, stay. */
-  const useConfigSettings = () => { if (config) change({ ...importedBoardDefines(config.wiring), wiringReference: referenceFrom(config.name, config.from, config.wiring) }); };
+  /** Only the config's board settings (issue #14) and gestures, for wiring that already matches it: the blades, and so the wiring confirmation, stay. */
+  const useConfigSettings = () => { if (config && draft) change({ ...importedBoardDefines(config.wiring), ...importedGestures(draft, config.wiring), wiringReference: referenceFrom(config.name, config.from, config.wiring) }); };
   const checkAgainstConfig = () => { if (config) change({ wiringReference: referenceFrom(config.name, config.from, config.wiring) }); };
 
   if (!saber && ws.loading) return <section className="panel fill"><LoadingSpace text="Reading your sabers…" /></section>;
@@ -209,6 +211,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
             </span></div>
           )}
           {propNote && <div className="note red"><Icon name="x" /><span>{propNote}</span></div>}
+          <Gestures model={draft} onChange={(patch) => change(patch)} />
           {config ? (() => {
             const w = config.wiring;
             const diffs = compareWiring(draft, w);
@@ -224,9 +227,11 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
                 {/* Its own settings (issue #14): a few describe the hilt and are carried into builds, the rest are not. */}
                 {w.defines.length > 0 && (() => {
                   const carried = carriedDefines(w.defines);
-                  const left = w.defines.filter((d) => !carried.includes(d));
+                  const moves = configGestures(draft, w);
+                  const left = w.defines.filter((d) => !carried.includes(d) && !moves?.from.includes(d));
                   return <>
-                    {carried.length > 0 && <span className="small">The config file{'’'}s board settings, which builds take over with its wiring:<span className="mono">{carried.join(', ')}</span>.</span>}
+                    {carried.length > 0 && <span className="small">The config file{'’'}s board settings, which builds take over with its wiring: <span className="mono">{carried.join(', ')}</span>.</span>}
+                    {moves && <span className="small">The config file{'’'}s gestures, which builds take over with its wiring: {moves.words}.</span>}
                     {left.length > 0 && <span className="small">The config file{'’'}s other settings are Hiltwright{'’'}s to choose, so builds leave them out: <span className="mono">{left.join(', ')}</span>.</span>}
                   </>;
                 })()}
@@ -235,7 +240,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
                   : <span className="col" style={{ gap: 2 }}><span>{danger ? 'The wiring here differs from it. A wrong pin can damage the board:' : 'The wiring here differs from it:'}</span>{diffs.map((d) => <span key={`${d.blade}-${d.what}`} className="small">{differenceText(d)}</span>)}</span>}
                 <span className="row wrap" style={{ gap: 8 }}>
                   {diffs.length > 0 && w.unreadable.length === 0 && <button type="button" className="btn sm pri" onClick={useConfigWiring}><span className="b"><span className="i">Use its wiring</span></span></button>}
-                  {diffs.length === 0 && w.unreadable.length === 0 && boardDefinesDiffer(draft, w) && <button type="button" className="btn sm pri" onClick={useConfigSettings}><span className="b"><span className="i">Use its board settings</span></span></button>}
+                  {diffs.length === 0 && w.unreadable.length === 0 && (boardDefinesDiffer(draft, w) || gesturesDiffer(draft, w)) && <button type="button" className="btn sm pri" onClick={useConfigSettings}><span className="b"><span className="i">{boardDefinesDiffer(draft, w) ? 'Use its board settings' : 'Use its gestures'}</span></span></button>}
                   {!kept && <button type="button" className="btn sm" onClick={checkAgainstConfig}><span className="b"><span className="i">Check builds against it</span></span></button>}
                   {kept && <span className="hint small">Builds are checked against it.</span>}
                   <button type="button" className="btn sm ghost" onClick={() => void pickConfig()}><span className="b"><span className="i">Another config file…</span></span></button>

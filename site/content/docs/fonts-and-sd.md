@@ -70,6 +70,19 @@ The table lists every font folder on the card, with its type and file count, its
 
 Pick a font to see its sounds, grouped by effect, with how many are polyphonic or monophonic. With no font picked, the panel shows the card's tracks.
 
+### Remove fonts from the card
+
+Press **Back up and remove…** under the table, tick the fonts to take off, and press **Back up and remove**. To start from one font, pick that font in the table and press **Take off the card…**. **Tick the ones not in use** picks every font that no preset plays, which is the quick way to clear out a card that came with a ton of fonts.
+
+We don't want anybody to lose a font they paid for, so each one is copied to your [font library](font-library.html) on this computer first, the copy is checked against the card, and only then is the font removed. A font your library already has, file for file, isn't copied twice, and a different font of the same name is kept beside yours with a number after its name. If a font can't be copied (no room on the computer, say, or a file the card can't read), that font stays on the card and the note says why.
+
+- A font that presets play is marked with their numbers, and Hiltwright warns you when you tick one, since those presets have no sound without the font.
+- Tracks, the `common` folder and the saved presets are never touched.
+- **Stop after this font** ends the work early, and the fonts not reached yet stay on the card.
+- To put a font back, copy it from the library on the **Preset fonts** tab, or choose it on [Install › Fonts](fonts.html).
+
+This works on a borrowed card too, but backing up a font takes as long as copying one, so for more than a font or two we recommend a card reader.
+
 ## Fonts the presets use
 
 The **Preset fonts** tab lists the font each preset names and where that font is:

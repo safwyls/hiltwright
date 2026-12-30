@@ -9,7 +9,7 @@ import type { CardInfo, FontEntry, ImportResult, SaberPatch, SaberRecord, VoiceP
 import type { Board, BoardInfo } from '../../src/renderer/src/board';
 import { useWorkspace, type Workspace } from '../../src/renderer/src/workspace';
 import { infoFromRecord } from '../../src/renderer/src/saberModel';
-import { fakeApi, saberRecord, type ApiState } from './cardTestFakes';
+import { fakeApi, libFont, saberRecord, type ApiState } from './cardTestFakes';
 
 /** A sound font's check that finds nothing wrong, unless `over` says otherwise. */
 export function report(over: Partial<FontReport> = {}): FontReport {
@@ -51,6 +51,16 @@ export function fontApi(start: FontApiStart = {}) {
       f.writes.push(`copyFont ${name}`);
       putFont(root, name);
       return entry(root, name);
+    }),
+    /** The font is off the card afterwards, and in the font library, as main leaves them. */
+    removeFont: vi.fn(async (root: string, name: string, _volumeId?: string | null): Promise<{ folder: string; had: boolean }> => {
+      f.writes.push(`removeFont ${name}`);
+      const c = state.contents[root];
+      if (c) c.fonts = c.fonts.filter((x) => x !== name);
+      state.cards = state.cards?.map((x) => (x.root === root ? { ...x, writes: x.writes + 1 } : x)) ?? null;
+      const had = state.library.some((l) => l.folder.toLowerCase() === name.toLowerCase());
+      if (!had) state.library = [...state.library, libFont(name, 30_000_000)];
+      return { folder: name, had };
     }),
     pickVoicePack: vi.fn(async (): Promise<VoicePackInfo | null> => null),
     openVoicePackLink: vi.fn(async (_which: 'support' | 'source') => {}),

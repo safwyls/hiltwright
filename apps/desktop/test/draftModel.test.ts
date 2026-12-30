@@ -35,6 +35,12 @@ describe('the working model', () => {
     expect(draftModel(infoFromRecord(plan(saved)), plan(saved)).boardDefines).toBeUndefined();
   });
 
+  it('keeps the gestures turned on, so builds have them', () => {
+    const rec = plan({ ...saved, gestures: { on: ['twist'], twistOff: true } });
+    expect(draftModel(infoFromRecord(rec), rec).gestures).toEqual({ on: ['twist'], twistOff: true });
+    expect(draftModel(infoFromRecord(plan(saved)), plan(saved))).not.toHaveProperty('gestures');
+  });
+
   it('shows no confirmation when none was given, or only the old timestamp', () => {
     expect(wiringConfirmed(draftModel(infoFromRecord(plan(saved)), plan(saved)))).toBe(false);
     const legacy = plan({ ...saved, wiringConfirmedAt: '2026-09-22T10:00:00.000Z' });

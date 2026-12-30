@@ -19,7 +19,7 @@ describe('every page request is placed: let through during the tour, or refused'
 
   it('refuses everything that writes to a board, a card, or the owner\'s sabers, styles, fonts and preset sets', () => {
     for (const c of ['flash:write', 'flash:backup', 'flash:restore', 'flash:target', 'flash:leave', 'flash:waitForBootloader', 'flash:installDriver', 'build:run',
-      'sd:copyFont', 'sd:eject', 'fontlib:copyToCard', 'packs:copyFontToCard', 'import:xenoFont',
+      'sd:copyFont', 'sd:removeFont', 'sd:eject', 'fontlib:copyToCard', 'packs:copyFontToCard', 'import:xenoFont',
       'library:upsert', 'library:update', 'library:rename', 'library:plan', 'library:adopt', 'library:remove', 'library:noteBootloader',
       'looks:add', 'looks:update', 'looks:remove', 'banks:save', 'banks:remove', 'snapshots:save',
       'fontlib:setMeta', 'fontlib:remove', 'fontlib:addZip', 'fontlib:addFolder', 'usb:wantSerial', 'toolchain:install', 'support:save']) {

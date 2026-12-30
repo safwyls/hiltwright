@@ -296,6 +296,82 @@ describe('buttons and prop file', () => {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+describe('gestures', () => {
+  const section = () => screen.getByRole('region', { name: 'Gestures' });
+  const open = (user: ReturnType<typeof userEvent.setup>) => user.click(within(section()).getByRole('button', { name: /Gestures/ }));
+  const sw = (name: string) => screen.getByRole('switch', { name });
+
+  it('is one line that says what is on, until it is opened', async () => {
+    const s = await setup(rec({}, { gestures: { on: ['swing', 'twist'], twistOff: true } }));
+    expect(section().textContent).toBe('GesturesSwing or twist to turn on, twist to turn off');
+    expect(screen.queryByRole('switch', { name: 'Swing to turn on' })).toBeNull();
+    await open(s.user);
+    expect(checked(sw('Swing to turn on'))).toBe(true);
+    expect(checked(sw('Stab to turn on'))).toBe(false);
+    expect(checked(sw('Twist to turn off'))).toBe(true);
+  });
+
+  it('saves each gesture turned on, and leaves nothing behind when all are off again', async () => {
+    const s = await setup(rec());
+    expect(section().textContent).toContain('None. Turn the blade on or off by moving the saber.');
+    await open(s.user);
+    // What belongs to turning on by gesture is offered once there is one.
+    expect(screen.queryByRole('switch', { name: 'Start Battle Mode too' })).toBeNull();
+    await s.user.click(sw('Thrust to turn on'));
+    expect(screen.queryByRole('radiogroup', { name: 'How hard to swing' })).toBeNull();
+    await s.user.click(sw('Swing to turn on'));
+    await s.user.click(sw('Start Battle Mode too'));
+    await s.user.click(radio('How hard to swing', 'Hard'));
+    await s.user.click(sw('Twist to turn off'));
+    await s.user.click(sw('Force push any time'));
+    await s.user.click(radio('How long to push', 'Short'));
+    await settle();
+    expect(s.lastSave().gestures).toEqual({ on: ['swing', 'thrust'], twistOff: true, push: true, battleMode: true, swingSpeed: 500, pushLength: 2 });
+    // The wiring confirmation covers the board and blades, so it is not asked again for a gesture.
+    for (const name of ['Thrust to turn on', 'Swing to turn on', 'Twist to turn off', 'Force push any time']) await s.user.click(sw(name));
+    await s.user.click(radio('How long to push', 'Normal'));
+    await settle();
+    expect(section().textContent).toContain('None.');
+    expect(s.lastSave().gestures?.on).toBeUndefined();
+  });
+
+  it('keeps the wiring confirmed', async () => {
+    const s = await setup(rec({}, withWiringConfirmation(model({ blades: [MAIN], boardFrom: 'owner' }), true)));
+    expect(checked(confirmSwitch())).toBe(true);
+    await open(s.user);
+    await s.user.click(sw('Twist to turn on'));
+    await settle();
+    expect(checked(confirmSwitch())).toBe(true);
+    expect(wiringConfirmed(s.lastSave())).toBe(true);
+  });
+
+  it('offers what the prop file has, keeps the rest for another prop, and says when there is none', async () => {
+    const g = { on: ['swing', 'stab'] as ('swing' | 'stab')[], push: true };
+    const bc = await setup(rec({}, { prop: 'bc', gestures: g }));
+    expect(section().textContent).toContain('Swing to turn on, force push');
+    await open(bc.user);
+    expect(screen.queryByRole('switch', { name: 'Stab to turn on' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Play the preon first' })).toBeNull();
+    await bc.user.click(sw('Twist to turn on'));
+    await settle();
+    expect(bc.lastSave().gestures).toEqual({ on: ['swing', 'twist', 'stab'], push: true });
+    cleanup();
+    const plain = await setup(rec({}, { prop: 'default', gestures: g }));
+    expect(section().textContent).toContain('Not with this prop file');
+    await open(plain.user);
+    expect(section().textContent).toContain('Choose Fett263, SA22C or BC as the prop file to use them.');
+    expect(within(section()).queryAllByRole('switch')).toHaveLength(0);
+  });
+
+  it('shows a number from a config file that is none of the choices', async () => {
+    const s = await setup(rec({}, { gestures: { on: ['swing'], swingSpeed: 300 } }));
+    await open(s.user);
+    expect(section().textContent).toContain('Set to 300 degrees a second by the config file.');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+
 describe('the installer\'s config', () => {
   const fromCard = (r: SaberRecord, text = CONFIG, name = 'SF_nihilus.h') => setup(r, { cards: [READER], configFiles: { 'E:\\': [{ name, text }] } });
 
@@ -352,6 +428,30 @@ describe('the installer\'s config', () => {
     const m = s.lastSave();
     expect(m.boardDefines).toEqual(['ORIENTATION ORIENTATION_USB_TOWARDS_BLADE']);
     expect(m.blades).toEqual(CFG_BLADES);
+  });
+
+  it('takes the config\'s gestures with its wiring, or on their own when the wiring matches', async () => {
+    const text = CONFIG.replace('#define NUM_BUTTONS 2\n', '#define NUM_BUTTONS 2\n#define FETT263_TWIST_ON\n#define FETT263_TWIST_ON_NO_BM\n#define FETT263_TWIST_OFF\n#define FETT263_SPIN_MODE\n');
+    const wired = await fromCard(rec(withCard()), text);
+    await wired.user.click(await screen.findByRole('button', { name: 'Use its wiring' }));
+    await settle();
+    expect(wired.lastSave().gestures).toEqual({ on: ['twist'], twistOff: true });
+    expect(pageText()).toContain('gestures, which builds take over with its wiring: twist to turn on, twist to turn off.');
+    // Only what builds really leave out is listed as left out.
+    expect(pageText()).toContain('so builds leave them out: FETT263_SPIN_MODE.');
+    cleanup();
+    const matching = await fromCard(rec(withCard(), { blades: CFG_BLADES }), text);
+    await matching.user.click(await screen.findByRole('button', { name: 'Use its gestures' }));
+    await settle();
+    expect(matching.lastSave().gestures).toEqual({ on: ['twist'], twistOff: true });
+    await waitFor(() => expect(qbtn('Use its gestures')).toBeNull());
+  });
+
+  it('keeps the gestures chosen here when the config turns on none', async () => {
+    const s = await fromCard(rec(withCard(), { gestures: { on: ['swing'] } }));
+    await s.user.click(await screen.findByRole('button', { name: 'Use its wiring' }));
+    await settle();
+    expect(s.lastSave().gestures).toEqual({ on: ['swing'] });
   });
 
   it('keeps the config as the reference with Check builds against it', async () => {

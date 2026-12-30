@@ -372,6 +372,64 @@ describe('the fonts on the card', () => {
   });
 });
 
+// ---- 14b. removing fonts from the card ----
+
+describe('removing fonts from the card', () => {
+  const dialog = () => screen.getByRole('dialog', { name: 'Remove fonts from the card' });
+  const ticks = () => within(dialog()).getAllByRole('checkbox').map((c) => [c.getAttribute('aria-label'), (c as HTMLInputElement).checked]);
+
+  it('counts the fonts, opens the list with none ticked, and reads the card again afterwards', async () => {
+    const { f, user } = await setup({ linked: true, contents: { [E]: { fonts: ['Kylo', 'Graflex', 'common'], voice: GOOD_VOICE } } });
+    await waitFor(() => expect(cardRow('Kylo')).toBeTruthy());
+    expect(hasText(cardTable(), '2 fonts, 60 MB')).toBe(true);
+    await user.click(button('Back up and remove…'));
+    expect(ticks()).toEqual([['Kylo', false], ['Graflex', false]]);
+    await user.click(within(dialog()).getByRole('checkbox', { name: 'Kylo' }));
+    await user.click(button('Back up and remove 1 font', dialog()));
+    await waitFor(() => expect(f.api.sd.removeFont.mock.calls).toEqual([[E, 'Kylo', VOL]]));
+    await seeText('1 font removed from the card. Your font library has a copy.');
+    await user.click(button('Done', dialog()));
+    await waitFor(() => expect(within(cardTable()).queryByText('Kylo')).toBeNull());
+    expect(cardRow('Graflex')).toBeTruthy();
+  });
+
+  it('starts from the font picked in the list', async () => {
+    const { user } = await setup({ linked: true });
+    await waitFor(() => expect(cardRow('Graflex')).toBeTruthy());
+    await user.click(cardRow('Graflex'));
+    await user.click(button('Take off the card…'));
+    expect(ticks()).toEqual([['Kylo', false], ['Graflex', true]]);
+  });
+
+  it('is not offered with no font on the card, nor for the tracks', async () => {
+    const { user } = await setup({ linked: true, contents: { [E]: { fonts: ['common'], voice: GOOD_VOICE } }, tracks: { [E]: [{ name: 'mars.wav', size: 3_000_000 }] } });
+    await seeMatch(/1 tracks/);
+    expect(screen.queryByRole('button', { name: 'Back up and remove…' })).toBeNull();
+    await user.click(tab('Tracks'));
+    expect(screen.queryByRole('button', { name: 'Take off the card…' })).toBeNull();
+  });
+
+  it('warns about the presets of the saber whose card this is, not the one being worked on', async () => {
+    const other = saberRecord({ id: 'other0001', name: 'Vesper', cards: LINKED, presets: [preset('Kylo;common', 'Duel')] });
+    const { user } = await setup({ others: [other], presets: ['Graflex;common'] });
+    await waitFor(() => expect(cardRow('Kylo')).toBeTruthy());
+    await user.click(button('Back up and remove…'));
+    await user.click(within(dialog()).getByRole('button', { name: 'Tick all' }));
+    expect(hasText(dialog(), 'Vesper’s presets use Kylo. Without that font on the card, its presets have no sound.')).toBe(true);
+    expect(hasText(dialog(), 'Install › Fonts')).toBe(false);
+  });
+
+  it('on Install, says which fonts the trip would copy straight back', async () => {
+    const { user } = await setup({ mode: 'install', linked: true, fonts: ['Graflex'] });
+    await waitFor(() => expect(cardRow('Kylo')).toBeTruthy());
+    await user.click(button('Back up and remove…'));
+    await user.click(within(dialog()).getByRole('button', { name: 'Tick the 1 not in use' }));
+    expect(ticks()).toEqual([['Kylo', true], ['Graflex', false]]);
+    await user.click(within(dialog()).getByRole('checkbox', { name: 'Graflex' }));
+    expect(hasText(dialog(), 'Graflex is on the list in Install › Fonts, so the Card step copies it back.')).toBe(true);
+  });
+});
+
 // ---- 15. preset fonts ----
 
 describe('the fonts the presets use', () => {

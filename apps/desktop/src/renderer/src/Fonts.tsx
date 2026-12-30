@@ -1,6 +1,6 @@
 // The Card page, in both sections: a saber's SD card in a card reader, or shared over the saber's USB. Lists fonts with
-// the checks that catch the classic failures, lists tracks, sets up the voice pack, and copies a font folder from this
-// computer onto the card after checking it.
+// the checks that catch the classic failures, lists tracks, sets up the voice pack, copies a font folder from this
+// computer onto the card after checking it, and removes fonts the owner ticks once the font library has a copy.
 //
 // Install › Card works on the saber picked in the Armory, plugged in or not, and gets its card ready for the next
 // flash in one trip (cardTrip.ts): the chosen fonts it lacks, the voice pack, its old presets file. Live › Card works on
@@ -28,6 +28,8 @@ import { useCardCheck } from './useCardCheck';
 import { useCardTrip } from './cardTrip';
 import { itemOf } from './pageParts';
 import { useShowing, type Showing } from './showing';
+import { chosenFonts, isCardFont } from './saberFonts';
+import { RemoveFonts, type RemoveFontsAsk } from './RemoveFonts';
 import { fontLibraryList, packList, useSharedList, voicePackList, type VoicePackList } from './sharedLists';
 import { DRIVE_WAIT_MS, giveCardBack, pickSaberDrive, plainDuration, shareCard, type Baseline, type GiveBackOutcome, type ShareDeps, type WaitProgress } from './cardShare';
 
@@ -380,6 +382,11 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
 
   const issues = fonts.flatMap((f) => f.report.issues.map((i) => ({ font: f.name, ...i })));
   const sel = fonts.find((f) => f.name === selected) ?? null;
+  // Backing up and removing fonts (RemoveFonts.tsx): whose presets lose their sound, and which fonts the trip puts back.
+  const [removing, setRemoving] = useState<RemoveFontsAsk | null>(null);
+  const cardFonts = fonts.filter((f) => isCardFont(f.name));
+  const askRemove = (first?: string) => { if (card) setRemoving({ card, fonts: cardFonts, ...(first ? { first: [first] } : {}) }); };
+  const othersCard = !!owner && owner.saber.id !== me?.id;
   // The right column is tabbed so the selected font gets the whole column: picking a font in the list opens its tab.
   const [side, setSide] = useState<'presets' | 'add' | 'detail' | null>(null);
   useShowing(show, !scanning && fonts.length > 0, ({ id }) => { if (fonts.some((f) => f.name === id)) { setSelected(id); setSide('detail'); } });
@@ -536,6 +543,12 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
             </div>
           )}
           </div>
+          {card && cardFonts.length > 0 && (
+            <div className="row between" style={{ padding: '10px 18px', borderTop: '1px solid var(--line)', gap: 12 }}>
+              <span className="hint">{cardFonts.length} font{cardFonts.length === 1 ? '' : 's'}, {mb(cardFonts.reduce((n, f) => n + f.report.bytes, 0))}</span>
+              <button type="button" className="btn sm" disabled={working || usbBusy} onClick={() => askRemove()}><span className="b"><span className="i"><Icon name="trash" />Back up and remove…</span></span></button>
+            </div>
+          )}
         </section>
 
         <aside className="panel fill" aria-label="Fonts: presets, adding, detail" data-tour="fonts-side">
@@ -597,6 +610,7 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
 
           {tab === 'detail' && <section aria-label="Font detail">
             <div className="ph"><h2 className="ellip">{sel ? sel.name : 'Tracks'}</h2><span className="hint nowrap">{sel ? `${sel.report.type} · ${sel.report.files} files` : `${tracks.length} on the card`}</span></div>
+            {sel && isCardFont(sel.name) && <div className="row between" style={{ padding: '10px 18px', borderBottom: '1px solid var(--line)', gap: 12 }}><span className="hint">A copy is kept in your font library.</span><button type="button" className="btn sm" style={{ flex: 'none' }} disabled={working || usbBusy || !card} onClick={() => askRemove(sel.name)}><span className="b"><span className="i"><Icon name="trash" />Take off the card…</span></span></button></div>}
             <div className="list">
               {sel
                 ? Object.entries(sel.report.effects).sort().map(([effect, v]) => (
@@ -609,6 +623,11 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
           </div>
         </aside>
       </div>
+      {removing && <RemoveFonts ask={removing} saberName={owner?.saber.name ?? me?.name ?? null}
+        presets={othersCard ? owner!.saber.presets : (inInstall ? ws.info : board.info)?.presets ?? me?.presets ?? []}
+        carried={inInstall && !othersCard ? chosenFonts(ws.model) : []}
+        route={removing.card.root === usbRoot ? 'saber' : 'reader'}
+        onClose={() => setRemoving(null)} onChanged={() => { check.again(); void scan(true); }} />}
     </>
   );
 }

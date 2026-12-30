@@ -563,6 +563,8 @@ export interface CopyOptions {
 
 const COPYING = '.hiltwright-copy-';
 const OLD = '.hiltwright-old-';
+/** A font being removed: kept in the font library already, so what is left of it is only cleared, never put back. */
+const GONE = '.hiltwright-gone-';
 const mbText = (b: number) => `${Math.max(1, Math.round(b / 1e6))} MB`;
 
 /** Every file under `dir`, with its size, relative to `dir`. */
@@ -596,6 +598,8 @@ async function clearLeftovers(root: string): Promise<void> {
   for (const n of names) {
     // A copy still filling its folder is not a leftover (issue #6): only one abandoned by a stopped run is cleared.
     if (n.startsWith(COPYING)) { if (!liveCopies.has(join(root, n).toLowerCase())) await rm(join(root, n), { recursive: true, force: true }); }
+    // Left by a removal Windows would not finish; still held open is no reason to refuse what is being done now.
+    else if (n.startsWith(GONE)) await rm(join(root, n), { recursive: true, force: true }).catch(() => undefined);
     else if (n.startsWith(OLD)) {
       const font = join(root, n.slice(OLD.length));
       if (await exists(font)) await rm(join(root, n), { recursive: true, force: true });
@@ -679,6 +683,48 @@ export async function copyFont(src: string, root: string, options: CopyOptions |
   }
   return checkFontDir(dst);
   }
+}
+
+/** Folders of the card that are never a font to remove, whatever sounds they hold. */
+const NOT_A_FONT = /^(common|tracks|config|system volume information|[.$].*)$/i;
+const RENAME_TRIES = 5;
+
+/** Rename a folder, trying again while Windows says a file in it is still open (a page may be reading the card). */
+async function renameWhenFree(from: string, to: string): Promise<void> {
+  for (let i = 1; ; i++) {
+    try { return await rename(from, to); } catch (err) {
+      if (i >= RENAME_TRIES || !/^(EPERM|EBUSY|EACCES)$/.test((err as NodeJS.ErrnoException).code ?? '')) throw err;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+}
+
+/**
+ * Remove one font from a card. The owner may have put it there and have it nowhere else, so `keep` runs first: it must
+ * make sure this computer has the whole font, and throws when it cannot, in which case the card is left as it was.
+ * Only a font folder at the top of the card can be removed, by the exact name the card lists. The folder is renamed
+ * aside and then deleted, so a removal cut short never leaves half a font under the font's name.
+ */
+export async function removeFont<T>(root: string, name: string, keep: (dir: string) => Promise<T>): Promise<T> {
+  const entry = (await readdir(root, { withFileTypes: true })).find((e) => e.name === name);
+  if (!entry) throw new Error(`${name} is not on the card any more. Look again.`);
+  const dir = join(root, entry.name);
+  if (!entry.isDirectory() || NOT_A_FONT.test(entry.name) || !(await looksLikeFont(dir))) throw new Error(`${name} is not a sound font, so it was left on the card.`);
+  const kept = await keep(dir);
+  await clearLeftovers(root);
+  noteCardWritten(root);
+  const gone = join(root, `${GONE}${entry.name}`);
+  const code = (err: unknown) => (err as NodeJS.ErrnoException).code ?? 'unknown';
+  try { await renameWhenFree(dir, gone); } catch (err) {
+    console.log(`[sd] ${name} stays on ${root}: ${String(err)}`);
+    throw new Error(`${name} could not be removed from the card (${code(err)}). The font is still on the card, whole. Check the card is in and not write-protected, close any program or File Explorer window showing the font, then try again.`);
+  }
+  try { await rm(gone, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (err) {
+    console.log(`[sd] ${name}: some files stay on ${root} in ${GONE}${entry.name}: ${String(err)}`);
+    throw new Error(`${name} is off the card’s font list and safe in your font library, but some of its files could not be deleted (${code(err)}). Hiltwright clears them the next time it writes to this card.`);
+  }
+  console.log(`[sd] removed ${name} from ${root}`);
+  return kept;
 }
 
 export function soundKind(fileName: string): string {

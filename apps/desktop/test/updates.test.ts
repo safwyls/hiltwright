@@ -144,7 +144,7 @@ describe('Restart to update waits for what must not be cut short', () => {
   it('every long job main runs is a request it answers', () => {
     const ipc = read('../src/main/ipc.ts');
     for (const c of Object.keys(WORK_CHANNELS)) expect(ipc, c).toContain(`'${c}'`);
-    for (const c of ['build:run', 'flash:write', 'flash:backup', 'flash:restore', 'sd:copyFont', 'fontlib:copyToCard', 'packs:copyFontToCard', 'import:xenoFont']) expect(WORK_CHANNELS[c], c).toBeTruthy();
+    for (const c of ['build:run', 'flash:write', 'flash:backup', 'flash:restore', 'sd:copyFont', 'sd:removeFont', 'fontlib:copyToCard', 'packs:copyFontToCard', 'import:xenoFont']) expect(WORK_CHANNELS[c], c).toBeTruthy();
     expect(ipc).toMatch(/fn = work\.wrap\(WORK_CHANNELS\[channel\], fn\);/);
   });
 

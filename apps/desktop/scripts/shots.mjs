@@ -41,6 +41,9 @@ const run = (body) => `(async () => { ${sleep} ${click} ${typeInto} ${body} })()
 // A style of the owner's own, made and saved in the editor and then picked on Styles.
 const YOURS = "typeInto(document.querySelector('input[aria-label=\"Style name\"]') ?? document.querySelector('main input, .edhead input'), 'Night watch'); await sleep(300); click('button', 'save as a style'); await sleep(900); window.hiltwrightGoto('fake:looks'); await sleep(1200); click('button, li, [role=button]', 'Night watch'); await sleep(700);";
 const COLOURS = (blade, drag) => `const c = [...document.querySelectorAll('input[type=color][aria-label="Colour"]')]; typeInto(c[1], '${drag}'); await sleep(100); typeInto(c.at(-1), '${blade}'); await sleep(900); click('button', 'drag'); await sleep(900); console.log('[shots] swatches: ' + [...document.querySelectorAll('input[type=color]')].map((i) => i.value + ' = ' + i.dataset.led).join(', '));`;
+// The fixture card made the fixture saber's own, and the page opened again, so Install › Fonts knows what is on it.
+const CARD_SERIAL = '1A2B3C4D';
+const OWN_CARD = `await window.hiltwright.library.linkCard('fixture0001', { serial: '${CARD_SERIAL}', label: 'FIXTURE' }); window.hiltwrightGoto('fake:armory'); await sleep(500); window.hiltwrightGoto('fake:fonts'); await sleep(2500); `;
 const STATES = {
   'settings-tab-appearance': { page: 'settings', js: run("click('[role=tab]', 'appearance'); await sleep(300);") },
   'settings-tab-assistant': { page: 'settings', js: run("click('[role=tab]', 'assistant'); await sleep(500);") },
@@ -79,6 +82,17 @@ const STATES = {
   'wiring-button-pins': { page: 'wiring', js: run("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(600);") },
   // A latching power switch and a touch aux switch: the kind lists and the touch threshold field.
   'wiring-switch-kinds': { page: 'wiring', js: run("click('button[aria-label=\"Power switch kind\"]'); await sleep(300); click('[role=option]', 'Latching'); await sleep(500); click('button[aria-label=\"Aux switch kind\"]'); await sleep(300); click('[role=option]', 'Touch'); await sleep(600);") },
+  // Fonts already on the card: the list under the chosen ones, a used font's X, and backing up and removing, asked and done
+  // (the fixture card loses its last font each time).
+  'fonts-also-on-card': { page: 'fonts', js: run(OWN_CARD + "[...document.querySelectorAll('.listsec')].find((e) => e.textContent.includes('Also on the card')).scrollIntoView({ block: 'center' }); await sleep(300);") },
+  'fonts-drop-used': { page: 'fonts', js: run("await sleep(1500); click('button[aria-label^=\"Remove Obi\"]'); await sleep(300);") },
+  'fonts-remove-ask': { page: 'fonts', js: run(OWN_CARD + "click('button', 'back up and remove'); await sleep(300); click('[role=dialog] button', 'tick all'); await sleep(300);") },
+  'card-remove-ask': { page: 'card', js: run("await sleep(1500); click('button', 'back up and remove'); await sleep(300); click('[role=dialog] button', 'not in use'); await sleep(300);") },
+  'card-remove-done': { page: 'card', js: run("await sleep(1500); click('button', 'back up and remove'); await sleep(300); [...document.querySelectorAll('[role=dialog] input[type=checkbox]')].at(-1).click(); await sleep(200); click('[role=dialog] button', 'back up and remove'); await sleep(2500);") },
+  'card-font-picked': { page: 'live-card', js: run("await sleep(1500); click('tbody tr:not(.grp)'); await sleep(400);") },
+  // Gestures opened, with a swing and a twist turned on: every choice the Fett263 prop has. The saber is kept between
+  // window sizes, so a switch the last one turned on is left alone.
+  'wiring-gestures': { page: 'wiring', js: run("click('[data-testid=gestures] > button'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
   'diag-reboot': { page: 'diag', js: run("const i = document.querySelector('input[placeholder=\"Type a command\"]'); i.focus(); typeInto(i, 'reboot'); await sleep(200); i.form.requestSubmit(); await sleep(600);") },
 };
 // The guided tour: its steps are counted from its words (src/renderer/src/tourSteps.ts: one `title:` per step; a test
@@ -350,6 +364,7 @@ const env = {
   HILTWRIGHT_USER_DATA: userData,
   HILTWRIGHT_FONT_LIBRARY: fontLibrary,
   HILTWRIGHT_SD_ROOT: card,
+  HILTWRIGHT_SD_SERIAL: CARD_SERIAL,
 };
 delete env.ELECTRON_RUN_AS_NODE;
 // The one thing this script must never run without.

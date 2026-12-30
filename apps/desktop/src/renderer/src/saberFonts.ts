@@ -56,6 +56,30 @@ export function withFontDropped<M extends FontModel>(model: M, folder: string): 
   return { ...model, fonts: chosenFonts(model).filter((x) => !same(x, folder)) };
 }
 
+/**
+ * The presets that name this font, told apart: those that play it (`own`), which go with the font when it is taken off
+ * the list, and those that only take some sounds from it (`extra`), which carry on without them.
+ */
+export function presetsLosing(model: FontModel, folder: string): { own: number[]; extra: number[] } {
+  const users = presetsUsing(model, folder);
+  const own = users.filter((i) => same(splitFont(model.presets[i].font).folder, folder));
+  return { own, extra: users.filter((i) => !own.includes(i)) };
+}
+
+/** The model without this font and without the presets that play it; a preset that only takes sounds from it stays. */
+export function withFontAndPresetsDropped<M extends FontModel>(model: M, folder: string): M {
+  const { own, extra } = presetsLosing(model, folder);
+  const presets = model.presets
+    .map((p, i) => (extra.includes(i) ? { ...p, font: joinFont({ ...splitFont(p.font), extra: splitFont(p.font).extra.filter((x) => !same(x, folder)) }) } : p))
+    .filter((_p, i) => !own.includes(i));
+  return { ...model, presets, fonts: chosenFonts(model).filter((x) => !same(x, folder)) };
+}
+
+/** Whether a folder on the card is a font to choose or remove: not the shared sounds or the tracks. */
+export function isCardFont(name: string): boolean {
+  return !!name && !/^(common|tracks|config|system volume information|[.$].*)$/i.test(name);
+}
+
 /** The model with every font its presets name on its list, so the list and the presets never disagree. */
 export function withPresetFonts<M extends FontModel>(model: M): M {
   return { ...model, fonts: chosenFonts(model) };

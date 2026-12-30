@@ -7,6 +7,7 @@
 // Names and values are ProffieOS v8.10's: motion/motion_util.h, common/vec3.h, ProffieOS.ino, display/ssd1306.h.
 
 import { parseConfig } from './parse';
+import { saysNothing } from './gestures';
 
 const ORIENTATIONS = [
   'ORIENTATION_NORMAL', 'ORIENTATION_FETS_TOWARDS_BLADE', 'ORIENTATION_USB_TOWARDS_BLADE', 'ORIENTATION_SDA_TOWARDS_BLADE',
@@ -82,12 +83,15 @@ export function topDefines(text: string): string[] {
 
 /**
  * Each define in the installer's config (`reference`, as `defineText` writes them) that a generated config does not
- * have, word for word. `build` is the generated config's own define of that name, when it has a different one.
+ * have, word for word. `build` is the generated config's own define of that name, when it has a different one. A
+ * gesture define that only says what the prop does anyway is not listed, as nothing is lost without it.
  */
 export function droppedDefines(generatedText: string, reference: string[]): DroppedDefine[] {
   const built = topDefines(generatedText);
   const have = new Set(built);
-  return reference.filter((d) => !have.has(d)).map((d) => ({ define: d, build: built.find((b) => defineName(b) === defineName(d)) ?? null }));
+  return reference.filter((d) => !have.has(d))
+    .map((d) => ({ define: d, build: built.find((b) => defineName(b) === defineName(d)) ?? null }))
+    .filter((d) => d.build !== null || !saysNothing(d.define));
 }
 
 /** One dropped define in the words Build & Flash uses. */

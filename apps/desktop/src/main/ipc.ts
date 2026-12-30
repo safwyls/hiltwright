@@ -14,7 +14,7 @@ import { Snapshots } from './snapshots';
 import { lookUpWanted, portHolders, proffieBoards, proffieSerials } from './usb';
 import { activeWant, wantSerial } from './serialGate';
 import { readFile, rename, stat as statFile, writeFile } from 'node:fs/promises';
-import { checkFontDir, checkSameCard, clearPresetsFiles, copyFont, findConfigFiles, listFonts, listTracks, lookForCards, mountedRoots, readVoicePack, ejectVolume, readFontSounds, hasFolder } from './sd';
+import { checkFontDir, checkSameCard, clearPresetsFiles, copyFont, findConfigFiles, listFonts, listTracks, lookForCards, mountedRoots, readVoicePack, ejectVolume, readFontSounds, hasFolder, removeFont } from './sd';
 import { cancelSetup, chooseToolchainRoot, ensureToolchainRoot, installToolchain, plannedToolchainRoot, repairToolchainFolder, setupOnce, toolchainStatus, userBuildRoot } from './toolchain';
 import { copyFontToCard, listPacks, packFont, packMeasures, packMesh, userPacksDir } from './packs';
 import { inspectVoicePack, installVoicePack } from './voicePackInstall';
@@ -612,6 +612,13 @@ export function registerIpc(): void {
     const name = basename(s);
     const at = root(r);
     return onSameCard(at, vol, () => copyFont(s, at, { replace: replace === true, onProgress: (done, total) => e.sender.send('sd:copy:progress', { name, done, total }) }));
+  });
+  // A font off the card, only once the font library on this computer has the whole of it. One font a request, so the
+  // page can stop between two and each either went or did not.
+  fontHandle('sd:removeFont', (e, r: unknown, fontName: unknown, vol: unknown) => {
+    const at = root(r);
+    const name = str(fontName, 255);
+    return onSameCard(at, vol, () => removeFont(at, name, (dir) => fontLib.keepFromCard(dir, { from: 'SD card', onProgress: (done, total) => e.sender.send('sd:copy:progress', { name, done, total }) })));
   });
 
   // Import from a Xenopixel card. The owner picks the folder; only fonts found by that scan can be imported.

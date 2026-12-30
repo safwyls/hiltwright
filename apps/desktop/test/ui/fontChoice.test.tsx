@@ -246,18 +246,48 @@ describe('where each chosen font stands', () => {
 // ---- 4. remove ----
 
 describe('removing a chosen font', () => {
-  it('cannot remove a font a preset uses, and says which preset to change', async () => {
-    await setup({ fonts: ['Graflex', 'Vader'], presets: ['Rey_Training;common', 'Graflex;common'] });
-    const one = screen.getByRole('button', { name: 'Remove Graflex' });
-    expect((one as HTMLButtonElement).disabled).toBe(true);
-    expect(one.getAttribute('title')).toBe('Preset 2 uses it: change its font first');
+  const ask = (folder: string) => screen.getByRole('group', { name: `Take ${folder} off the list` });
+
+  it('a font a preset uses: says which preset goes with it, and changes nothing until told to', async () => {
+    const { user, rig } = await setup({ fonts: ['Graflex', 'Vader'], presets: ['Rey_Training;common', 'Graflex;common'] });
+    await user.click(screen.getByRole('button', { name: 'Remove Graflex' }));
+    expect(hasText(ask('Graflex'), `Preset 2 (Preset 2) plays Graflex, so that preset goes with the font. This changes the list for the next install: nothing on ${NAME} changes now.`)).toBe(true);
+    expect(rig.saves).toHaveLength(0);
+    await user.click(within(ask('Graflex')).getByRole('button', { name: 'Keep the font' }));
+    expect(screen.queryByRole('group', { name: 'Take Graflex off the list' })).toBeNull();
+    expect(rig.saves).toHaveLength(0);
+    expect(chosenNames()).toContain('Graflex');
   });
 
-  it('names every preset that uses it', async () => {
-    await setup({ fonts: ['Graflex'], presets: ['Graflex;common', 'Vader;common', 'graflex;common'] });
-    const b = screen.getByRole('button', { name: 'Remove Graflex' });
-    expect((b as HTMLButtonElement).disabled).toBe(true);
-    expect(b.getAttribute('title')).toBe('Preset 1, 3 uses it: change their font first');
+  it('takes the font and its presets off the list for the next install, leaving the others', async () => {
+    const { user, rig } = await setup({ fonts: ['Graflex'], presets: ['Graflex;common', 'Vader;common', 'graflex;common', 'Vader;Graflex;common'] });
+    await user.click(screen.getByRole('button', { name: 'Remove Graflex' }));
+    await seeText('Presets 1 (Preset 1), 3 (Preset 3) play Graflex, so those 2 presets go with the font. Preset 4 (Preset 4) takes some sounds from Graflex and carries on without them.');
+    await user.click(within(ask('Graflex')).getByRole('button', { name: 'Take off the font and its 2 presets' }));
+    await seeText(`Graflex is no longer chosen for ${NAME}, and its 2 presets are off the list for the next install.`);
+    const saved = lastModel(rig)!;
+    expect(saved.presets.map((p) => [p.name, p.font])).toEqual([['Preset 2', 'Vader;common'], ['Preset 4', 'Vader;common']]);
+    expect(saved.fonts).toEqual(['Vader']);
+    // A list for the next install, started from the saber's own four, as on Presets.
+    expect(saved.presetsFrom?.name).toBe('edits made here');
+    expect(saved.presetsFrom?.base).toHaveLength(4);
+    await waitFor(() => expect(chosenNames()).toEqual(['Vader']));
+  });
+
+  it('keeps a list already started for the next install as it was started', async () => {
+    const from = { name: 'My set', at: '2026-12-01T10:00:00.000Z', base: [{ name: 'Old', font: 'Old' }] };
+    const { user, rig } = await setup({ fonts: ['Graflex'], presets: ['Graflex;common'], model: { presetsFrom: from } });
+    await user.click(screen.getByRole('button', { name: 'Remove Graflex' }));
+    await user.click(within(ask('Graflex')).getByRole('button', { name: 'Take off the font and its preset' }));
+    await waitFor(() => expect(lastModel(rig)?.presets).toEqual([]));
+    expect(lastModel(rig)!.presetsFrom).toEqual(from);
+  });
+
+  it('offers to choose another font for the preset instead', async () => {
+    const { user, go } = await setup({ fonts: ['Graflex'], presets: ['Graflex;common'] });
+    await user.click(screen.getByRole('button', { name: 'Remove Graflex' }));
+    await user.click(within(ask('Graflex')).getByRole('button', { name: 'Choose another font on Presets' }));
+    expect(go).toHaveBeenCalledWith('presets');
   });
 
   it('saves the model without the font, says so, and puts the font back in the library list', async () => {
@@ -271,6 +301,101 @@ describe('removing a chosen font', () => {
     expect(saved.fonts).toEqual(expect.arrayContaining(['Vader', 'Rey_Training']));
     await waitFor(() => expect(chosenNames()).toEqual(['Vader', 'Rey_Training']));
     expect(libraryOrder()).toContain('Graflex');
+  });
+});
+
+// ---- 4b. the other fonts on the card ----
+
+describe('the fonts on the card that are not chosen', () => {
+  const backUp = () => screen.findByRole('button', { name: 'Back up and remove…' });
+
+  it('lists them, never common or tracks, and Add chooses one', async () => {
+    const { user, rig } = await setup({ fonts: ['Graflex'], reader: { fonts: ['Graflex', 'Old_Font', 'Vader', 'common', 'tracks'] } });
+    await screen.findByRole('button', { name: 'Choose Old_Font' });
+    expect(within(chosenList()).getAllByRole('button', { name: /^Choose / }).map(nameOf)).toEqual(['Choose Old_Font', 'Choose Vader']);
+    expect(hasText(chosenList(), '30 MB · not in your font library')).toBe(true);
+    expect(hasText(chosenList(), '30 MB · a font of this name is in your library')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Choose Old_Font' }));
+    await waitFor(() => expect(lastModel(rig)?.fonts).toEqual(['Graflex', 'Old_Font']));
+  });
+
+  it('without the card in a reader: says how, and sends the owner to the Card step', async () => {
+    const { user, go } = await setup({ fonts: ['Graflex'], record: { fonts: ['Graflex', 'Old_Font'] } });
+    await seeText('To remove fonts from the card, put the card in a card reader, or borrow it from the saber on the Card step.');
+    expect(screen.queryByRole('button', { name: 'Back up and remove…' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Go to Card' }));
+    expect(go).toHaveBeenCalledWith('card');
+  });
+
+  it('says nothing about a card never read', async () => {
+    await setup({ fonts: ['Graflex'] });
+    await pause();
+    noText('Also on the card');
+  });
+
+  it('backs up and removes the ones ticked, says where they are kept, and reads the card again', async () => {
+    const { f, user } = await setup({ fonts: ['Graflex'], presets: ['Graflex;common'], reader: { fonts: ['Graflex', 'Old_Font', 'Vader'] } });
+    await user.click(await backUp());
+    const d = screen.getByRole('dialog', { name: 'Remove fonts from the card' });
+    // Nothing is ticked, so nothing can be removed by accident.
+    expect((within(d).getByRole('button', { name: 'Back up and remove' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(d).getByRole('button', { name: 'Tick the 2 not in use' }));
+    expect(within(d).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)).toEqual([false, true, true]);
+    await user.click(within(d).getByRole('button', { name: 'Back up and remove 2 fonts' }));
+    await waitFor(() => expect(f.api.sd.removeFont.mock.calls).toEqual([['E:\\', 'Old_Font', '5A1C3F0E'], ['E:\\', 'Vader', '5A1C3F0E']]));
+    await seeText('2 fonts removed from the card. Your font library has a copy of each.');
+    expect(hasText(d, 'Old_Font: added to your font library')).toBe(true);
+    expect(hasText(d, 'Vader: already in your font library')).toBe(true);
+    await user.click(within(d).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await seeText('Every font on the card is on the list above.');
+    // What came off the card is in the library list now.
+    expect(libraryRows().map((r) => norm(r.textContent)).some((t) => t.includes('Old_Font'))).toBe(true);
+  });
+
+  it('warns before removing a font presets play, and that the Card step puts a chosen font back', async () => {
+    const { user } = await setup({ fonts: ['Graflex'], presets: ['Graflex;common'], reader: { fonts: ['Graflex'] } });
+    await user.click(await backUp());
+    const d = screen.getByRole('dialog');
+    expect(hasText(d, 'Preset 1')).toBe(true);
+    await user.click(within(d).getByRole('checkbox', { name: 'Graflex' }));
+    expect(hasText(d, `${NAME}’s presets use Graflex. Without that font on the card, its presets have no sound.`)).toBe(true);
+    expect(hasText(d, 'Graflex is on the list in Install › Fonts, so the Card step copies it back.')).toBe(true);
+    await user.click(within(d).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('stops at the first font that cannot be kept, saying why and what was left alone', async () => {
+    const { f, user } = await setup({ reader: { fonts: ['A1', 'B2', 'C3', 'D4'] } });
+    const real = f.api.sd.removeFont.getMockImplementation()!;
+    f.api.sd.removeFont.mockImplementation(async (root, name, vol) => { if (name === 'B2') throw remoteError('sd:removeFont', 'There is no room to keep B2 on this computer.'); return real(root, name, vol); });
+    await user.click(await backUp());
+    const d = screen.getByRole('dialog');
+    await user.click(within(d).getByRole('button', { name: 'Tick all' }));
+    await user.click(within(d).getByRole('button', { name: 'Back up and remove 4 fonts' }));
+    await seeText('There is no room to keep B2 on this computer.');
+    expect(f.api.sd.removeFont).toHaveBeenCalledTimes(2);
+    expect(hasText(d, '1 font removed from the card. Your font library has a copy.')).toBe(true);
+    expect(hasText(d, 'The other 2 fonts were not touched: C3 and D4.')).toBe(true);
+  });
+
+  it('shows each font\'s progress, stays open meanwhile, and can stop after the one under way', async () => {
+    const { f, user } = await setup({ reader: { fonts: ['A1', 'B2'] } });
+    const held = deferred<{ folder: string; had: boolean }>();
+    f.api.sd.removeFont.mockImplementationOnce(() => held.promise);
+    await user.click(await backUp());
+    const d = screen.getByRole('dialog');
+    await user.click(within(d).getByRole('button', { name: 'Tick all' }));
+    await user.click(within(d).getByRole('button', { name: 'Back up and remove 2 fonts' }));
+    act(() => f.copyProgress({ name: 'A1', done: 3, total: 24 }));
+    await seeText('Backing up A1: 3 of 24 files');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    await user.click(within(d).getByRole('button', { name: 'Stop after this font' }));
+    await act(async () => { held.resolve({ folder: 'A1-2', had: false }); });
+    await seeText('Stopped. B2 is still on the card.');
+    expect(f.api.sd.removeFont).toHaveBeenCalledTimes(1);
+    expect(hasText(d, 'A1: added to your font library as A1-2, beside a different A1')).toBe(true);
   });
 });
 
