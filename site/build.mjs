@@ -97,7 +97,7 @@ const NAV = [
 ];
 
 function layout({ title, description, nav, root, body, cls = '', scripts = [] }) {
-  const full = title ? `${title} · Hiltwright` : 'Hiltwright: ProffieOS without the compiler';
+  const full = title ? `${title} · Hiltwright` : "Hiltwright: ProffieOS for people who don't want to write code";
   return `<!doctype html>
 <html lang="en">
 <head>
