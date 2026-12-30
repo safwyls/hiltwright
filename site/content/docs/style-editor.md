@@ -30,7 +30,7 @@ Every color in a Simple style is a live setting once the style is on a saber, so
 
 > **Note:** Ignition and retraction times are live settings on the saber (300 and 500 ms unless you change them on Presets), so they are not set in the editor.
 
-In versions after 0.3.0, **Unstable** is a solid blade in one color with dark cracks racing from the hilt to the tip, because the older pattern's hot color turned a red blade orange. A style you saved with the older pattern keeps it, listed as **Unstable (older)**, and choosing **Unstable** on the **Blade** card switches the style to the new one.
+From 0.4.0, **Unstable** is a solid blade in one color with dark cracks racing from the hilt to the tip, because the older pattern's hot color turned a red blade orange. A style you saved with the older pattern keeps it, listed as **Unstable (older)**, and choosing **Unstable** on the **Blade** card switches the style to the new one.
 
 ## Before and after the blade
 
@@ -89,7 +89,7 @@ If the preview can show part of a style only roughly, a note under the preview s
 
 ## Colors on the blade
 
-In versions after 0.3.0, the color you pick is the color the blade shows. A lit LED looks a lot brighter than the same number does on a screen, so Hiltwright works out the LED values that look like your color and puts those in the style. Pick the orange `#ff7800` and the style code says `Rgb<255,48,0>`, because an LED at `Rgb<255,120,0>` is really gold.
+From 0.4.0, the color you pick is the color the blade shows. A lit LED looks a lot brighter than the same number does on a screen, so Hiltwright works out the LED values that look like your color and puts those in the style. Pick the orange `#ff7800` and the style code says `Rgb<255,48,0>`, because an LED at `Rgb<255,120,0>` is really gold.
 
 The swatches work the same way round. A swatch shows how the color looks lit, so a style from an older version, or one you pasted, can show a different color in its swatch than before. The style itself hasn't changed, and neither has the blade. In **Full**, hold the mouse over a swatch to see the LED values.
 
@@ -104,7 +104,7 @@ The ProffieOS stab and drag never quite reach their color at the tip (a stab get
 
 ## Describe a style
 
-In versions after 0.3.0, you can describe a style in your own words and have ChatGPT build it for you. Press **Describe a style** at the top of the **On the blade** panel to open the [assistant](assistant.html) beside the editor, then say what you want, such as "a deep green that glows with the hum, and gold clashes". You can also ask for a change to the style you have open, or what a part of the style does. If you haven't used the assistant before, sign in with **Continue with ChatGPT** first.
+From 0.4.0, you can describe a style in your own words and have ChatGPT build it for you. Press **Describe a style** at the top of the **On the blade** panel to open the [assistant](assistant.html) beside the editor, then say what you want, such as "a deep green that glows with the hum, and gold clashes". You can also ask for a change to the style you have open, or what a part of the style does. If you haven't used the assistant before, sign in with **Continue with ChatGPT** first.
 
 The assistant builds from the same parts you find under **Add**: ChatGPT picks the parts and their colors and decides how to stack them, and Hiltwright writes the code. When no part does what you asked for, ChatGPT writes that layer itself. The assistant tries the style on a simulated blade and puts the result in the Full editor. The try-out matches what you asked about, so a swing effect is tried from a slow swing up to a hard one, and a clash is tried close up. If a word could mean two things ("unstable" is a good example), the assistant makes the likelier one and tells you how it took the word, so say so if you meant the other.
 

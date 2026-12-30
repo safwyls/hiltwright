@@ -24,7 +24,7 @@ The settings are in tabs by subject: **Appearance**, **Fonts**, **Assistant** an
 
 ### Assistant
 
-Versions after 0.3.0 have an **Assistant** tab for the ChatGPT account the [assistant](assistant.html) uses. Signed out, the tab has the **Continue with ChatGPT** button. Signed in, the tab shows the account, with **Manage usage** (which opens the ChatGPT usage page) and **Sign out**. If your computer has no safe place to store the sign-in, a note says that you stay signed in only until Hiltwright closes.
+Versions from 0.4.0 on have an **Assistant** tab for the ChatGPT account the [assistant](assistant.html) uses. Signed out, the tab has the **Continue with ChatGPT** button. Signed in, the tab shows the account, with **Manage usage** (which opens the ChatGPT usage page) and **Sign out**. If your computer has no safe place to store the sign-in, a note says that you stay signed in only until Hiltwright closes.
 
 ### Update choices
 

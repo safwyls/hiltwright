@@ -263,7 +263,7 @@ for (const f of readdirSync(join(here, 'src/pages')).filter((x) => x.endsWith('.
   const { meta, body } = frontmatter(read(join(here, 'src/pages', f)));
   const filled = body.replace(/\{\{(\w+)\}\}/g, (m, k) => (k === 'root' ? '' : vars[k] ?? m))
     // A feature row's picture is the one taken in its own theme (scripts/capture.mjs), named under the picture.
-    .replace(/<figure class="frame">(<img [^>]*?)src="assets\/shots\/clean-(\d\d)\.png"([^>]*>)<\/figure>/g, (m, a, n, b) => (feature[n] ? `<figure class="frame">${a}src="assets/feature/${n}.jpg"${b}<figcaption>Shown in the ${esc(feature[n].name)} theme</figcaption></figure>` : m));
+    .replace(/<figure class="frame">(<img [^>]*?)src="assets\/(?:shots\/clean-(?=\d\d\.png)|feature\/)(\w+)\.(?:png|jpg)"([^>]*>)<\/figure>/g, (m, a, n, b) => (feature[n] ? `<figure class="frame">${a}src="assets/feature/${n}.jpg"${b}<figcaption>Shown in the ${esc(feature[n].name)} theme</figcaption></figure>` : m));
   // The 404 page is served at any path, so its stylesheet, pictures and links start at the site's root.
   writeFileSync(join(dist, f), layout({ title: meta.title, description: meta.description, nav: meta.nav, root: f === '404.html' ? '/' : '', body: filled, cls: meta.class ?? '', scripts: (meta.scripts ?? '').split(',').map((s) => s.trim()).filter(Boolean) }));
 }

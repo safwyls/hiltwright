@@ -55,7 +55,7 @@ If you choose **No**, the driver isn't installed and you can't flash. If you see
 
 The first build needs a one-time download of about 360 MB. A red note on the Compiler step can say there isn't enough disk space or that the folder path is too long, so free some space and choose **Try again** (you need about 2.5 GB free). Setup uses a folder in your own profile when that folder's path is short enough for the compiler, and otherwise uses `C:\ProgramData\Hiltwright`. An existing install in `C:\ProgramData\Hiltwright` keeps working.
 
-**The setup stops after a minute with "Client.Timeout" or "context deadline exceeded".** Versions up to 0.3.1-beta.10 gave each part of the download 60 seconds, and the compiler is one 308 MB file, so on a connection slower than about 43 Mbit/s the setup stopped every time, no matter how often you tried again. Newer versions have no such limit and stop only when nothing arrives for two minutes, so please update Hiltwright and choose **Try again**.
+**The setup stops after a minute with "Client.Timeout" or "context deadline exceeded".** Versions up to 0.3.1-beta.10 gave each part of the download 60 seconds, and the compiler is one 308 MB file, so on a connection slower than about 43 Mbit/s the setup stopped every time, no matter how often you tried again. 0.4.0 has no such limit and stops only when nothing arrives for two minutes, so please update Hiltwright and choose **Try again**.
 
 **The setup says "nothing more arrived".** The connection went silent for two minutes. Check the internet connection, then choose **Try again**. Parts that finished downloading are kept, and the part that was under way starts over.
 
