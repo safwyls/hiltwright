@@ -79,6 +79,7 @@ const STATES = {
   // In-app updates, each state pretended by HILTWRIGHT_UPDATE_STATE (development only; nothing reaches GitHub).
   // update-refused: the saber's card shared (the fake-shared aid), then Restart to update pressed.
   'update-available': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'available' }, js: run('await sleep(600);') },
+  'update-mac': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'available:mac' }, js: run('await sleep(600);') },
   'update-downloading': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'downloading:42' }, js: run('await sleep(600);') },
   'update-ready': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'ready' }, js: run('await sleep(600);') },
   'update-refused': { page: 'about', env: { HILTWRIGHT_UPDATE_STATE: 'ready' }, js: run("window.hiltwrightGoto('fake-shared:about'); await sleep(900); click('.panel button', 'restart to update'); await sleep(900); console.log('[updates] shot check: ' + (document.querySelector('[role=alert]')?.textContent ?? 'no refusal shown'));") },

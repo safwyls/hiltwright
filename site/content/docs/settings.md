@@ -33,6 +33,8 @@ The **Updates** tab has two switches. The updates themselves, with **Check now**
 - **Check for updates when Hiltwright starts** is the same switch as the one on About, so changing one changes both.
 - **Get beta updates** chooses which updates you're offered. With the switch on, Hiltwright offers the newest version, beta or full release; with it off, full releases only. Betas are early versions with the newest features, and they can have rough edges. Turning betas off never takes you back to an older version: you get the next full release newer than the one you have. Until you choose, a beta copy gets betas and a full-release copy doesn't.
 
+On a Mac, both switches work from 0.4.1 on. Before that, the Mac app didn't check for updates at all.
+
 ## About
 
 The **About** page shows the version you're running and the license: GPL-3.0-or-later. The About page has **Show the licence** and **Show the third-party notices** buttons, plus **Open the source**, which opens the source code of this exact build on GitHub. The page also says that Hiltwright's own styles were composed from ProffieOS building blocks, taking ideas only from public style descriptions.
@@ -49,5 +51,7 @@ Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page
 - **Check now** checks right away, whether the setting is on or off, and says what it found: "You have the latest version", or "Could not check:" and why.
 - When a newer version is out, the panel says "Version ... is available", and a small chip beside the version, in the bar along the bottom of the window, says so too. Nothing is downloaded until you press **Download version ...** on About, or the chip itself, and the panel shows how far the download has got (pressing the chip while it downloads opens About).
 - **Restart to update** closes Hiltwright, runs the installer and opens Hiltwright again, and your sabers, styles and fonts are kept. Once the download is done, the chip says **Restart to update** and does the same when pressed. **Restart to update** waits while a build, a firmware install, a **Put back** or a copy to the card is running, and while the saber's card is borrowed, and says what to wait for: on About, or on the chip, which then opens About. Quitting Hiltwright never installs an update by itself.
+
+**On a Mac**, Hiltwright looks for newer versions the same way from 0.4.1 on, but you put each one in place yourself, since macOS only lets signed apps update themselves and Hiltwright isn't signed. When a newer version is out, press **Open the download page** on About, or the chip. The page opens in your browser: the [download page](../download.html) for a full release, or the beta's own page on GitHub, since the download page only has full releases. Download the disk image for your Mac, quit Hiltwright, and drag the new app to Applications over the old one. macOS asks you to allow the new app the first time (the [install guide](install.html#9-on-a-mac) says how), and your sabers, styles and fonts are kept.
 
 Nothing about updates shows or runs during the guided tour.

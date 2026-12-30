@@ -34,12 +34,12 @@ Early adopters with a Proffieboard V2.2 or V3 saber, on Windows 10 or 11, or mac
 
 - Card formatting.
 - Code signing.
-- Updates on a Mac: the Mac app doesn't update itself yet.
+- Automatic updates on a Mac: from 0.4.1, the Mac app tells you when a newer version is out, and you put the new one in place yourself.
 - Linux.
 
 ## The macOS build
 
-The disk images are attached: `Hiltwright-{{version}}-mac-arm64.dmg` for Macs with Apple silicon, and `Hiltwright-{{version}}-mac-x64.dmg` for Intel Macs. The Mac app doesn't update itself yet, so drag the new one to Applications over the old one. It isn't signed with an Apple certificate, so macOS refuses to open the app the first time, and may say the app is damaged. The app is fine: the install guide says how to allow it, in section 9: https://github.com/safwyls/hiltwright/blob/v{{version}}/docs/install-guide.md#9-on-a-mac
+The disk images are attached: `Hiltwright-{{version}}-mac-arm64.dmg` for Macs with Apple silicon, and `Hiltwright-{{version}}-mac-x64.dmg` for Intel Macs. To update, drag the new one to Applications over the old one: your sabers, styles and fonts are kept. The Mac app isn't signed with an Apple certificate, so macOS refuses to open the app the first time, and may say the app is damaged. The app is fine: the install guide says how to allow it, in section 9: https://github.com/safwyls/hiltwright/blob/v{{version}}/docs/install-guide.md#9-on-a-mac
 
 ## Install
 

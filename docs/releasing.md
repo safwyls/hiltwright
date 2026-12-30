@@ -37,7 +37,7 @@ The five files on every release, with the names electron-builder gives them:
 | `Hiltwright-<version>-setup.exe` | The Windows installer, for people who install by hand and for the updater, which downloads it. |
 | `latest.yml` | What an installed copy reads: the version, the installer's file name, its size and SHA-512. Without it the release is not seen as an update. |
 | `Hiltwright-<version>-setup.exe.blockmap` | Lets the copy after this one download only the parts of its installer that changed. |
-| `Hiltwright-<version>-mac-arm64.dmg`, `Hiltwright-<version>-mac-x64.dmg` | The Mac disk images, Apple silicon and Intel. They don't update themselves. |
+| `Hiltwright-<version>-mac-arm64.dmg`, `Hiltwright-<version>-mac-x64.dmg` | The Mac disk images, Apple silicon and Intel. A Mac copy looks for these names on a release, and offers a version only if its own is there (main/macReleases.ts). |
 
 There is no `beta.yml`: electron-builder writes only `latest.yml` for a GitHub build, whatever the version, and that is the file an installed beta falls back to.
 
@@ -72,6 +72,8 @@ The build writes the update source into the installed app (`resources/app-update
 
 So the repository must stay public, the tag must be `v<version>`, and the installer's name on the release must be exactly the one in `latest.yml`. GitHub's feed can lag a few minutes behind a new release.
 
+**On a Mac**, electron-updater is not used: macOS lets only a signed app replace itself, and a release carries no `latest-mac.yml`. main/macReleases.ts asks GitHub's API instead, `releases/latest` with betas off and the list of releases with them on, and offers the newest version that is newer than its own and carries the disk image for that kind of Mac. The owner's button opens a page in the browser: the website's Download page for a full release, or the release's own page on GitHub for a beta, which the website never lists. The website is rebuilt after a full release is published, so for a few minutes a Mac copy can be sent to a Download page that still shows the version before.
+
 Checks happen in an installed copy only, a little after it starts and every four hours, unless the owner turns **Check for updates when Hiltwright starts** off on the About page. A check sends no saber or owner data; electron-updater's own per-install ID header is replaced by one value that every copy sends.
 
 ## Signing
@@ -98,8 +100,8 @@ A packaged build also ignores `ELECTRON_RENDERER_URL` (it always loads its own p
 
 ## Testing an update locally
 
-Dev runs never check. To look at each state on screen, a development run takes `HILTWRIGHT_UPDATE_STATE=available | downloading:42 | ready | failed | latest | offline` (ignored by an installed copy). The shots script photographs them:
+Dev runs never check. To look at each state on screen, a development run takes `HILTWRIGHT_UPDATE_STATE=available | available:mac | downloading:42 | ready | failed | latest | offline` (ignored by an installed copy). The shots script photographs them:
 
 ```
-npm run shots --workspace @hiltwright/desktop -- <folder> update-available update-downloading update-ready update-refused update-failed update-latest
+npm run shots --workspace @hiltwright/desktop -- <folder> update-available update-mac update-downloading update-ready update-refused update-failed update-latest
 ```

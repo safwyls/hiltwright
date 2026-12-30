@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UpdateChip, UpdatesPanel, useUpdates, type UpdatesView } from '../../src/renderer/src/Updates';
-import { CHECK_EVERY_MS, CHECK_ON_START_KEY, FIRST_CHECK_MS, actionLabel, actionsFor, chipText, initialState, nextCheckIn, statusText, type UpdateState } from '../../src/shared/updates';
+import { BY_HAND_NOTE, CHECK_EVERY_MS, CHECK_ON_START_KEY, FIRST_CHECK_MS, actionLabel, actionsFor, chipText, initialState, networkNote, nextCheckIn, statusText, type UpdateState } from '../../src/shared/updates';
 
 const state = vi.fn();
 const check = vi.fn();
 const download = vi.fn();
 const install = vi.fn();
+const openPage = vi.fn();
 const unsubscribe = vi.fn();
 let push: (s: UpdateState) => void = () => undefined;
 
@@ -20,7 +21,7 @@ const checked = (): UpdateState => at({ phase: 'latest', checkedAt: '2026-12-01T
 function install_(withApi = true) {
   (window as unknown as { hiltwright: unknown }).hiltwright = {
     appVersion: '1.0.0',
-    ...(withApi ? { updates: { state, check, download, install, onChange: (cb: (s: UpdateState) => void) => { push = cb; return unsubscribe; } } } : {}),
+    ...(withApi ? { updates: { state, check, download, openPage, install, onChange: (cb: (s: UpdateState) => void) => { push = cb; return unsubscribe; } } } : {}),
   };
 }
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   check.mockReset().mockResolvedValue(checked());
   download.mockReset().mockResolvedValue(base());
   install.mockReset().mockResolvedValue({ ok: true, text: '' });
+  openPage.mockReset().mockResolvedValue({ ok: true, text: '' });
   unsubscribe.mockReset();
   install_();
 });
@@ -230,10 +232,25 @@ describe('what the owner presses', () => {
     expect(result.current.refused).not.toContain('Error invoking');
   });
 
+  it('"page" opens the download page, without asking about unsaved work, since Hiltwright stays open', async () => {
+    state.mockResolvedValue(at({ phase: 'available', version: '1.2.0', byHand: true }));
+    const beforeRestart = vi.fn();
+    const { result } = hook({ beforeRestart });
+    await settle();
+    await act(async () => { result.current.run('page'); });
+    expect(openPage).toHaveBeenCalledTimes(1);
+    expect(beforeRestart).not.toHaveBeenCalled();
+    expect(result.current.refused).toBeNull();
+    openPage.mockResolvedValue({ ok: false, text: 'The download page did not open. In your browser, go to https://example.test' });
+    await act(async () => { result.current.run('page'); });
+    expect(result.current.refused).toContain('go to https://example.test');
+  });
+
   it('does nothing while the guided tour runs', async () => {
     const { result } = hook({ tourOn: true });
     await settle();
-    await act(async () => { result.current.run('check'); result.current.run('download'); result.current.run('restart'); });
+    await act(async () => { result.current.run('check'); result.current.run('download'); result.current.run('page'); result.current.run('restart'); });
+    expect(openPage).not.toHaveBeenCalled();
     expect(check).not.toHaveBeenCalled();
     expect(download).not.toHaveBeenCalled();
     expect(install).not.toHaveBeenCalled();
@@ -268,6 +285,7 @@ describe('UpdateChip', () => {
 
   it.each([
     [at({ phase: 'available', version: '1.2.0' }), 'download'],
+    [at({ phase: 'available', version: '1.2.0', byHand: true }), 'page'],
     [at({ phase: 'ready', version: '1.2.0', percent: 100 }), 'restart'],
   ] as const)('does the update itself when pressed: %s.phase runs %s, without opening About', async (s, action) => {
     const onOpen = vi.fn();
@@ -352,6 +370,23 @@ describe('UpdatesPanel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Restart to update' }));
     expect(beforeRestart).toHaveBeenCalledTimes(1);
     expect(install).toHaveBeenCalledTimes(1);
+  });
+
+  it('on a Mac, has the download page and what to do with the download', async () => {
+    const run = vi.fn();
+    const s = at({ phase: 'available', version: '1.2.0', byHand: true });
+    const { unmount } = render(<UpdatesPanel view={view(s, { run })} />);
+    expect(screen.getByText('Version 1.2.0 is available.')).toBeTruthy();
+    expect(screen.getByText(BY_HAND_NOTE)).toBeTruthy();
+    expect(screen.getByText(networkNote(true))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the download page' }));
+    expect(run).toHaveBeenLastCalledWith('page');
+    unmount();
+    // Nothing to put in place until a version is found, and never on Windows.
+    render(<UpdatesPanel view={view(at({ phase: 'latest', byHand: true }))} />);
+    render(<UpdatesPanel view={view(at({ phase: 'available', version: '1.2.0' }))} />);
+    expect(screen.queryByText(BY_HAND_NOTE)).toBeNull();
   });
 
   it('shows the refusal as an alert, and no alert without one', () => {
