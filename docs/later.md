@@ -196,6 +196,10 @@ ChatGPT comes first, on the owner's own plan (decided 2026-12-28). The style too
 - Layout: the Presets middle column has its own scroll bar at 700 px high, and the Styles filter chips take three rows at 1180 px wide. (Beta 2)
 - Signing: with Smart App Control on, Windows blocks the unsigned installer and the installed app, with no way to allow them (owner's PC, 2026-11-18). A build from the development app worked with Smart App Control on, so the downloaded compiler is not blocked and signing Hiltwright itself would be the whole fix. The owner shipped Beta 1 unsigned with instructions and is undecided on signing because of cost; SignPath Foundation signs open-source projects for free and was the roadmap's plan. (Beta 2, undecided)
 
+## Found on 2026-12-29
+
+- Compiler setup: a download that breaks off part way starts that file over, and the compiler is one 308 MB file. arduino-cli 1.3.1 deletes a partial file and does not carry on from it (checked with a local server). Hiltwright could download the archives itself, carrying on where it left off, into arduino-cli's downloads folder, which arduino-cli uses when the checksum is right. (Later)
+
 ## Found on 2026-11-20
 
 - Font packages: extras are left out whole. A package's `_Extras` (spare hums, alternate ignitions, music, quotes) could be offered: music as tracks, the rest as swaps for a font's own sounds. Tracks kept inside another board's copy (`CFX/tracks`) are also not brought over to the Proffie copy. (Later)

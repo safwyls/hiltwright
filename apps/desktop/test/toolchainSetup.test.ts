@@ -9,7 +9,8 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { CORE_VERSION, PROFFIEOS_SHA256, cancelSetup, download, ensureToolchainRoot, findDfuUtil, macDfuUtilPath, folderOpenToOthers, folderTrust, foreignEntries, installToolchain, judgeFolderAcl, lockFolder, parseForeignCount, pickToolchainRoot, plannedToolchainRoot, setupOnce, toolchainPaths, toolchainStatus, type FolderTrust, type ToolchainStatus, type ToolchainSys } from '../src/main/toolchain';
+import { CORE_VERSION, PROFFIEOS_SHA256, cancelSetup, download, downloadEnv, ensureToolchainRoot, findDfuUtil, macDfuUtilPath, folderOpenToOthers, folderTrust, foreignEntries, installToolchain, judgeFolderAcl, lockFolder, parseForeignCount, pickToolchainRoot, plannedToolchainRoot, run, setupOnce, toolchainPaths, toolchainStatus, type FolderTrust, type ToolchainStatus, type ToolchainSys } from '../src/main/toolchain';
+import { downloadedSoFar, linesToLog } from '../src/main/downloadProgress';
 import { toolchainBlockers } from '../src/shared/toolchainChecks';
 
 const status = (root: string, over: Partial<ToolchainStatus> = {}): ToolchainStatus => ({
@@ -196,6 +197,65 @@ describe('a pinned, checked toolchain', () => {
     setTimeout(() => ctrl.abort(), 50);
     await expect(p).rejects.toThrow('The setup was cancelled.');
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  // #38: arduino-cli's own limit of 60 seconds for a whole download ended every setup on a slower connection.
+  it('arduino-cli has no time limit on its downloads, and a silent one is stopped by Hiltwright', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'hw-tc-'));
+    expect(downloadEnv(toolchainPaths(root)).ARDUINO_NETWORK_CONNECTION_TIMEOUT).toBe('0');
+    const { sys } = fakeSys(root, () => false);
+    const finished = sys.status;
+    sys.status = async (r) => ({ ...(await finished(r)), core: false });
+    const steps: string[] = [];
+    sys.run = async (_cmd, args, o) => {
+      steps.push(args.slice(0, 2).join(' '));
+      expect(o?.env?.ARDUINO_NETWORK_CONNECTION_TIMEOUT).toBe('0');
+      expect(o?.timeoutMs).toBeUndefined(); // a slow download goes on for as long as it needs
+      expect(o?.quiet?.downloadMs).toBe(120000);
+      return args[1] === 'install' ? { code: -1, stdout: '', stderr: 'half a progress line', ms: 0, stalled: true } : { code: 0, stdout: '', stderr: '', ms: 0 };
+    };
+    await expect(installToolchain(root, () => undefined, sys)).rejects.toThrow('The compiler setup stopped: nothing more arrived. Check the internet connection, then try again.');
+    expect(steps).toEqual(['core update-index', 'core install']);
+  });
+
+  it('reads how much has arrived from a progress line, in any language, and from no other line', () => {
+    expect(downloadedSoFar('proffieboard:arm-none-eabi-gcc@14-2-rel1-xpack 2.19 MiB / 308.39 MiB    0.71% 02m33s')).toBe('2.19 MiB');
+    expect(downloadedSoFar('proffieboard:arm-none-eabi-gcc@14-2-rel1-xpack 0 B / 308.39 MiB    0.00%')).toBe('0 B');
+    expect(downloadedSoFar('Index wird heruntergeladen: package_index.tar.bz2 10.25 KiB / 58.10 KiB   17.64%')).toBe('10.25 KiB');
+    for (const l of ['Pakete werden heruntergeladen...', 'proffieboard:arm-none-eabi-gcc@14-2-rel1-xpack heruntergeladen', 'installing the Proffieboard core 4.6, GCC and dfu-util (about 360 MB)', '']) expect(downloadedSoFar(l)).toBeNull();
+  });
+
+  it('the log keeps one progress line every five seconds, and every other line', () => {
+    let t = 0;
+    const keep = linesToLog(5000, () => t);
+    const progress = (n: number) => `gcc ${n}.00 MiB / 308.39 MiB`;
+    expect(keep(progress(1))).toBe(true);
+    t = 4900; expect(keep(progress(2))).toBe(false);
+    expect(keep('Installing gcc...')).toBe(true);
+    t = 5000; expect(keep(progress(3))).toBe(true);
+    t = 5200; expect(keep(progress(4))).toBe(false);
+  });
+
+  /** A stand-in for arduino-cli: node, running `script`. `p` prints progress as arduino-cli does into a pipe: a carriage return first, and no line end. */
+  const cli = (script: string, quiet: { downloadMs: number; otherMs: number }, onLine?: (l: string) => void) => run(process.execPath, ['-e', `const p = (s) => process.stdout.write('\\r' + s); ${script}`], { quiet, onLine });
+  it('a download that repeats the same amount has stalled, however often the line is printed', async () => {
+    const r = await cli("setInterval(() => p('gcc 2.19 MiB / 308.39 MiB 0.71%'), 50)", { downloadMs: 1200, otherMs: 60000 });
+    expect(r.stalled).toBe(true);
+    expect(r.code).not.toBe(0);
+    expect(r.ms).toBeLessThan(30000);
+  });
+  it('a slow download that keeps arriving goes on past that time, and so does the silent unpacking after it', async () => {
+    const lines: string[] = [];
+    const r = await cli(`let n = 0; const t = setInterval(() => {
+      p('gcc ' + (++n) + '.00 MiB / 12.00 MiB');
+      if (n === 12) { clearInterval(t); p('gcc downloaded\\n'); setTimeout(() => console.log('gcc installed'), 1800); }
+    }, 200)`, { downloadMs: 1500, otherMs: 60000 }, (l) => lines.push(l));
+    expect(r.stalled).toBeUndefined();
+    expect(r.code).toBe(0);
+    expect(r.ms).toBeGreaterThan(3500);
+    // The last progress and "downloaded" can come in one piece; the page and the log get them as two lines.
+    expect(lines).toHaveLength(14);
+    expect(lines.slice(-3)).toEqual(['gcc 12.00 MiB / 12.00 MiB', 'gcc downloaded', 'gcc installed']);
   });
 
   it('only one setup runs at a time: starting again joins it, and cancel stops it', async () => {

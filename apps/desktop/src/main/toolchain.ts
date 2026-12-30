@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable, Transform } from 'node:stream';
 import { MAX_ROOT_LENGTH, toolchainBlockers } from '../shared/toolchainChecks';
+import { downloadedSoFar } from './downloadProgress';
 
 export const PROFFIE_INDEX = 'https://profezzorn.github.io/arduino-proffieboard/package_proffieboard_index.json';
 export const PROFFIEOS_TAG = 'v8.10';
@@ -253,31 +254,71 @@ export function cliEnv(p: ToolchainPaths): NodeJS.ProcessEnv {
   };
 }
 
+/**
+ * The same, for the steps that download. arduino-cli gives each download 60 seconds from start to finish unless told
+ * otherwise (network.connection_timeout; in 1.3.1 it covers the whole file, not a silent connection), and the compiler
+ * is 308 MB: on anything slower than about 43 Mbit/s the setup failed every time (#38). 0 takes the limit off, and
+ * `run`'s `quiet` stops a download that has really stalled.
+ */
+export function downloadEnv(p: ToolchainPaths): NodeJS.ProcessEnv {
+  return { ...cliEnv(p), ARDUINO_NETWORK_CONNECTION_TIMEOUT: '0' };
+}
+
 async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }
 }
 
 const CANCELLED = 'The setup was cancelled.';
 
-/** Run a command, streaming lines to `onLine`. Resolves with the exit code and captured output. `signal` stops it. */
-export function run(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; onLine?: Progress; timeoutMs?: number; quietStdout?: boolean; signal?: AbortSignal } = {}): Promise<{ code: number; stdout: string; stderr: string; ms: number }> {
+/** When a command has gone quiet: no more arriving in the middle of a download, or no new line at any other time. */
+export interface Quiet { downloadMs: number; otherMs: number }
+
+/**
+ * Run a command, streaming lines to `onLine`. Resolves with the exit code and captured output. `signal` stops it, and
+ * so does `quiet`, which then says so in `stalled`: arduino-cli repeats its progress line several times a second
+ * whether or not anything arrives, so what counts there is the amount in it. Those lines start with a carriage return
+ * and have no line end, so a command run with `quiet` has its output split at both.
+ */
+export function run(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; onLine?: Progress; timeoutMs?: number; quiet?: Quiet; quietStdout?: boolean; signal?: AbortSignal } = {}): Promise<{ code: number; stdout: string; stderr: string; ms: number; stalled?: boolean }> {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env ?? process.env, windowsHide: true });
     let stdout = '';
     let stderr = '';
+    let stalled = false;
+    let watch: ReturnType<typeof setTimeout> | null = null;
+    let soFar: string | null = null;
+    let unfinished = '';
+    const arm = () => {
+      if (!opts.quiet) return;
+      if (watch) clearTimeout(watch);
+      watch = setTimeout(() => { stalled = true; child.kill(); }, soFar === null ? opts.quiet.otherMs : opts.quiet.downloadMs);
+    };
+    const news = (text: string) => {
+      const lines = (unfinished + text).split(/[\r\n]+/);
+      unfinished = lines.pop() ?? '';
+      for (const l of lines) {
+        if (!l.trim()) continue;
+        const now = downloadedSoFar(l);
+        if (now !== null && now === soFar) continue;
+        soFar = now;
+        arm();
+      }
+    };
+    arm();
     const feed = (chunk: Buffer, isErr: boolean) => {
       const text = chunk.toString('utf8');
       if (isErr) stderr += text; else stdout += text;
-      if (opts.onLine && (isErr || !opts.quietStdout)) for (const l of text.split(/\r?\n/)) if (l.trim()) opts.onLine(l);
+      if (opts.quiet) news(text);
+      if (opts.onLine && (isErr || !opts.quietStdout)) for (const l of text.split(opts.quiet ? /[\r\n]+/ : /\r?\n/)) if (l.trim()) opts.onLine(l);
     };
     child.stdout.on('data', (c: Buffer) => feed(c, false));
     child.stderr.on('data', (c: Buffer) => feed(c, true));
     const timer = opts.timeoutMs ? setTimeout(() => child.kill(), opts.timeoutMs) : null;
     const stop = () => { stderr += `\n${CANCELLED}`; child.kill(); };
     opts.signal?.addEventListener('abort', stop, { once: true });
-    const done = () => { if (timer) clearTimeout(timer); opts.signal?.removeEventListener('abort', stop); };
-    child.on('close', (code) => { done(); resolve({ code: code ?? -1, stdout, stderr, ms: Date.now() - t0 }); });
+    const done = () => { if (timer) clearTimeout(timer); if (watch) clearTimeout(watch); opts.signal?.removeEventListener('abort', stop); };
+    child.on('close', (code) => { done(); resolve({ code: code ?? -1, stdout, stderr, ms: Date.now() - t0, ...(stalled ? { stalled } : {}) }); });
     child.on('error', (err) => { done(); resolve({ code: -1, stdout, stderr: stderr + String(err), ms: Date.now() - t0 }); });
   });
 }
@@ -419,6 +460,15 @@ export interface ToolchainSys {
 }
 const realToolchainSys: ToolchainSys = { run, download, extract: (zip, into) => extractZip(zip, into), status: (root) => toolchainStatus(root) };
 
+/** Nothing more of a download arrives for this long: it has stalled. A slow one goes on for as long as it needs. */
+const STALL_MS = 2 * 60 * 1000;
+/** Unpacking the compiler prints nothing, and takes many minutes on a slow disk with a virus scanner looking on. */
+const UNPACK_MS = 30 * 60 * 1000;
+function stepError(step: string, r: { stdout: string; stderr: string; stalled?: boolean }): Error {
+  if (r.stalled) return new Error('The compiler setup stopped: nothing more arrived. Check the internet connection, then try again.');
+  return new Error(`${step} failed: ${r.stderr || r.stdout}`);
+}
+
 /**
  * Install everything that is missing or not at its pinned version. Idempotent. Roughly 360 MB of downloads, 1.9 GB on
  * disk. `signal` cancels it between and during steps; what is already installed is kept for the next attempt.
@@ -458,13 +508,13 @@ export async function installToolchain(root: string, onLine: Progress, sys: Tool
   if (!status.core || !status.gcc || (!mac && !status.dfuUtil)) {
     check();
     onLine('updating the board index');
-    let r = await run(p.cli, ['core', 'update-index'], { env: cliEnv(p), onLine, timeoutMs: 300000, signal });
+    let r = await run(p.cli, ['core', 'update-index'], { env: downloadEnv(p), onLine, quiet: { downloadMs: STALL_MS, otherMs: STALL_MS }, signal });
     check();
-    if (r.code !== 0) throw new Error(`core update-index failed: ${r.stderr || r.stdout}`);
+    if (r.code !== 0) throw stepError('core update-index', r);
     onLine(`installing the Proffieboard core ${CORE_VERSION}, GCC and dfu-util (about 360 MB)`);
-    r = await run(p.cli, ['core', 'install', `proffieboard:stm32l4@${CORE_VERSION}`], { env: cliEnv(p), onLine, timeoutMs: 1800000, signal });
+    r = await run(p.cli, ['core', 'install', `proffieboard:stm32l4@${CORE_VERSION}`], { env: downloadEnv(p), onLine, quiet: { downloadMs: STALL_MS, otherMs: UNPACK_MS }, signal });
     check();
-    if (r.code !== 0) throw new Error(`core install failed: ${r.stderr || r.stdout}`);
+    if (r.code !== 0) throw stepError('core install', r);
   }
 
   if (mac && !status.dfuUtil) {
