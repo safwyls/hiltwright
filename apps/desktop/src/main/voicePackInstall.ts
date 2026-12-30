@@ -183,6 +183,8 @@ export interface VoicePackInstallOptions {
   /** The card's free space, for tests. Read from the card when not given. */
   freeBytes?: number | null;
   tempRoot?: string;
+  /** How one file is copied to the card, for tests that copy the way another system does. */
+  copyOne?: (from: string, to: string) => Promise<void>;
   /** How one entry is moved into common, for tests that make the swap fail part way. */
   moveIn?: (from: string, to: string) => Promise<void>;
   /** How one card entry is set aside, for tests that stop the swap part way. */
@@ -218,7 +220,7 @@ export async function installVoicePack(file: string, root: string, o: VoicePackI
       for (const f of files) {
         const to = join(staged, f.rel);
         await mkdir(dirname(to), { recursive: true });
-        await copyFile(join(src, f.rel), to);
+        await (o.copyOne ?? copyFile)(join(src, f.rel), to);
         o.onProgress?.(++done, files.length);
       }
     } catch (err) {
@@ -233,7 +235,9 @@ export async function installVoicePack(file: string, root: string, o: VoicePackI
   // 2. What it replaces, copied to this computer.
   const common = join(root, 'common');
   await mkdir(common, { recursive: true });
-  const top = (await readdir(staged, { withFileTypes: true })).sort((a, b) => Number(isIni(a.name)) - Number(isIni(b.name)));
+  // On a FAT or exFAT card macOS keeps a hidden ._ file of its own beside each entry and moves the two together, so
+  // those are no entries of the pack: one could be gone by the time its own turn to move came.
+  const top = (await readdir(staged, { withFileTypes: true })).filter((d) => !d.name.startsWith('._')).sort((a, b) => Number(isIni(a.name)) - Number(isIni(b.name)));
   // What each pack entry replaces on the card: its own name (FAT is case-blind, so the card's MNUM is the pack's mnum)
   // and every other card entry of the same sound, in either layout (an old mnum30.wav the pack lacks goes too).
   const card = await readdir(common, { withFileTypes: true });

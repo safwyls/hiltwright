@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { copyFont, listFonts, stopReading } from '../src/main/sd';
 
 /** A minimal 16-bit PCM wav header, mono or stereo, padded to `extra` bytes of silence. */
@@ -146,6 +146,40 @@ describe('copies onto the card are all or nothing (card-safety D5)', () => {
     const err = await copyFont(src, root, { copyOne: vanishing }).catch((e: Error) => e);
     expect(String(err)).toMatch(/The copy of Kylo stopped part way: \S+\.wav could not be read from the library or pack \(ENOENT\)\. Nothing was left on the card under Kylo\./);
     expect(String(err)).not.toMatch(/card could not be written/);
+    expect((await readdir(root)).sort()).toEqual(['Vader']);
+  });
+
+  // macOS puts its own tag on every file an app writes. A FAT or exFAT card has no room for the tag on the file, so
+  // macOS keeps it in a hidden ._ file beside each one: twice the files the font has, and nothing wrong with the copy.
+  it('a card written on a Mac, with a hidden ._ file beside every sound, takes the font', async () => {
+    const root = await card(true);
+    const src = await source();
+    const onMac = async (from: string, to: string) => { await copyFile(from, to); await writeFile(join(dirname(to), `._${basename(to)}`), Buffer.alloc(163)); };
+    await copyFont(src, root, { replace: true, copyOne: onMac });
+    expect((await files(join(root, 'Kylo'))).filter((f) => !basename(f).startsWith('._'))).toEqual(await files(src));
+    expect((await listFonts(root)).find((f) => f.name === 'Kylo')?.report.type).toBe('polyphonic');
+    expect((await readdir(root)).sort()).toEqual(['Kylo', 'Vader']);
+  });
+
+  it('hidden files and system clutter in the font folder stay behind', async () => {
+    const root = await card();
+    const src = await source();
+    const clean = await files(src);
+    for (const n of ['._hum01.wav', '.DS_Store', 'Thumbs.db', 'desktop.ini']) await writeFile(join(src, n), 'clutter');
+    const seen: number[] = [];
+    await copyFont(src, root, { onProgress: (_done, total) => seen.push(total) });
+    expect(await files(join(root, 'Kylo'))).toEqual(clean);
+    expect(new Set(seen)).toEqual(new Set([6]));
+  });
+
+  it.each([
+    ['is not there', async () => undefined],
+    ['is there only in part', async (_from: string, to: string) => { await writeFile(to, wav().subarray(0, 20)); }],
+  ])('a file that copied without an error but %s is named, and nothing is left on the card', async (_what, badCopy) => {
+    const root = await card();
+    const src = await source();
+    const copyOne = async (from: string, to: string) => (basename(from) === 'clsh02.wav' ? badCopy(from, to) : copyFile(from, to));
+    await expect(copyFont(src, root, { copyOne })).rejects.toThrow('The copy of Kylo did not finish: 1 of its 6 files did not reach the card whole (clsh02.wav). Nothing was left on the card under Kylo. Copy it again, and if the same happens, try another card or card reader.');
     expect((await readdir(root)).sort()).toEqual(['Vader']);
   });
 

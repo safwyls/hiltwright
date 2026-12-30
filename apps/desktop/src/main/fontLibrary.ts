@@ -8,7 +8,7 @@ import { statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CORE_SOUNDS_TEXT, OTHER_FILES, checkFontListing, classifyFontFile, measureFont, soundFilesOf, type FontReport, type SoundFacts } from '@hiltwright/core';
 export { classifyFontFile };
-import { cardFree, copyFont, inBatches, looksLikeFont, readFontListing, readFontSounds, type CopyOptions, type FontEntry, type FontSounds } from './sd';
+import { cardFree, copyFont, inBatches, isJunk, looksLikeFont, readFontListing, readFontSounds, type CopyOptions, type FontEntry, type FontSounds } from './sd';
 import { extractZip, listZip } from './unzip';
 import { sortPackage, surveyPackage } from './fontBoards';
 import type { CarriedContributor } from './contributors';
@@ -101,11 +101,6 @@ export async function scanFont(dir: string): Promise<{ sounds: FontSound[]; trac
     sounds, tracks, report, bytes, hasSmoothswIni,
     support: { type: report.type, smoothSwing, effects, special: effects.filter((e) => !BASIC.has(e) && e !== 'menu voice'), tracks: tracks.length },
   };
-}
-
-/** System clutter that never comes into the library: hidden files, macOS resource forks, Windows thumbnails. */
-export function isJunk(rel: string): boolean {
-  return rel.split(/[\\/]+/).some((p) => p.startsWith('.') || p === '__MACOSX' || /^(thumbs\.db|desktop\.ini)$/i.test(p));
 }
 
 const GENERIC = /^(proffie(os|board)?|proffie[ _-]?(os|board)[ _-]?v?\d*|sound[ _-]?fonts?|fonts?|sounds?|\d+|v\d+(\.\d+)*)$/i;

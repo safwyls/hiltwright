@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtemp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { clearVoiceLeftovers, inspectVoicePack, installVoicePack } from '../src/main/voicePackInstall';
 import { readVoicePack } from '../src/main/sd';
@@ -99,6 +99,26 @@ describe('voice pack install', () => {
     expect(r.replaced).toBe(2);
     expect((await readdir(backupDir)).sort()).toEqual(['mnum', 'mup.wav']);
     expect(await readFile(join(backupDir, 'mnum', 'mnum30.wav'), 'utf8')).toBe('old thirty');
+    expect((await readdir(root)).filter((n) => n.startsWith('.hiltwright'))).toEqual([]);
+  });
+
+  // On a FAT or exFAT card macOS keeps its own tag for a file in a hidden ._ file beside it, and moves the two together.
+  // Those are no entries of the pack: moved on their own, one could be gone already and stop the install.
+  it('installs on a Mac, where every file has a hidden ._ file beside it that moves along with it', async () => {
+    const { copyFile, rename } = await import('node:fs/promises');
+    const beside = (p: string) => join(dirname(p), `._${basename(p)}`);
+    const tag = async (p: string) => { await writeFile(beside(p), 'tag'); };
+    const move = async (from: string, to: string) => { await rename(from, to); if (existsSync(beside(from))) await rename(beside(from), beside(to)); };
+    const root = await v1Card();
+    for (const n of ['mnum', 'mup.wav', 'boot.wav']) await tag(join(root, 'common', n));
+    const backupDir = join(await tmp('hw-voiceback-'), 'b');
+    const r = await installVoicePack(await v2Zip(await tmp('hw-voicezip-')), root, {
+      backupDir, freeBytes: null, moveIn: move, setAside: move, copyOne: async (from, to) => { await copyFile(from, to); await tag(to); },
+    });
+    expect(r.status).toEqual({ ini: true, version: 2, menuSounds: true, mixed: [] });
+    expect(r.replaced).toBe(2);
+    expect((await readdir(join(root, 'common'))).filter((n) => !n.startsWith('._')).sort()).toEqual(['LICENSE.txt', 'boot.wav', 'mnum', 'mup.wav', 'voicepack.ini']);
+    expect(await readFile(join(root, 'common', 'mup.wav'), 'utf8')).toBe('up v2');
     expect((await readdir(root)).filter((n) => n.startsWith('.hiltwright'))).toEqual([]);
   });
 
