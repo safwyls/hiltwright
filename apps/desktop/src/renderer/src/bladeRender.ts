@@ -22,7 +22,7 @@ import { ON_FILM, TIP_LENGTH, glsl } from './bladeFilm';
  * radius. Narrower than the demo room's, so that most of a tube a few pixels across is left for the style's own colours.
  */
 const CORE = 4;
-const CORE_REACH = 0.3;
+const CORE_REACH = 0.42;
 
 const VERT = `#version 300 es
 in vec2 aPosition;
