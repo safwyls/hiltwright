@@ -2,7 +2,8 @@
 #
 #   A push to main (a merge)   a beta: the next 0.3.1-beta.N after the newest full release, published as a pre-release.
 #   A pushed vX.Y.Z tag        a full release: published as the repository's Latest release, and the website rebuilt
-#                              so its Download page offers it. Tag a commit that is on main.
+#                              so its Download page offers it. Tag a commit that is on main. If that commit is
+#                              already a beta, the checks it passed are not run again and the app is only packaged.
 #
 # Versions and notes come from the tags and commit messages (scripts/release/). The version is set in the build only:
 # nothing is committed back to main. Pushes that change only the website or docs make no beta (paths-ignore below).
@@ -49,6 +50,7 @@ jobs:
       tag: ${{ steps.plan.outputs.tag }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
       skip: ${{ steps.plan.outputs.skip }}
+      checked_as: ${{ steps.plan.outputs.checked_as }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,6 +80,8 @@ jobs:
     uses: ./.github/workflows/builds.yml
     with:
       version: ${{ needs.plan.outputs.version }}
+      # A full release of a commit that is already a beta: its checks passed then, so the app is only packaged.
+      package_only: ${{ needs.plan.outputs.checked_as != '' }}
 
   publish:
     name: Publish ${{ needs.plan.outputs.tag }}

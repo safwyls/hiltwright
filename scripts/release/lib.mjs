@@ -72,6 +72,16 @@ export function fullTagProblem(tag, tags) {
   return null;
 }
 
+/**
+ * The beta that already passed every check on a commit, from the tags on that commit, or null. The Release workflow
+ * tags a beta only as it publishes it, after the checks passed on Windows and on a Mac, so a full release of the same
+ * commit need not run them again.
+ */
+export function checkedAs(tagsOnCommit) {
+  const betas = releases(tagsOnCommit).filter((v) => v.beta !== null);
+  return betas.length ? betas[betas.length - 1].tag : null;
+}
+
 // Commits that say nothing about the app: the hand-made releases' version bumps, and commits whose subject starts
 // with CI:, Site: or Docs: (the release machinery, the website, the docs).
 const NOT_THE_APP = /^(Release \d|(CI|Site|Docs):)/i;

@@ -1,7 +1,7 @@
 // node --test "scripts/release/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeList, composeNotes, fullTagProblem, latestFull, nextBeta, parseTag, previousFull, previousRelease } from './lib.mjs';
+import { changeList, checkedAs, composeNotes, fullTagProblem, latestFull, nextBeta, parseTag, previousFull, previousRelease } from './lib.mjs';
 
 const TAGS = ['voicepacks-1', 'v0.2.0-beta.17', 'v0.2.0', 'v0.3.0', 'v0.3.1-beta.1', 'v0.3.1-beta.2', 'v0.3.1-alpha.1'];
 
@@ -39,6 +39,17 @@ test('a full release tag must be vX.Y.Z and newer than every full release', () =
   assert.equal(fullTagProblem('v0.3.0', TAGS), null);
   assert.match(fullTagProblem('v0.2.9', [...TAGS, 'v0.2.9']), /not newer than v0.3.0/);
   assert.match(fullTagProblem('v0.3.1-beta.3', TAGS), /not a full release tag/);
+});
+
+test('a commit is already checked only when it is a beta', () => {
+  assert.equal(checkedAs(['v0.4.1', 'v0.4.1-beta.4']), 'v0.4.1-beta.4');
+  // The version may differ: the checks are about the commit.
+  assert.equal(checkedAs(['v0.5.0', 'v0.4.1-beta.4']), 'v0.4.1-beta.4');
+  assert.equal(checkedAs(['v0.4.2-beta.9', 'v0.4.2-beta.10']), 'v0.4.2-beta.10');
+  // Only the full release's own tag, other tags, or none: every check runs.
+  assert.equal(checkedAs(['v0.4.1']), null);
+  assert.equal(checkedAs(['v0.4.1', 'voicepacks-1', 'v0.4.1-alpha.1', 'pre-beta-squash-backup']), null);
+  assert.equal(checkedAs([]), null);
 });
 
 test('the release before a version', () => {
