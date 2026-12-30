@@ -3,12 +3,12 @@
 // folder, untouched; what the owner says about it (display name, maker, notes) lives in one index file beside them,
 // kept by the safe store (jsonStore.ts), so a font folder copied onto a card carries nothing extra.
 
-import { cp, mkdir, open, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, open, readFile, readdir, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { CORE_SOUNDS_TEXT, OTHER_FILES, checkFontListing, classifyFontFile, measureFont, soundFilesOf, type FontReport, type SoundFacts } from '@hiltwright/core';
 export { classifyFontFile };
-import { copyFont, inBatches, looksLikeFont, readFontListing, readFontSounds, type CopyOptions, type FontEntry, type FontSounds } from './sd';
+import { cardFree, copyFont, inBatches, looksLikeFont, readFontListing, readFontSounds, type CopyOptions, type FontEntry, type FontSounds } from './sd';
 import { extractZip, listZip } from './unzip';
 import { sortPackage, surveyPackage } from './fontBoards';
 import type { CarriedContributor } from './contributors';
@@ -288,11 +288,73 @@ export class FontLibrary {
     return copyFont(from, cardRoot, options);
   }
 
-  private async freeName(want: string): Promise<string> {
-    const base = safeFolderName(want);
+  private async freeName(want: string, base = safeFolderName(want)): Promise<string> {
     let name = base;
-    for (let i = 2; await isDir(join(this.root, name)) || (await this.readIndex())[name]; i++) name = `${base}-${i}`;
+    for (let i = 2; name === MAKERS_DIR || await isDir(join(this.root, name)) || (await this.readIndex())[name]; i++) name = `${base}-${i}`;
     return name;
+  }
+
+  /** Whether two font folders hold the same files, byte for byte (system clutter aside, names without regard to case). */
+  private async sameFont(a: string, files: { path: string; bytes: number }[], b: string, onFile: () => void): Promise<boolean> {
+    const theirs = new Map((await this.filesOf(b)).map((f) => [f.path.toLowerCase(), f]));
+    if (theirs.size !== files.length || files.some((f) => theirs.get(f.path.toLowerCase())?.bytes !== f.bytes)) return false;
+    for (const f of files) {
+      const [x, y] = await Promise.all([readFile(join(a, ...f.path.split('/'))), readFile(join(b, ...theirs.get(f.path.toLowerCase())!.path.split('/')))]);
+      if (!x.equals(y)) return false;
+      onFile();
+    }
+    return true;
+  }
+
+  /**
+   * Make sure a font about to be removed from a card is in the library, whole. One already here under its name (or a
+   * numbered copy of it) with the same bytes is enough. Otherwise every file is copied in and read back, and the font
+   * is listed under its own folder name, or a numbered one when a different font has it. Throws when it cannot be
+   * kept; nothing half copied stays. `had`: the library had it already.
+   */
+  async keepFromCard(dir: string, o: { from?: string; onProgress?: (done: number, total: number) => void; /** For tests. */ freeBytes?: number | null } = {}): Promise<{ folder: string; had: boolean }> {
+    await this.ready();
+    const want = basename(dir);
+    // A library kept on the card itself is no second copy: the font found there could be the very one to be removed.
+    const real = (p: string) => realpath(p).catch(() => resolve(p));
+    const [card, lib] = await Promise.all([real(dirname(dir)), real(this.root)]);
+    if (same(card, lib) || inside(card, lib)) throw new Error(`Your font library is on this card (${this.root}), so ${want} would have no copy left anywhere else. Move the library to this computer first, in the Font library.`);
+    const files = await this.filesOf(dir);
+    const numbered = (n: string) => { const l = n.toLowerCase(); const w = want.toLowerCase(); return l === w || (l.startsWith(`${w}-`) && /^\d+$/.test(l.slice(w.length + 1))); };
+    for (const n of await this.fontFolders()) {
+      if (!numbered(n)) continue;
+      let done = 0;
+      // One that cannot be read through is no copy to rely on: the font is copied in afresh, and a bad card says so there.
+      if (await this.sameFont(dir, files, join(this.root, n), () => o.onProgress?.(++done, files.length)).catch(() => false)) return { folder: n, had: true };
+    }
+    const bytes = files.reduce((n, f) => n + f.bytes, 0);
+    const free = o.freeBytes !== undefined ? o.freeBytes : await cardFree(this.root);
+    const mb = (b: number) => `${Math.max(1, Math.round(b / 1e6))} MB`;
+    if (free != null && bytes + Math.max(50e6, bytes * 0.02) > free) throw new Error(`There is no room to keep ${want} on this computer: it needs ${mb(bytes)}, and the drive with your font library has ${mb(free)} free. The font is still on the card.`);
+    const staging = join(this.root, `.incoming-card-${Date.now().toString(36)}`);
+    try {
+      let done = 0;
+      for (const f of files) {
+        const data = await readFile(join(dir, ...f.path.split('/')));
+        const to = join(staging, ...f.path.split('/'));
+        await mkdir(dirname(to), { recursive: true });
+        // On the disk, not only on its way there: the card's own copy is deleted next.
+        const h = await open(to, 'w');
+        try { await h.writeFile(data); await h.sync(); } finally { await h.close(); }
+        if (data.length !== f.bytes || !(await readFile(to)).equals(data)) throw new Error(`${f.path} did not arrive whole`);
+        o.onProgress?.(++done, files.length);
+      }
+      const folder = await this.freeName(want, want);
+      await rename(staging, join(this.root, folder));
+      const meta: FontMeta = { name: want.replace(/_/g, ' '), maker: '', notes: '', added: new Date().toISOString(), ...(o.from ? { from: o.from } : {}) };
+      await this.store.update((s) => { s.fonts[folder] = meta; });
+      return { folder, had: false };
+    } catch (err) {
+      console.log(`[fonts] ${want} could not be kept from the card: ${String(err)}`);
+      throw new Error(`${want} could not be copied to your font library, so it was not removed. The font is still on the card. (${(err as NodeJS.ErrnoException).code ?? (err instanceof Error ? err.message : String(err))})`);
+    } finally {
+      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    }
   }
 
   /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosenFonts, fontsWithoutPreset, presetFolders, presetForFont, presetsUsing, withFontChosen, withFontDropped, withPresetFonts, withPresetPerFont } from '../src/renderer/src/saberFonts';
+import { chosenFonts, fontsWithoutPreset, isCardFont, presetFolders, presetForFont, presetsLosing, presetsUsing, withFontAndPresetsDropped, withFontChosen, withFontDropped, withPresetFonts, withPresetPerFont } from '../src/renderer/src/saberFonts';
 
 const model = (fonts: string[] | undefined, presetFonts: string[]) => ({ ...(fonts ? { fonts } : {}), presets: presetFonts.map((font, i) => ({ font, track: '', name: `P${i}` })) });
 
@@ -35,6 +35,34 @@ describe('the fonts a saber will carry', () => {
   it('writes down every font the presets name', () => {
     expect(withPresetFonts(model(['Vader'], ['Kylo;common'])).fonts).toEqual(['Vader', 'Kylo']);
   });
+});
+
+describe('taking a font off the list with its presets', () => {
+  const m = model(['Vader', 'Rey'], ['Kylo;common', 'Vader;Kylo;common', 'kylo', 'Rey;common']);
+
+  it('tells the presets that play the font from those that only take some sounds from it', () => {
+    expect(presetsLosing(m, 'KYLO')).toEqual({ own: [0, 2], extra: [1] });
+    expect(presetsLosing(m, 'Luke')).toEqual({ own: [], extra: [] });
+  });
+
+  it('drops the presets that play it, and only its folder from the others', () => {
+    const next = withFontAndPresetsDropped(m, 'Kylo');
+    expect(next.presets.map((p) => [p.name, p.font])).toEqual([['P1', 'Vader;common'], ['P3', 'Rey;common']]);
+    expect(next.fonts).toEqual(['Vader', 'Rey']);
+    expect(chosenFonts(next)).toEqual(['Vader', 'Rey']);
+    // The model it came from is not changed.
+    expect(m.presets).toHaveLength(4);
+    expect(m.presets[1].font).toBe('Vader;Kylo;common');
+  });
+
+  it('can leave no preset at all: a saber set up again from nothing', () => {
+    expect(withFontAndPresetsDropped(model(undefined, ['Kylo;common']), 'Kylo')).toEqual({ fonts: [], presets: [] });
+  });
+});
+
+it('knows a font on the card from the shared sounds, the tracks and system folders', () => {
+  expect(['Kylo', 'Common_Kylo', 'tracks2'].every(isCardFont)).toBe(true);
+  expect(['common', 'Common', 'tracks', 'config', '.Trashes', '$RECYCLE.BIN', 'System Volume Information', ''].some(isCardFont)).toBe(false);
 });
 
 describe('one preset for each new font', () => {

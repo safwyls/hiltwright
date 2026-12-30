@@ -1,7 +1,7 @@
 // Turning a config file's wiring (core configWiring.ts) into the Wiring page's blades, and describing it in words.
 // Kept apart from React so it can be tested under node.
 
-import { BUTTON_NAMES, BUTTON_PIN_OPTIONS, DEFAULT_BUTTON_PINS, TOUCH_MAX_THRESHOLD, bladePowerPins, carriedDefines, switchWords, type BladeRole, type BoardModel, type ButtonSwitch, type ConfigWiring, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
+import { BUTTON_NAMES, BUTTON_PIN_OPTIONS, DEFAULT_BUTTON_PINS, TOUCH_MAX_THRESHOLD, bladePowerPins, carriedDefines, gestureWords, gesturesFromDefines, propFamily, switchWords, tidyGestures, type BladeRole, type BoardModel, type ButtonSwitch, type ConfigWiring, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
 
 /**
  * The config's blades as the Wiring page keeps them. Roles are not in a config: with the same number of blades the
@@ -62,6 +62,29 @@ export function importedBoardDefines(cfg: Pick<ConfigWiring, 'defines'>): Pick<S
 /** True when the model's board settings are not the ones a build would take from this config. */
 export function boardDefinesDiffer(m: Pick<SaberConfigModel, 'boardDefines'>, cfg: Pick<ConfigWiring, 'defines'>): boolean {
   return (m.boardDefines ?? []).join('\n') !== carriedDefines(cfg.defines).join('\n');
+}
+
+type GestureModel = Pick<SaberConfigModel, 'gestures' | 'prop' | 'customProp'>;
+/**
+ * The gestures the config turns on that the prop chosen here has too: in words, and the defines that say so. Null when
+ * the config turns on none, or the prop here has no gestures to turn on.
+ */
+export function configGestures(m: GestureModel, cfg: Pick<ConfigWiring, 'defines'>): { gestures: NonNullable<SaberConfigModel['gestures']>; words: string; from: string[] } | null {
+  const { gestures, from } = gesturesFromDefines(cfg.defines);
+  const words = gestureWords(propFamily(m), gestures);
+  return gestures && words ? { gestures, words, from } : null;
+}
+
+/** The config's gestures as a model patch. A config with none says nothing about them, so the ones chosen here stay. */
+export function importedGestures(m: GestureModel, cfg: Pick<ConfigWiring, 'defines'>): Pick<SaberConfigModel, 'gestures'> {
+  const c = configGestures(m, cfg);
+  return c ? { gestures: c.gestures } : {};
+}
+
+/** True when the config turns on gestures and the ones chosen here are not the same. */
+export function gesturesDiffer(m: GestureModel, cfg: Pick<ConfigWiring, 'defines'>): boolean {
+  const c = configGestures(m, cfg);
+  return !!c && JSON.stringify(tidyGestures(m.gestures)) !== JSON.stringify(c.gestures);
 }
 
 /**

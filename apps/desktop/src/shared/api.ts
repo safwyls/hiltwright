@@ -416,6 +416,12 @@ export interface HiltwrightApi {
     /** Ask the user for a font folder on this computer and check it without copying. */
     pickFont(): Promise<FontEntry | null>;
     copyFont(src: string, root: string, replace: boolean, volumeId?: string | null): Promise<FontEntry>;
+    /**
+     * Remove one font folder from the top of a known card. The font library gets the whole font first, checked, unless
+     * it has the same one (`had`); `folder` is its name there. When it cannot be kept, nothing is removed and this
+     * rejects. Progress of keeping it comes through onCopyProgress.
+     */
+    removeFont(root: string, name: string, volumeId?: string | null): Promise<{ folder: string; had: boolean }>;
     /** Files copied so far for a copy onto the card, from Fonts & SD or the font library (card-safety D5). */
     onCopyProgress(cb: (p: { name: string; done: number; total: number }) => void): () => void;
   };

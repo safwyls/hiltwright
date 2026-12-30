@@ -206,5 +206,5 @@ ChatGPT comes first, on the owner's own plan (decided 2026-12-28). The style too
 - Font packages: a font found in a board folder is named after the folder above it, so three film versions of one release come in as `TFA`, `TLJ`, `TROS` with nothing of the release's name except the bundle. (Later)
 - Font packages: the search stops four folders down, so anything deeper is neither added nor mentioned. (Later)
 - Font library export (`.hwfonts`): on import, offer to replace a font already there. (Later)
-- Font library: with several fonts selected, set the maker or bundle for all of them, and replace fonts already on the card in one go. (Later)
+- Font library: with several fonts selected, set the maker or bundle for all of them, and replace fonts already on the card in one go (removing several from the card, each kept in the library first, is on the Card pages since 2026-12-29). (Later)
 - Font library: the rows cannot be reached with the keyboard alone (no focus, no arrow keys); only Ctrl+A and Escape work without a mouse. (Later)

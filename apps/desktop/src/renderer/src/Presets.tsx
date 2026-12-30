@@ -31,7 +31,7 @@ import { joinFont, splitFont } from './presetFields';
 import { errorText } from './errorText';
 import { chosenFonts, fontsWithoutPreset, presetForFont, withPresetFonts, withPresetPerFont } from './saberFonts';
 import { withSlotChoice } from './slotModel';
-import { draftModel, presetBase, presetDrift, withPresetRenamed } from './saberModel';
+import { draftModel, presetBase, presetDrift, startedList, withPresetRenamed } from './saberModel';
 
 const api = () => window.hiltwright;
 type ModelPreset = SaberConfigModel['presets'][number];
@@ -123,8 +123,7 @@ export function Presets({ ws, board, go, mode, show }: { ws: Workspace; board: B
   const mainBlade = model.blades.findIndex((b) => b.role === 'main');
 
   // ---- writing a change: to the saber in Live, into the list for the next install in Install ----
-  // A list started here remembers the saber's presets as they were, so a later change on the saber can be noticed.
-  const startList = (why: string) => ({ name: why, at: new Date().toISOString(), ...(presetBase(info) ? { base: presetBase(info) } : {}) });
+  const startList = (why: string) => startedList(info, why);
   const stage = async (fn: (m: SaberConfigModel) => void, why = 'edits made here') => {
     const next = structuredClone(model);
     fn(next);

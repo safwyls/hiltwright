@@ -73,6 +73,7 @@ const api: HiltwrightApi = {
     onVoicePackDownload: (cb) => { const h = (_e: unknown, p: { name: string; got: number; total: number }) => cb(p); ipcRenderer.on('voicePack:download:progress', h); return () => ipcRenderer.off('voicePack:download:progress', h); },
     pickFont: () => ipcRenderer.invoke('sd:pickFont'),
     copyFont: (src, root, replace, volumeId) => ipcRenderer.invoke('sd:copyFont', src, root, replace, volumeId),
+    removeFont: (root, name, volumeId) => ipcRenderer.invoke('sd:removeFont', root, name, volumeId),
     onCopyProgress: (cb) => { const h = (_e: unknown, p: { name: string; done: number; total: number }) => cb(p); ipcRenderer.on('sd:copy:progress', h); return () => ipcRenderer.off('sd:copy:progress', h); },
   },
   fontLibrary: {

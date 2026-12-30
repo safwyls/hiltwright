@@ -21,10 +21,35 @@ Start here with every saber.
 | Label | Notes |
 | --- | --- |
 | Fett263 · edit mode, gestures | The default for a saber planned in the Armory. Needs a voice pack on the card, see [Live › Card](fonts-and-sd.html). |
-| SA22C | |
-| BC | |
-| ProffieOS default | |
+| SA22C | Has [gestures](#gestures) too. |
+| BC | Has [gestures](#gestures) too, except the stab. |
+| ProffieOS default | No gestures. |
 | Custom prop file… | A prop file (`.h`) from your computer: a newer or changed version of one of the four, or another prop altogether. |
+
+### Gestures
+
+A gesture turns the blade on or off by moving the saber instead of pressing a button. All of them start off, so a saber only gets the ones you choose. Open **Gestures** under the prop file and switch on the ones you want:
+
+| Gesture | What you do |
+| --- | --- |
+| Swing | Swing the hilt. **How hard to swing** decides how much of a swing counts. |
+| Twist | Twist the hilt one way and back. Can turn the blade on, off or both. |
+| Stab | Jab forward until the tip taps something. |
+| Thrust | Push the hilt straight forward, fast. |
+| Force push | Hold the lit blade upright and push the whole saber away from you, for the font's push sound. **How long to push** decides how much of a push counts. |
+
+Two more choices show up once a gesture turns the blade on:
+
+- **Play the preon first** (Fett263 only) plays the font's preon sound before the blade lights. Without this, the blade lights at once.
+- **Start Battle Mode too** puts the saber in Battle Mode as the blade lights, where a clash you hold becomes a lockup without pressing a button.
+
+With the Fett263 prop, force push always works in Battle Mode, and the switch makes force push work any time the blade is on. With SA22C, force push only works in Battle Mode.
+
+We recommend starting with one gesture and trying the saber for a day before adding more, since every extra gesture is another way to light the blade by accident. If the blade comes on too easily, set **How hard to swing** to Medium or Hard. A saber with the Fett263 prop can also put its turn-on gestures to sleep, and the line under the gestures says which buttons to hold.
+
+Gestures are part of the firmware, so a change here reaches the saber with the next build and install, not right away.
+
+If a gesture does nothing on the saber, or the wrong movement sets one off, the board is probably mounted a different way around in the hilt than ProffieOS expects. The installer's config file has a setting for that (`ORIENTATION`), and the next section shows how to bring that setting over.
 
 ### The installer's config file
 
@@ -47,6 +72,8 @@ A config also has settings of its own (its `#define` lines). Hiltwright writes i
 | `ENABLE_SSD1306`, `INCLUDE_SSD1306`, `OLED_FLIP_180`, `OLED_MIRRORED` | A small OLED display. |
 | `ENABLE_SERIAL` | A Bluetooth or serial module. |
 | `VOLUME`, `BOOT_VOLUME`, `CLASH_THRESHOLD_G` | The installer's volume and clash sensitivity, in place of Hiltwright's 1800 and 3.5. |
+
+Gestures the installer turned on (such as `FETT263_SWING_ON`) come over too, as the switches under [Gestures](#gestures), so you can change them there.
 
 Wiring lists which of the config's settings builds take over and which they leave out. **Use its wiring** takes the settings with the wiring, and when the wiring already matches, **Use its board settings** takes only the settings, and the wiring confirmation stays. The settings taken are listed on Wiring, and **Leave them out** drops them again. Build & Flash names every setting of the installer's config that a build still leaves out.
 

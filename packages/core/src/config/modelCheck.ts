@@ -7,6 +7,7 @@
 
 import { BOARD_PINS, BUTTON_KINDS, BUTTON_PIN_OPTIONS, TOUCH_MAX_THRESHOLD } from './pinRules';
 import { defineName, isCarriedDefine } from './boardDefines';
+import { isGestureSettings } from './gestures';
 
 const BOARDS = ['V2', 'V3'];
 const BOARD_FROM = ['bootloader', 'firmware', 'owner'];
@@ -103,6 +104,8 @@ export function modelFormProblems(raw: unknown): string[] {
     if (!isObj(cp) || !isStr(cp.file) || !/^[^\\/:*?"<>|\r\n]{1,120}\.h$/i.test(cp.file) || !isStr(cp.sha256) || !/^[0-9a-f]{64}$/.test(cp.sha256)
       || !(cp.propType === null || (isStr(cp.propType) && /^[A-Za-z_]\w{0,80}$/.test(cp.propType))) || !(cp.like === null || STOCK.includes(cp.like as string))) out.push('The custom prop file is not recorded properly.');
   }
+  // Printed as the prop's gesture options and two numbers: only known gestures, and whole numbers in range.
+  if (m.gestures !== undefined && !isGestureSettings(m.gestures)) out.push('The gesture controls are not in the expected form.');
   // A define the app adds itself (prop options): `NAME` or `NAME value`, the name in capitals and the value one token.
   // Never a lower-case name, so a pin such as bladePin cannot be redefined, and never more than one line.
   if (m.extraDefines !== undefined && (!Array.isArray(m.extraDefines) || m.extraDefines.length > 40 || !m.extraDefines.every((d) => isStr(d) && /^[A-Z][A-Z0-9_]{0,60}( [A-Za-z0-9_.-]{1,60})?$/.test(d)))) out.push('An extra #define is not in the accepted form.');

@@ -12,6 +12,9 @@ A small extra LED or LED strip on the saber, apart from the main blade. An accen
 ## Backup
 A copy of the saber's whole firmware, saved to your computer before each install. **Put back** on the Backups tab writes one onto the saber exactly as it was. See [Build & Flash](build-and-install.html).
 
+## Battle Mode
+A mode of the Fett263, SA22C and BC prop files for sparring and choreography. In Battle Mode, a clash you hold becomes a lockup without pressing a button. A [gesture](wiring.html#gestures) can start Battle Mode as the blade lights.
+
 ## Blade
 In Hiltwright, anything the saber lights or runs on its own: the main blade, a side blade, a crystal chamber, an accent LED or a motor. You set how many there are on the [Wiring](wiring.html) page.
 
@@ -47,6 +50,9 @@ To write firmware onto the board. Hiltwright calls this step an install. The wor
 
 ## Font
 See Sound font.
+
+## Gesture
+Turning the blade on or off by moving the saber, such as a swing or a twist, instead of pressing a button. You choose gestures on the [Wiring](wiring.html#gestures) page, and they go on with the next install.
 
 ## Install
 Two meanings. In the sidebar, Install is the five steps that set a saber up: Wiring, Fonts, Presets, Card, and Build & Flash. As an action, an install is writing newly built firmware to the saber over USB. Hiltwright takes a backup first, writes the firmware, then waits for the saber to start again. Also see Flash and Live.

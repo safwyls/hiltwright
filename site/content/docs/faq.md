@@ -46,6 +46,10 @@ Yes to Mac, no to Linux. Each release carries a disk image for Apple silicon and
 
 Yes. Hiltwright isn't signed yet, so Windows shows warnings such as "Windows protected your PC". Choose **More info**, then **Run anyway**. If Smart App Control is **On**, Windows blocks both the installer and the app, with no way to allow just one app, so Smart App Control has to stay off for as long as you use Hiltwright. See [Install](install.html) and [Troubleshooting](troubleshooting.html).
 
+## Can I redo a saber completely, fonts and all?
+
+Yes. The five Install steps cover the whole saber: the wiring, buttons and [gestures](wiring.html#gestures), the fonts, the presets with their styles, the card and the firmware. Fonts that are already on the card stay there unless you say otherwise. To clear them out, use **Back up and remove…** on [Install › Fonts](fonts.html#fonts-already-on-the-card) or on either Card page, which keeps a copy of each font on your computer first.
+
 ## Where do sound fonts come from?
 
 You bring them. Fonts you buy or download go into the [Font library](font-library.html) as a `.zip` package or a folder, and six free ProffieOS fonts come with Hiltwright: TeensySF, SmthJedi, SmthGrey, SmthFuzz, RgueCmdr and TthCrstl. You choose the fonts a saber carries on [Install › Fonts](fonts.html), and they're copied to the card on Build & Flash, or one at a time on [Live › Card](fonts-and-sd.html).

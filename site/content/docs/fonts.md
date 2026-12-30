@@ -29,11 +29,21 @@ To listen to a font or fix its details, use the [Font library](font-library.html
 
 ## Fonts the presets use
 
-Every font a preset names counts as chosen, and a font that a preset uses can't be removed from the list: the remove button is off, and its tip says which preset uses the font. Change that preset's font first, on [Presets](presets.html).
+Every font a preset names counts as chosen. Press the X beside a font to take the font off the list. If a preset plays that font, Hiltwright says which presets go with the font and asks first: take off the font and its presets, choose another font for them on [Presets](presets.html), or keep the font. A preset that only takes a few sounds from the font stays, without those sounds.
+
+This changes the list for the next install. Nothing on the saber or its card changes until then.
 
 Choosing a font doesn't make a preset for it. After choosing a batch, **Add a preset for each new font** on [Presets](presets.html) makes one preset per font in one go.
 
 If you name a font on Presets that isn't in the list, the font gets added.
+
+## Fonts already on the card
+
+Once the saber's card has been read, **Also on the card** lists the fonts that are on the card but not on your list, such as the ones a saber shipped with. **Add** puts one on the list, and the fonts you leave stay on the card and do no harm (they only take up space).
+
+With the card in a card reader, **Back up and remove…** takes fonts off the card. Each font is copied to your font library on this computer and checked before it's removed, so you can always put it back. See [Remove fonts from the card](fonts-and-sd.html#remove-fonts-from-the-card).
+
+To set a saber up from nothing, take every font off the list, choose the ones you want, and add a preset for each on [Presets](presets.html). Removing the old fonts from the card is optional, and handy when the card is nearly full.
 
 ## The voice pack
 
@@ -50,6 +60,6 @@ Choose another voice from the list to change the voice. Like the fonts, the pack
 
 Press **Continue with Presets**. The button stays off until at least one font is chosen.
 
-> **Note:** This page only chooses. To put a font on a card that's already installed, without a new install, use [Live › Card](fonts-and-sd.html).
+> **Note:** This page chooses, and copies nothing to the card. To put a font on the card of a saber that's already installed, without a new install, use [Live › Card](fonts-and-sd.html).
 
 Next: [Presets](presets.html).
