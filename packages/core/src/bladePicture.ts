@@ -6,9 +6,9 @@
 // RGB bytes, and whoever wants a file encodes them.
 
 import { litColour } from './bladeColour';
-import { BladeSim, registerStyleSim, unregisterStyleSim, type ColorFn, type LockupType } from './sim';
+import { BladeSim, OFF_SOUND_SECONDS, registerStyleSim, unregisterStyleSim, type ColorFn, type LockupType } from './sim';
 
-export type SceneName = 'fight' | 'idle' | 'swing' | 'tilt' | 'hits' | 'holds' | 'force' | 'power';
+export type SceneName = 'fight' | 'idle' | 'swing' | 'tilt' | 'hits' | 'holds' | 'force' | 'power' | 'preon';
 
 export interface BladePicture { width: number; height: number; /** 8-bit RGB, rows from the top. */ rgb: Uint8Array }
 
@@ -170,6 +170,22 @@ export const SCENES: Record<SceneName, Scene> = {
     ms: 3000, step: 6, rest: [1100, 1580],
     script: [{ at: 100, what: 'ignition', run: (s) => s.setOn(true) }, { at: 1600, what: 'retraction', run: (s) => s.setOn(false) }],
     reads: [{ kind: 'on', from: 100, to: 1600 }, { kind: 'off', from: 1600, to: 3000 }],
+  },
+  preon: {
+    about: 'what a dark blade shows while the font\'s preon sound plays before ignition, and its postoff sound after retraction',
+    ms: 4500, step: 10, rest: [1700, 2200],
+    script: [
+      { at: 200, what: 'the preon sound starts, blade still off', run: (s) => s.doEffect('EFFECT_PREON', 0, -1, OFF_SOUND_SECONDS) },
+      { at: 1200, what: 'the preon sound ends: ignition', run: (s) => s.setOn(true) },
+      { at: 2200, what: 'retraction', run: (s) => s.setOn(false) },
+      { at: 3200, what: 'blade off, and the postoff sound starts', run: (s) => s.doEffect('EFFECT_POSTOFF', 0, -1, OFF_SOUND_SECONDS) },
+      { at: 4200, what: 'the postoff sound ends' },
+    ],
+    reads: [
+      { kind: 'sample', from: 400, to: 500, what: 'early in the preon sound' }, { kind: 'sample', from: 900, to: 1000, what: 'late in the preon sound' },
+      { kind: 'sample', from: 3300, to: 3400, what: 'early in the postoff sound' }, { kind: 'sample', from: 3900, to: 4000, what: 'late in the postoff sound' },
+      { kind: 'hit', from: 200, to: 1200, what: 'before ignition' }, { kind: 'hit', from: 3200, to: 4500, what: 'after retraction' },
+    ],
   },
 };
 

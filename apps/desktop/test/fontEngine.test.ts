@@ -206,8 +206,16 @@ describe('retraction', () => {
     const { engine, backend } = makeFont({ 'hum.wav': 1, 'poweron.wav': 1, 'poweroff.wav': 1.8, 'clash1.wav': 1, 'pstoff.wav': 1 });
     engine.ignite();
     const hum = backend.playing('hum.wav')[0];
-    expect(engine.retract()).toEqual({ in: 1.8, postoff: 0 });
-    expect(hum.fadedOver).toBe(1.8);
+    backend.time = 5;
+    // effect.h: EFFECT2(poweroff, pstoff) chains the postoff here too.
+    expect(engine.hasPostoff).toBe(true); expect(engine.retract()).toEqual({ in: 1.8, postoff: 1 });
+    expect(hum.fadedOver).toBe(1.8); expect(backend.playing('pstoff.wav')[0].opts.at).toBeCloseTo(6.8);
+  });
+
+  it('a pstoff with no retraction sound to follow never plays', () => {
+    const { engine, backend } = makeFont({ 'hum.wav': 1, 'poweron.wav': 1, 'clash1.wav': 1, 'pstoff.wav': 1 });
+    engine.ignite(); expect(engine.hasPostoff).toBe(false); expect(engine.retract()).toEqual({ in: 0, postoff: 0 });
+    expect(backend.played()).not.toContain('pstoff.wav');
   });
 });
 

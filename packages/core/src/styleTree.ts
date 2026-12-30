@@ -236,7 +236,7 @@ function substitute(n: Node, bind: Map<string, Node | Node[]>): Node {
 interface TrFn { begin(): void; run(c: Ctx): void; done(): boolean; get(led: number, a: Px, b: Px): Px }
 type Detector = { run(c: Ctx): boolean; pos: number; wavnum: number; strength: number; at: number; soundLength?: number };
 
-export function evaluateStyle(root: Node): { make: () => ColorFn; report: EvalReport } {
+export function evaluateStyle(root: Node): { make: () => ColorFn & { /** The same with its transparency, to paint over another. */ layer: LayerFn }; report: EvalReport } {
   const unsupported = new Set<string>(); const approximate = new Set<string>();
   const skip = (n: Node) => { unsupported.add(n.name); };
   const approx = (name: string) => { approximate.add(name); };

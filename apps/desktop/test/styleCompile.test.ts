@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASES, EFFECTS, RECIPES, SENSORS, TRANSITIONS, aliasFor, checkStyle, defaultStyle, defaultTree, newBlock, newLayer, numNode, parseStyle, printStyle, readLayer, setShape, setStrength, setWhen, styleToCpp, styleToLook, treeFromCpp, treeToLook, unlockPair,
+  BASES, EFFECTS, POSTOFFS, PREONS, RECIPES, SENSORS, TRANSITIONS, TR_CHOICES, aliasFor, checkStyle, defaultStyle, defaultTree, lightWithSound, newBlock, newLayer, numNode, parseStyle, printStyle, readLayer, setShape, setStrength, setWhen, styleToCpp, styleToLook, treeFromCpp, treeToLook, unlockPair,
   type LookDef, type ModelBlade, type Node, type SaberConfigModel, type SensorKey, type Shape, type StyleDoc, type TreeDoc, type WhenType,
 } from '@hiltwright/core';
 import { buildFirmware } from '../src/main/build';
@@ -35,6 +35,10 @@ function simpleForms(): Form[] {
     forms.push(simpleForm(`ignition ${t.kind}`, { ...defaultStyle(), ignition: newBlock(t) }));
     forms.push(simpleForm(`retraction ${t.kind}`, { ...defaultStyle(), retraction: newBlock(t) }));
   }
+  for (const p of PREONS.slice(1)) forms.push(simpleForm(`before it lights ${p.kind}`, { ...defaultStyle(), preon: newBlock(p) }));
+  for (const p of POSTOFFS.slice(1)) forms.push(simpleForm(`after it goes out ${p.kind}`, { ...defaultStyle(), postoff: newBlock(p) }));
+  // With one of those the blade goes out for as long as the sound, whichever way it goes out.
+  for (const t of TRANSITIONS) forms.push(simpleForm(`retraction ${t.kind} for as long as the sound`, { ...defaultStyle(), retraction: newBlock(t), postoff: newBlock(POSTOFFS[1]) }));
   forms.push(simpleForm('every effect, lava, spark and centre', { ...defaultStyle(), base: { kind: 'lava', params: { base: '#ff1e00', alt: '#ffa000' } }, effects: EFFECTS.map((e) => newBlock(e)), ignition: newBlock(TRANSITIONS.find((t) => t.kind === 'spark')!), retraction: newBlock(TRANSITIONS.find((t) => t.kind === 'centre')!) }));
   return forms;
 }
@@ -77,6 +81,13 @@ function cardEditForms(): Form[] {
     for (const sensor of SENSOR_KEYS) add(`${src} > strength follows ${sensor}`, setStrength(s.n, s.card, numNode({ mode: 'follow', sensor, from: 4000, to: 28000, window: null }, undefined)));
   }
   return dedupe(forms);
+}
+
+/** A light for a dark blade made by hand and matched to the font's sound: every transition the card offers, each way round. */
+function soundForms(): Form[] {
+  return ['EFFECT_PREON', 'EFFECT_POSTOFF'].flatMap((effect) => TR_CHOICES.map(([base]) => base).filter((base) => base !== 'TrInstant').flatMap((base) => [
+    [`${base}<300>`, 'TrInstant'], ['TrInstant', `${base}<300>`], [`${base}<100>`, 'TrFade<300>'],
+  ].map(([a, b]) => treeForm(`${effect} by its sound: ${a} then ${b}`, withLayer(lightWithSound(parseStyle(`TransitionEffectL<TrConcat<${a},White,${b}>,${effect}>`)))))));
 }
 
 /** "Reacts to…": every pair of every picker template, rewritten to follow each other sensor. */
@@ -159,7 +170,7 @@ async function check(group: string, forms: Form[]): Promise<void> {
 
 describe('what the editors write is real C++', () => {
   it('the forms are all distinct and pass the check before saving', () => {
-    const all = [...simpleForms(), ...convertedForms(), ...recipeForms(), ...startForms(), ...cardEditForms(), ...reactsForms(), ...patternForms()];
+    const all = [...simpleForms(), ...convertedForms(), ...recipeForms(), ...startForms(), ...cardEditForms(), ...soundForms(), ...reactsForms(), ...patternForms()];
     expect(all.length).toBeGreaterThan(300);
     const names = all.map((f) => f.name);
     expect(new Set(names).size).toBe(names.length);
@@ -176,6 +187,7 @@ describe.skipIf(!root)('every form compiles in the real toolchain', () => {
   it('Simple opened in the full editor', async () => { await check('converted', convertedForms()); }, 40 * MIN);
   it('recipes and every new-layer starting point', async () => { await check('starts', dedupe([...recipeForms(), ...startForms()])); }, 120 * MIN);
   it('shape, trigger and strength changes on a layer card', async () => { await check('card', cardEditForms()); }, 120 * MIN);
+  it('hand-made lights matched to the preon and postoff sounds', async () => { await check('sounds', soundForms()); }, 40 * MIN);
   it('"Reacts to…" rewrites', async () => { await check('reacts', reactsForms()); }, 120 * MIN);
   it('pattern swaps', async () => { await check('patterns', patternForms()); }, 120 * MIN);
   it('prints the totals', () => { console.log(`[style] ${compiled} styles compiled ok in ${builds} builds`); });

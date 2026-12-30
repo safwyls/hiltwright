@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIBRARY_LOOKS, LOOK_FX, RECIPES, at, numberUnit, paramLabel, waveSize, waveWidth, curvePoints, unlockPair, unpackTemplate, pairEnds, setCurvePoints, setPairEnds, colourNode, colourView, composedName, describeComposed, layerCue, numNode, numView, parseStyle, printStyle, readBase, readLayer, setAt, setShape, setStrength, setWhen, trNode, trView, type LayerCard, type Node } from '../src';
+import { LIBRARY_LOOKS, LOOK_FX, RECIPES, at, numberUnit, paramLabel, waveSize, waveWidth, curvePoints, unlockPair, unpackTemplate, pairEnds, setCurvePoints, setPairEnds, colourNode, colourView, composedName, describeComposed, layerCue, numNode, numView, parseStyle, printStyle, readBase, readLayer, setAt, setEffect, setShape, setStrength, setTimeLight, setWhen, lightWithSound, TR_CHOICES, trNode, trView, type LayerCard, type Node } from '../src';
 
 const P = (s: string): Node => parseStyle(s);
 const S = (n: Node): string => printStyle(n).replace(/\s+/g, '');
@@ -48,6 +48,54 @@ describe('colours and transitions', () => {
     expect(S(trNode({ ...live!, base: 'TrCenterWipe', ms: 400 }, live))).toBe('TrCenterWipeX<IgnitionTime<400>>');
     expect(S(trNode({ base: 'TrFade', ms: 250, live: null, x: false }, trView(P('TrWipeX<Int<300>>'))))).toBe('TrFadeX<Int<250>>');
     expect(trView(P('TrWipeSparkTip<White,300>'))).toBeNull();
+  });
+  it('reads a time that is a share of a sound, and keeps the sound', () => {
+    const part = trView(P('TrFadeX<Mult<WavLen<EFFECT_PREON>,Int<27853>>>'))!;
+    expect(part).toEqual({ base: 'TrFade', ms: null, live: null, x: true, sound: { effect: 'EFFECT_PREON', percent: 85 } });
+    expect(S(trNode({ ...part, base: 'TrWipe', ms: 300 }, part))).toBe('TrWipeX<Mult<WavLen<EFFECT_PREON>,Int<27853>>>');
+    expect(S(trNode({ ...part, sound: { ...part.sound!, percent: 50 } }, part))).toBe('TrFadeX<Mult<WavLen<EFFECT_PREON>,Int<16384>>>');
+    expect(trView(P('TrDelayX<WavLen<EFFECT_POSTOFF>>'))).toMatchObject({ base: 'TrDelay', sound: { effect: 'EFFECT_POSTOFF', percent: 100 } });
+    expect(S(trNode({ ...part, sound: { ...part.sound!, percent: 100 } }, part))).toBe('TrFadeX<WavLen<EFFECT_PREON>>');
+    // Longer than the sound, or a sound found another way, is left to the tree.
+    for (const other of ['TrFadeX<Mult<WavLen<EFFECT_PREON>,Int<40000>>>', 'TrFadeX<Mult<WavLen<>,Int<16384>>>', 'TrFadeX<Mult<SwingSpeed<300>,Int<16384>>>']) expect(trView(P(other)), other).toBeNull();
+  });
+});
+
+describe('a light for a dark blade', () => {
+  const on = (effect: string, ...steps: string[]) => P(`TransitionEffectL<TrConcat<${steps.join(',')}>,${effect}>`);
+  const wav = (effect: string, share?: number) => (share ? `Mult<WavLen<${effect}>,Int<${share}>>` : `WavLen<${effect}>`);
+
+  it('is told from one that goes by the sound, and from what plays on a lit blade', () => {
+    expect(setTimeLight(on('EFFECT_PREON', 'TrFade<100>', 'White', 'TrFadeX<Int<300>>'))).toEqual({ plays: 'preon', ms: 400 });
+    expect(setTimeLight(on('EFFECT_POSTOFF', 'TrInstant', 'White', 'TrWipe<250>'))).toEqual({ plays: 'postoff', ms: 250 });
+    expect(setTimeLight(on('EFFECT_CLASH', 'TrInstant', 'White', 'TrFade<300>'))).toBeNull();
+    expect(setTimeLight(on('EFFECT_PREON', 'TrInstant', 'White', `TrFadeX<${wav('EFFECT_PREON')}>`))).toBeNull();
+    // Fett263's own way: the sound, or a time of its own for a font with none.
+    expect(setTimeLight(on('EFFECT_PREON', 'TrInstant', 'White', `TrFadeX<Scale<IsLessThan<${wav('EFFECT_PREON')},Int<200>>,${wav('EFFECT_PREON')},Int<4000>>>`))).toBeNull();
+    // A step with no plain time in it is left alone.
+    expect(setTimeLight(on('EFFECT_PREON', 'TrInstant', 'White', 'TrBoing<300,3>'))).toBeNull();
+    expect(setTimeLight(P('AlphaL<White,Int<9000>>'))).toBeNull();
+  });
+
+  it('is matched to the sound step by step, each keeping its share, and lasts exactly as long', () => {
+    expect(S(lightWithSound(on('EFFECT_PREON', 'TrInstant', 'White', 'TrFade<300>')))).toBe(`TransitionEffectL<TrConcat<TrInstant,White,TrFadeX<${wav('EFFECT_PREON')}>>,EFFECT_PREON>`);
+    expect(S(lightWithSound(on('EFFECT_POSTOFF', 'TrWipe<100>', 'White', 'TrFade<300>')))).toBe(`TransitionEffectL<TrConcat<TrWipeX<${wav('EFFECT_POSTOFF', 8192)}>,White,TrFadeX<${wav('EFFECT_POSTOFF', 24576)}>>,EFFECT_POSTOFF>`);
+    expect(S(lightWithSound(on('EFFECT_PREON', 'TrInstant', 'White', 'TrInstant')))).toBe(`TransitionEffectL<TrConcat<TrInstant,White,TrDelayX<${wav('EFFECT_PREON')}>>,EFFECT_PREON>`);
+    const many = lightWithSound(on('EFFECT_PREON', 'TrFade<100>', 'White', 'TrDelay<100>', 'Red', 'TrFade<100>'));
+    expect(many.args[0].args.filter((_, i) => i % 2 === 0).map((t) => trView(t)!.sound!.percent)).toEqual([33, 33, 34]);
+    for (const [base] of TR_CHOICES) if (base !== 'TrInstant') expect(S(lightWithSound(on('EFFECT_PREON', `${base}<300>`, 'White', 'TrInstant'))), base).toContain(`${base}X<${wav('EFFECT_PREON')}>`);
+    const other = on('EFFECT_CLASH', 'TrInstant', 'White', 'TrFade<300>'); expect(lightWithSound(other)).toBe(other);
+  });
+
+  it('goes by the sound from the moment its effect is picked, and by a set time again when it is not', () => {
+    const effect = (name: string) => ({ name, args: [] }); const flash = on('EFFECT_BLAST', 'TrInstant', 'White', 'TrFade<300>');
+    const pre = setEffect(flash, [1], effect('EFFECT_PREON')); expect(S(pre)).toContain(`TrFadeX<${wav('EFFECT_PREON')}>>,EFFECT_PREON>`);
+    const post = setEffect(pre, [1], effect('EFFECT_POSTOFF')); expect(S(post)).toContain(`TrFadeX<${wav('EFFECT_POSTOFF')}>>,EFFECT_POSTOFF>`); expect(S(post)).not.toContain('PREON');
+    expect(S(setEffect(post, [1], effect('EFFECT_BLAST')))).toBe(S(flash));
+    // Between two effects on a lit blade only the effect changes, a sound it goes by included.
+    const byClash = on('EFFECT_CLASH', 'TrInstant', 'White', `TrFadeX<${wav('EFFECT_CLASH')}>`);
+    expect(S(setEffect(byClash, [1], effect('EFFECT_STAB')))).toBe(S(byClash).replace(/EFFECT_CLASH>$/, 'EFFECT_STAB>'));
+    const card = readLayer(pre) as Composed; expect(S(setWhen(pre, card, 'lockup'))).toBe('LockupTrL<White,TrInstant,TrFade<300>,SaberBase::LOCKUP_NORMAL>');
   });
 });
 

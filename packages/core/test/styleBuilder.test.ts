@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASES, BladeSim, EFFECTS, LIBRARY_LOOKS, TRANSITIONS, defaultStyle, generateConfig, isStyleDoc, newBlock, offered, registerStyleSim, sharedSettings, styleToCpp, styleToLook, styleToSim, type SaberConfigModel } from '../src';
+import { BASES, BladeSim, EFFECTS, LIBRARY_LOOKS, POSTOFFS, PREONS, TRANSITIONS, checkStyle, defaultStyle, hiddenByIgnition, showsWhileOff, treeFromCpp, generateConfig, isStyleDoc, newBlock, offered, registerStyleSim, sharedSettings, styleToCpp, styleToLook, styleToSim, type SaberConfigModel } from '../src';
 
 const run = (sim: BladeSim, t0: number, t1: number) => { let f = sim.frame(t0); for (let t = t0; t <= t1; t += 1000 / 60) f = sim.frame(t); return f; };
 
@@ -45,6 +45,44 @@ describe('style editor model', () => {
     expect(g.text).toContain('using Hw_look_ember = Layers<');
     expect(g.text).toContain('StyleFire<RgbArg<BASE_COLOR_ARG, Rgb<255,32,0>>');
     expect(g.text).toContain('StylePtr<Hw_look_ember>()');
+  });
+
+  it('puts a light for before ignition and after retraction over the ignition, each with its own live colour', () => {
+    const plain = defaultStyle(); const id = 'builder_off_test';
+    const shows = (doc: typeof plain) => { registerStyleSim(id, styleToSim(doc)); return [showsWhileOff(id, 'EFFECT_PREON'), showsWhileOff(id, 'EFFECT_POSTOFF')]; };
+    expect(shows(plain)).toEqual([false, false]);
+    for (const [when, list, arg] of [['preon', PREONS, 22], ['postoff', POSTOFFS, 30]] as const) {
+      expect(list[0].kind).toBe('none'); expect(list.length).toBeGreaterThan(4);
+      // "Nothing" is the same style as one that never had the block.
+      expect(styleToCpp({ ...plain, [when]: newBlock(list[0]) }, 'X')).toBe(styleToCpp(plain, 'X'));
+      for (const def of list.slice(1)) {
+        const doc = { ...plain, [when]: newBlock(def) };
+        expect(shows(doc), def.kind).toEqual([when === 'preon', when === 'postoff']);
+        const { tree } = treeFromCpp(styleToCpp(doc, 'X'), 'X');
+        expect(checkStyle(tree), def.kind).toEqual([]); expect(hiddenByIgnition(tree), def.kind).toEqual([]);
+        const look = styleToLook({ ...doc, [when]: { ...doc[when]!, params: { ...doc[when]!.params, color: '#102030' } } }, 'look_off');
+        expect(look.args, def.kind).toContain(arg); expect(look.defaults?.[arg], def.kind).toBe('#102030');
+        expect(look.description).toContain(`${def.name.toLowerCase()} ${when === 'preon' ? 'before it lights' : 'after it goes out'}`);
+        // Every slider reaches the code.
+        for (const k of def.knobs) if (k.kind === 'number') expect(styleToCpp({ ...plain, [when]: { kind: def.kind, params: { ...def.defaults, [k.key]: k.min } } }, 'X'), `${def.kind} ${k.key}`).not.toBe(styleToCpp(doc, 'X'));
+      }
+    }
+  });
+
+  it('goes out for as long as the retraction sound when a light follows, however the blade goes out', () => {
+    const plain = defaultStyle(); const id = 'builder_out_test';
+    expect(styleToCpp(plain, 'X')).toContain('RetractionTime<500>'); expect(styleToCpp({ ...plain, postoff: newBlock(POSTOFFS[0]) }, 'X')).toContain('RetractionTime<500>');
+    const litAt = (doc: typeof plain, seconds: number, ms: number, args = new Map<number, string>()) => {
+      registerStyleSim(id, styleToSim(doc)); const sim = new BladeSim(id, 30, 1); sim.setArgs(args); sim.setOn(true); run(sim, 0, 1000); sim.setOn(false, seconds); return run(sim, 1010, 1010 + ms).some((v) => v > 0.02);
+    };
+    for (const tr of TRANSITIONS.filter((t) => t.kind !== 'instant')) {
+      const doc = { ...plain, retraction: newBlock(tr), postoff: newBlock(POSTOFFS[1]) };
+      expect(styleToCpp(doc, 'X'), tr.kind).toContain('RetractionTime<0>'); expect(styleToCpp(doc, 'X'), tr.kind).not.toContain('RetractionTime<500>');
+      expect([litAt(doc, 1.4, 1200), litAt(doc, 1.4, 1450)], tr.kind).toEqual([true, false]);
+      expect(litAt({ ...plain, retraction: newBlock(tr) }, 1.4, 600), tr.kind).toBe(false);
+      // A retraction time set on the saber still wins.
+      expect(litAt(doc, 1.4, 350, new Map([[26, '300']])), tr.kind).toBe(false);
+    }
   });
 
   it('says which colours of a built style share one live setting on the saber (ST32)', () => {

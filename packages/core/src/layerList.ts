@@ -13,6 +13,7 @@ export const layersIn = (tree: Node): Node[] => (tree.name === 'Layers' ? tree.a
 
 const ANSWERS: Record<PartEvent, string> = {
   clash: 'clash', blast: 'blaster shot', stab: 'stab', force: 'Force push', lockup: 'lockup', drag: 'drag', melt: 'melt', lightning: 'lightning block', ignition: 'ignition and retraction',
+  preon: 'before ignition, with the preon sound', postoff: 'after retraction, with the postoff sound',
 };
 const uses = (n: Node, names: readonly string[]): boolean => names.includes(n.name) || n.args.some((a) => uses(a, names));
 const BANDS = ['Stripes', 'StripesX', 'HardStripes', 'HardStripesX'];

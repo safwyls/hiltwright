@@ -540,6 +540,12 @@ describe('When it shows', () => {
     expect(last(onChange)).toBe(printStyle(setAt(parseStyle(FORCE), [1], { name: 'EFFECT_CLASH', args: [] })));
   });
 
+  it('times a layer by the font’s sound when it is picked to show before the blade lights', async () => {
+    const user = userEvent.setup(); const onChange = vi.fn(); render(<Card start={FORCE} onChange={onChange} />);
+    await user.click(combo('Which effect')); await user.click(screen.getByRole('option', { name: friendlyEnum('EFFECT_PREON') }));
+    expect(last(onChange).replace(/\s+/g, '')).toBe('TransitionEffectL<TrConcat<TrInstant,White,TrFadeX<WavLen<EFFECT_PREON>>>,EFFECT_PREON>');
+  });
+
   it('lists every lockup in words, and choosing one sets only the lockup type', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -558,6 +564,15 @@ describe('When it shows', () => {
 });
 
 describe('Comes in and Goes out (TrControl)', () => {
+  it('shows a time that is a share of a sound as that, and changes the share', () => {
+    const onChange = vi.fn(); const src = 'TransitionEffectL<TrConcat<TrFadeX<Mult<WavLen<EFFECT_PREON>,Int<29491>>>,AlphaL<White,Int<20000>>,TrDelayX<WavLen<EFFECT_PREON>>>,EFFECT_PREON>';
+    render(<Card start={src} onChange={onChange} />);
+    const share = screen.getByRole('spinbutton', { name: 'Comes in, percent of the preon sound' }) as HTMLInputElement;
+    expect(share.value).toBe('90'); expect(screen.getAllByText('% of the preon sound')).toHaveLength(2);
+    fireEvent.change(share, { target: { value: '50' } });
+    expect(last(onChange)).toBe(printStyle(parseStyle(src.replace('29491', '16384'))));
+  });
+
   it('offers the transitions in words, and choosing one writes trNode with the time it had or 300', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

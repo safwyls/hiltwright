@@ -9,7 +9,7 @@ import { SWINGS, movesFor } from './flourish';
 import { inDemoRoom, useShowing, type Showing } from './showing';
 import { itemOf, sleep } from './pageParts';
 import { ColourSwatch } from './ColourSwatch';
-import { PROPS, propFamily, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, type LockupType, type LookDef } from '@hiltwright/core';
+import { PROPS, propFamily, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, showsWhileOff, type LockupType, type LookDef } from '@hiltwright/core';
 import { BLADE_DIAMETERS, DEFAULT_SCENE, DemoScene, STRIP_DENSITIES, ledsFor, type BladeDiameter, type ControlMode, type Motion, type SceneSettings } from './demoScene';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
@@ -21,6 +21,7 @@ import type { FontEntry } from '../../shared/api';
 import { presetBladeLoad } from './demoFromSaber';
 import { adoptOnce, asArrayBuffer } from './hiltStore';
 import { ContributorLogo, useContributors } from './credits';
+import { missingOffSounds } from './offSounds';
 import type { Object3D } from 'three';
 import { Select } from './Select';
 import { LookPreviewNote } from './PreviewNote';
@@ -448,6 +449,7 @@ export function Demo({ initialLook, initialFont, board, show, inBrowser }: { ini
   useEffect(() => { try { localStorage.setItem('hiltwright.demo.sceneOpen', sceneOpen ? '1' : '0'); } catch { /* private mode */ } }, [sceneOpen]);
   useEffect(() => { scene.current?.setControlMode(control); try { localStorage.setItem('hiltwright.demo.control', control); } catch { /* private mode */ } }, [control]);
   const look = LOOKS.find((l) => l.id === lookId) ?? LOOKS[0];
+  const offNote = engine && missingOffSounds(look, engine.name, { preon: engine.hasPreon, postoff: engine.hasPostoff }, showsWhileOff);
   const args = useMemo(() => new Map(Object.entries(tried).map(([n, v]) => [Number(n), hexToColorWord(v)])), [tried]);
   const staffLook = LOOKS.find((l) => l.id === staffLookId) ?? look;
   const staffArgs = useMemo(() => new Map(Object.entries(staffTried).map(([n, v]) => [Number(n), hexToColorWord(v)])), [staffTried]);
@@ -476,9 +478,9 @@ export function Demo({ initialLook, initialFont, board, show, inBrowser }: { ini
     room.applySettings(look3d);
     room.onMotion = setMotion;
     room.sound = {
-      preon: () => engineRef.current?.preon() ?? { preon: 0, out: 0 },
+      preon: () => engineRef.current?.preon() ?? null,
       cancelPreon: () => engineRef.current?.cancelPreon(),
-      retract: () => engineRef.current?.retract() ?? { in: 0, postoff: 0 },
+      retract: () => engineRef.current?.retract() ?? null,
     };
     room.onEvent = (ev) => {
       const eng = engineRef.current;
@@ -736,6 +738,7 @@ export function Demo({ initialLook, initialFont, board, show, inBrowser }: { ini
             <button type="button" className="btn sm pri grow" style={{ justifyContent: 'center' }} title={motion.preon ? 'Preon is playing; pressing again cancels it, as on the saber' : undefined} onClick={() => { room?.setOn(!room.isOn); setHold(null); }}><span className="b"><span className="i">{motion.on ? 'Retract' : motion.preon ? 'Cancel preon' : 'Ignite'}<kbd className="kbd">Space</kbd></span></span></button>
             <button type="button" className="chip" aria-pressed={tab === 'help'} title="Every mouse and keyboard control" onClick={toggleHelp}><kbd className="kbd" style={{ margin: '0 6px 0 0' }}>?</kbd>Controls</button>
           </div>
+          {engine && offNote && <span className="hint" style={{ fontSize: 11.5 }}>{offNote}</span>}
           <div className="col" style={{ gap: 4 }}>
             <span className="label">Hit</span>
             <Deck items={[['Clash', 'C', () => room?.trigger('clash')], ['Hard', '⇧C', () => room?.trigger('clash', undefined, true)], ['Blast', 'B', () => room?.trigger('blast')], ['Stab', 'S', () => room?.trigger('stab')], ['Force', 'F', force]]} disabled={!motion.on} cols={3} />

@@ -15,7 +15,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { BladeSim, CLASH_G, PROPS, type EffectType, type LockupType, type PropBehaviour } from '@hiltwright/core';
+import { BladeSim, CLASH_G, OFF_SOUND_SECONDS, PROPS, showsWhileOff, type OffEffect, type EffectType, type LockupType, type PropBehaviour } from '@hiltwright/core';
 import { Wield, handOnArc } from './wield';
 import { Steer } from './steer';
 import type { Move } from './flourish';
@@ -60,9 +60,10 @@ export interface Motion { swing: number; tilt: number; turn: number; twist: numb
  * EFFECT_POSTOFF follows the retraction sound when the font has pstoff (hybrid_font.h SB_Preon, Loop, SB_Off).
  */
 export interface IgnitionSound {
-  preon(): { preon: number; out: number };
+  /** Null from either: no font is loaded. */
+  preon(): { preon: number; out: number } | null;
   cancelPreon(): void;
-  retract(): { in: number; postoff: number };
+  retract(): { in: number; postoff: number } | null;
 }
 
 export type SaberEvent = { kind: 'on' } | { kind: 'off' } | { kind: 'clash' } | { kind: 'blast' } | { kind: 'stab' } | { kind: 'lockup'; type: LockupType | null } | { kind: 'motion'; degPerSec: number; dt: number } | { kind: 'sound'; n: number };
@@ -143,7 +144,7 @@ export class DemoScene {
   private roomLamps: { light: THREE.Light; base: number }[] = [];
   onMotion: ((m: Motion) => void) | null = null;
   onEvent: ((e: SaberEvent) => void) | null = null;
-  /** The loaded font's side of ignition and retraction; without one the blade lights at once. */
+  /** The loaded font's side of ignition and retraction. Without one, only a style with a light for them has a preon and a postoff. */
   sound: IgnitionSound | null = null;
   private preonTimer: ReturnType<typeof setTimeout> | null = null;
   private postoffTimer: ReturnType<typeof setTimeout> | null = null;
@@ -439,6 +440,8 @@ export class DemoScene {
   }
   /** Every simulator the saber is running: the main blade, and the staff blade when there is one. */
   private sims(): BladeSim[] { return this.staffSim ? [this.sim, this.staffSim] : [this.sim]; }
+  /** How long a light for a dark blade gets with no font to time it: a second when the style has one, or none. */
+  private standIn(effect: OffEffect): number { return this.sims().some((s) => showsWhileOff(s.lookId, effect)) ? OFF_SOUND_SECONDS : 0; }
   /** On, or waiting out preon (prop_base's IsOn counts on_pending_ too, so pressing again cancels). */
   get isOn(): boolean { return this.sim.isOn || this.preonTimer !== null; }
   /** The blade itself is lit: preon is over. A blade still in preon reports its ignition later, on its own. */
@@ -457,27 +460,33 @@ export class DemoScene {
   }
   /**
    * The owner turns the saber on or off, as the prop's On() and Off() do. On: EFFECT_PREON and the preon sound,
-   * the blade lighting only when preon ends; pressing again during preon cancels it. Off: the retraction, then
-   * EFFECT_POSTOFF once the retraction sound has played, when the font has pstoff.
+   * the blade lighting only when preon ends; pressing again during preon cancels it. A font with no preon still gets the
+   * effect, with a sound of no length: a light timed by the sound shows nothing, and one with a set time shows over the
+   * blade as it lights. Off: the retraction, then
+   * EFFECT_POSTOFF once the retraction sound has played, when the font has pstoff. With no font loaded there is nothing
+   * to time them by, so a style that shows a light then gets a second for each.
    */
   setOn(on: boolean): void {
     if (on) {
       if (this.sim.isOn || this.preonTimer) return;
-      const s = this.sound?.preon() ?? null;
+      const s = this.sound?.preon() ?? null; const wait = s ? s.preon : this.standIn('EFFECT_PREON');
       const light = () => { this.preonTimer = null; this.sim.setOn(true, s ? s.out : undefined); };
-      if (s && s.preon > 0) {
-        for (const sim of this.sims()) sim.doEffect('EFFECT_PREON', 0, -1, s.preon);
-        this.preonTimer = setTimeout(light, s.preon * 1000);
-      } else light();
+      if (wait > 0) {
+        for (const sim of this.sims()) sim.doEffect('EFFECT_PREON', 0, -1, wait);
+        this.preonTimer = setTimeout(light, wait * 1000);
+      } else {
+        if (s) for (const sim of this.sims()) sim.doEffect('EFFECT_PREON', 0, -1, 0);
+        light();
+      }
       return;
     }
     if (this.preonTimer) { clearTimeout(this.preonTimer); this.preonTimer = null; this.sound?.cancelPreon(); return; }
     if (!this.sim.isOn) return;
-    const r = this.sound?.retract() ?? null;
+    const r = this.sound?.retract() ?? null; const postoff = r ? r.postoff : this.standIn('EFFECT_POSTOFF');
     this.sim.setOn(false, r ? r.in : undefined);
-    if (r && r.postoff > 0) {
+    if (postoff > 0) {
       if (this.postoffTimer) clearTimeout(this.postoffTimer);
-      this.postoffTimer = setTimeout(() => { this.postoffTimer = null; for (const sim of this.sims()) sim.doEffect('EFFECT_POSTOFF', 0, -1, r.postoff); }, r.in * 1000);
+      this.postoffTimer = setTimeout(() => { this.postoffTimer = null; for (const sim of this.sims()) sim.doEffect('EFFECT_POSTOFF', 0, -1, postoff); }, (r ? r.in : OFF_SOUND_SECONDS) * 1000);
     }
   }
   /** A clash's strength follows the swing behind it, as the accelerometer would report. */

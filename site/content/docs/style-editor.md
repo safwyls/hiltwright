@@ -24,6 +24,7 @@ A Simple style is a stack, read from the bottom up.
 - **Blade** is what the blade does by itself, underneath everything. Choose Steady, Pulsing, Humming, Unstable, Fire, Energy flow, Two-tone, Rainbow, Lava lamp or Horizon, and each one has its own colors and sliders.
 - **Effects** sit on top, and the top one paints over the ones below (like layers in an image editor). Press **Add an effect** to choose from Blaster deflect, Clash, Lockup, Drag, Lightning block, Stab, Swing flare, Emitter flare, Stardust, Core pulse and Hot tip. The arrows move an effect up or down the stack and the bin removes it.
 - **Ignition** is how the blade comes on: Wipe, Spark tip, From the middle, Fade or Instant. **Retraction** is how the blade goes out, with the same choices.
+- **Preon (before it lights)** and **Postoff (after it goes out)** put a light on the dark blade, such as a glow building at the hilt or embers dying away. Both start on **Nothing**. See [Before and after the blade](#before-and-after-the-blade).
 
 Every color in a Simple style is a live setting once the style is on a saber, so you can change each one on [Presets](presets.html) without a rebuild. The sliders are fixed into the style when it's built. If two colors share one live setting, an amber note names them.
 
@@ -31,13 +32,30 @@ Every color in a Simple style is a live setting once the style is on a saber, so
 
 In versions after 0.3.0, **Unstable** is a solid blade in one color with dark cracks racing from the hilt to the tip, because the older pattern's hot color turned a red blade orange. A style you saved with the older pattern keeps it, listed as **Unstable (older)**, and choosing **Unstable** on the **Blade** card switches the style to the new one.
 
+## Before and after the blade
+
+Some sound fonts have a sound that plays before the blade lights (a [preon](glossary.html#preon)) and another for after the blade is out (a [postoff](glossary.html#postoff)). A style can put a light to each of them, because those moments are where a saber feels most like a machine powering up or cooling down.
+
+- **Before the blade lights:** Charge up, Hilt glow, Drawn in, Sputter, Crackle or Three pulses.
+- **After the blade goes out:** Cooling hilt, Dying embers, Gun smoke or Last gasp.
+
+In Simple they're the last two cards. In Full they're parts under **On & off**.
+
+A postoff light starts when the font's retraction sound ends, which is often a second or more after you switch the saber off. In Simple, choosing one also makes the blade go out for as long as that sound, so the light follows straight on. In Full the retraction time is yours to set, so if the blade would be dark for a while first, the light's card says so and **Match the sound** closes the gap.
+
+You can also make a light of your own in Full by setting a layer to show **On an effect** and picking Preon or Postoff. We time the layer by the font's sound when you do, and its times are then shares of that sound. A pasted style can have a light with a set time instead, and the light's card offers **Match the sound** for that too.
+
+> **Note:** Our lights last exactly as long as the font's sound, so a font without that sound shows no light at all. That's how ProffieOS treats the sounds themselves: no preon sound means the blade lights at once, and no postoff sound means nothing happens after the retraction. Gestures that turn the saber on skip the preon as well, unless you choose [Play the preon first](wiring.html). The [Demo room](demo-room.html) and [Presets](presets.html) say so when your style has a light and the font has no sound for it. The preview here has no font, so it gives each sound one second.
+
 ## Full: every layer
 
 ![The Style editor in Full mode, with the layer list on the left and one layer's card open](shots/clean-40.png)
 
-On the left is the list of layers, with **Add** at the top and the reminder "Top paints over the ones below." The bottom layer is the blade itself, and the ignition and retraction layer stays pinned at the top. Those two can't be moved, hidden or removed.
+On the left is the list of layers, with **Add** at the top and the reminder "Top paints over the ones below." The bottom layer is the blade itself, and that one and the ignition and retraction layer are pinned underneath the others. Those two can't be moved, hidden or removed.
 
-**Add** opens our library of ready-made parts. There are 89 of them, so they're sorted by when they show, and the buttons along the top switch between the groups: **Moving**, **One place**, **Swing**, **Tilt & twist**, **Hits**, **Lockups**, **Base blade** and **On & off**. Each part is tested and built to stack with the others. A part goes on top as a new layer, in colors that no other layer is using, so you can change one without changing the rest. A new base or ignition takes the place of the old one, and the panel says so before you pick.
+Lights for before ignition or after retraction are listed apart, under **Shows on a dark blade**. They go over the ignition, because the ignition paints the blade black while it's off and would hide them. If you paste a style that has one in the wrong place, its card says so and **Move it up** fixes the order.
+
+**Add** opens our library of ready-made parts. There are 99 of them, so they're sorted by when they show, and the buttons along the top switch between the groups: **Moving**, **One place**, **Swing**, **Tilt & twist**, **Hits**, **Lockups**, **Base blade** and **On & off**. Each part is tested and built to stack with the others. A part goes on top as a new layer, in colors that no other layer is using, so you can change one without changing the rest. A new base or ignition takes the place of the old one, and the panel says so before you pick.
 
 Search in your own words. "Campfire", "police lights" and "melting through a door" all find something, even though no layer has those names. A search looks through every group at once. Two layers under **Hits** work for any effect you pick, and **ProffieOS templates** holds the layers that come with ProffieOS, so nothing the program can do is out of reach.
 
@@ -49,7 +67,7 @@ Pick a layer and its card says in a sentence what the layer does. Most cards are
 
 - **What** is the color or pattern the layer paints. You can use a plain color or choose a pattern. A switch, **Changeable on Presets without a rebuild**, makes the color a live setting, and a list lets you pick which one (base color, clash color, lockup color and so on).
 - **Where** is the part of the blade the layer covers: **Whole blade**, **A spot**, **From the hilt** or **From the tip**. A spot has a **Position** (0% is the hilt, 100% the tip) and a **Width**. From the hilt and from the tip have a reach and a **Soft edge**, and Whole blade has a **Strength** (100% is solid).
-- **When** is when the layer shows: **Always**, **On an effect** or **During a lockup**. Choose which effect or lockup, and how the layer **Comes in** and **Goes out**.
+- **When** is when the layer shows: **Always**, **On an effect** or **During a lockup**. Choose which effect or lockup, and how the layer **Comes in** and **Goes out**. Those times are in milliseconds, except in a light for before ignition or after retraction, where each time is a percentage of the font's sound.
 
 Layers built from other templates show their own parts under **What**, **Where**, **When** or **Settings**. A layer Hiltwright has no card for is shown as a tree and kept exactly as written.
 

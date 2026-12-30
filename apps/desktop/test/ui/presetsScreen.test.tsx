@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { STARTER_LOOKS, formatBuiltin, hexToColorWord, starterLookFor, type FirmwareManifest, type PresetBank, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, formatBuiltin, hexToColorWord, parseStyle, starterLookFor, treeToLook, type FirmwareManifest, type PresetBank, type SaberConfigModel } from '@hiltwright/core';
 import type { SaberRecord, SnapshotMeta } from '../../src/shared/api';
 import { Presets } from '../../src/renderer/src/Presets';
 import { presetBase } from '../../src/renderer/src/saberModel';
@@ -566,6 +566,14 @@ describe('Install: a style for each blade', () => {
     const list = await openStyles(s.user, 'Style for blade 2, Crystal chamber');
     expect(within(list).getByRole('option', { name: /^Living crystal/ })).toBeTruthy();
     expect(within(list).queryByRole('option', { name: /^Steady/ })).toBeNull();
+  });
+
+  it('says when the font has no sound for a light the style has, and not when it has one', async () => {
+    const glow = treeToLook({ version: 2, name: 'Glowing', tree: parseStyle('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>,TransitionEffectL<TrConcat<TrInstant,AlphaL<White,Int<20000>>,TrFadeX<WavLen<EFFECT_PREON>>>,EFFECT_PREON>>') }, 'glowing', 'Glowing');
+    const quiet = libFont('Alpha', 'Alpha Font'); const has = libFont('Beta', 'Beta Font'); has.support.effects = [...has.support.effects, 'pre-on'];
+    const s = await setup('install', twoPresets({}, { looks: [glow], presets: [inModel('Alpha', 'Alpha;common', { looks: ['glowing'] }), inModel('Beta', 'Beta;common', { looks: ['glowing'] })], presetsFrom: { name: 'x', at: '2026-11-20T10:00:00.000Z' } }), { looks: [glow], fonts: [quiet, has] });
+    expect(pageText()).toContain('Alpha Font has no preon sound, so the light Glowing has for before ignition does not play.');
+    await s.user.click(options()[1]); expect(pageText()).not.toContain('has no preon sound');
   });
 
   it('stages a starter style for the selected preset\'s blade', async () => {

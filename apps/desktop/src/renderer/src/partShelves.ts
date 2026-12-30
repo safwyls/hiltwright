@@ -1,4 +1,4 @@
-// What the style editor's Add panel offers. Browsing shows one shelf at a time, since 89 parts and the ProffieOS templates
+// What the style editor's Add panel offers. Browsing shows one shelf at a time, since 99 parts and the ProffieOS templates
 // make too long a list to read down. A shelf is sorted under short headings. A search looks through all of it at once.
 
 import { RECIPES, newLayer, parseStyle, partById, partsMeant, type CatEntry, type Node, type StylePart } from '@hiltwright/core';
@@ -31,8 +31,10 @@ export const SHELVES: readonly Shelf[] = [
     ['Calm', 'steady film hum breathe dark_core'], ['More than one colour', 'two_tone three_tone split candy rainbow colour_cycle two_colour_pulse'],
     ['Flowing', 'flow weave ripple rush downhill aurora'], ['Fiery and rough', 'fire embers cracks'],
   ] },
-  { id: 'power', name: 'On & off', about: 'Shows as the blade switches on or off.', parts: [
+  { id: 'power', name: 'On & off', about: 'Shows as the blade switches on or off, or just before and after.', parts: [
     ['Takes the place of the ignition', 'wipe spark_tip from_middle fade stutter'], ['On top of the ignition', 'ignition_flash hot_hilt'],
+    ['Before the blade lights, when the font has a preon sound', 'charge_up hilt_glow drawn_in sputter crackle three_pulses'],
+    ['After the blade goes out, when the font has a postoff sound', 'cooling_hilt dying_embers gun_smoke last_gasp'],
   ] },
   { id: 'templates', name: 'ProffieOS templates', about: 'Every layer that comes with ProffieOS, for when no ready-made part does the job.', parts: [] },
 ];

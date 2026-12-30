@@ -108,6 +108,14 @@ function timeArg(n: number, def: number): (c: Ctx) => number {
   return (c) => { const v = Number(c.args.get(n)); return Number.isFinite(v) && v > 0 ? v : def; };
 }
 
+/** The same time in a style that leaves it to the sound (RetractionTime<0>): as long as the font's sound for `effect`, or a second with no font. */
+function soundTime(n: number, effect: string): (c: Ctx) => number {
+  return (c) => {
+    const v = Number(c.args.get(n)); if (Number.isFinite(v) && v > 0) return v;
+    return (c.effects.filter((e) => e.type === effect).at(-1)?.soundLength ?? OFF_SOUND_SECONDS) * 1000;
+  };
+}
+
 const constInt = (v: number): IntFn => ({ run() {}, get: () => v });
 
 /**
@@ -713,8 +721,35 @@ export function registerStyleSim(lookId: string, make: () => ColorFn): void { CU
 export function unregisterStyleSim(lookId: string): void { CUSTOM_SIMS.delete(lookId); }
 export function canSimulateLook(lookId: string): boolean { return lookId in SIM_LOOKS || CUSTOM_SIMS.has(lookId); }
 
+/** How long a preon or postoff sound is taken to be, in seconds, while no font is playing one. */
+export const OFF_SOUND_SECONDS = 1;
+export type OffEffect = 'EFFECT_PREON' | 'EFFECT_POSTOFF';
+// Kept by the style's own maker: an edited style is registered under the same id with another one.
+const offShows = new WeakMap<() => ColorFn, Record<string, boolean>>();
+/**
+ * Whether a style shows anything on a dark blade when the preon or the postoff sound plays. Asked of a blade, not of the
+ * code: the same second is run twice with the same random numbers, with the effect and without.
+ * `sound`: the seconds that sound lasts. With 0, as ProffieOS gives a font that has none, only a light with a time of
+ * its own shows anything.
+ */
+export function showsWhileOff(lookId: string, effect: OffEffect, sound = OFF_SOUND_SECONDS): boolean {
+  const make = SIM_LOOKS[lookId] ?? CUSTOM_SIMS.get(lookId);
+  if (!make) return false;
+  const known = offShows.get(make) ?? {}; offShows.set(make, known);
+  return known[`${effect} ${sound}`] ??= (() => {
+    const [quiet, asked] = [new BladeSim(lookId, 20), new BladeSim(lookId, 20)];
+    for (const sim of [quiet, asked]) sim.frame(0);
+    asked.doEffect(effect, 0, -1, sound);
+    for (let t = 20; t <= OFF_SOUND_SECONDS * 1000; t += 20) {
+      const [a, b] = [quiet.frame(t), asked.frame(t)];
+      if (a.some((v, i) => Math.abs(v - b[i]) > 0.004)) return true;
+    }
+    return false;
+  })();
+}
+
 /** The simulator's building blocks, for composing styles outside this file (the style editor). Same maths, same names as the firmware. */
-export const prims = { solid, rgbArg, timeArg, constInt, sinF, pulsingF, brownNoise, slowNoise, saw, humpFlicker, bladeAngle, twistAngle, randomF, sparkleF, randomPerLed, swingSpeed, soundCompat, batteryLevel, scale, bump, smoothStep, mix, gradient, rainbow, stripes, styleFire, opaque, alphaL, layers, blastL, simpleClashL, effectL, lockupL, lightningL, loopL, inOutL, hitPos, dim, cracked, rgb8, BLACK, WHITE };
+export const prims = { solid, rgbArg, timeArg, soundTime, constInt, sinF, pulsingF, brownNoise, slowNoise, saw, humpFlicker, bladeAngle, twistAngle, randomF, sparkleF, randomPerLed, swingSpeed, soundCompat, batteryLevel, scale, bump, smoothStep, mix, gradient, rainbow, stripes, styleFire, opaque, alphaL, layers, blastL, simpleClashL, effectL, lockupL, lightningL, loopL, inOutL, hitPos, dim, cracked, rgb8, BLACK, WHITE };
 export type { ColorFn, IntFn, LayerFn, Tr };
 
 /** A deterministic random source, so the same seed and the same calls give the same blade. */

@@ -335,6 +335,21 @@ describe('gestures', () => {
     expect(s.lastSave().gestures?.on).toBeUndefined();
   });
 
+  it('puts each setting with the movement it belongs to, and says what the choice made means', async () => {
+    const s = await setup(rec({}, { gestures: { on: ['swing'] } }));
+    await open(s.user);
+    const line = (name: string) => sw(name).closest('.gline') as HTMLElement;
+    expect(within(line('Swing to turn on')).getByRole('radiogroup', { name: 'How hard to swing' })).toBeTruthy();
+    const push = within(line('Force push any time')); expect(push.getByRole('radiogroup', { name: 'How long to push' })).toBeTruthy();
+    expect(push.getByText(/has to last a moment to count/)).toBeTruthy();
+    await s.user.click(push.getByRole('radio', { name: 'Short' }));
+    expect(push.getByText(/A light shove is enough/)).toBeTruthy();
+    // Both of Twist's switches are on its one line; the words of a line with a single switch press that switch.
+    expect(line('Twist to turn on')).toBe(line('Twist to turn off'));
+    await s.user.click(screen.getByText('Stab')); expect(checked(sw('Stab to turn on'))).toBe(true);
+    await s.user.click(screen.getByText('Twist')); expect(checked(sw('Twist to turn on')) || checked(sw('Twist to turn off'))).toBe(false);
+  });
+
   it('keeps the wiring confirmed', async () => {
     const s = await setup(rec({}, withWiringConfirmation(model({ blades: [MAIN], boardFrom: 'owner' }), true)));
     expect(checked(confirmSwitch())).toBe(true);

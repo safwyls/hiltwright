@@ -6,7 +6,7 @@
 // gets compiled is the same kind of alias either way.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BASES, EFFECTS, TRANSITIONS, aliasFor, checkStyle, defaultStyle, defaultTree, evaluateStyle, inFullColour, isStyleDoc, isTreeDoc, newBlock, offered, parseStyle, printStyle, registerStyleSim, sharedSettings, styleToCpp, styleToLook, withOrigin, styleToSim, treeFromCpp, treeToCpp, treeToLook, treeToSim, type Block, type BlockDef, type Cue, type Knob, type LookDef, type Node, type StyleDoc, type StyleOrigin, type StyleProblem, type TreeDoc } from '@hiltwright/core';
+import { BASES, EFFECTS, POSTOFFS, PREONS, TRANSITIONS, aliasFor, checkStyle, defaultStyle, defaultTree, evaluateStyle, inFullColour, isStyleDoc, isTreeDoc, newBlock, offered, parseStyle, printStyle, registerStyleSim, sharedSettings, styleToCpp, styleToLook, withOrigin, styleToSim, treeFromCpp, treeToCpp, treeToLook, treeToSim, type Block, type BlockDef, type Cue, type Knob, type LookDef, type Node, type StyleDoc, type StyleOrigin, type StyleProblem, type TreeDoc } from '@hiltwright/core';
 import { BladePreview } from './BladePreview';
 import { ColourSwatch } from './ColourSwatch';
 import { useHistory } from './editorHistory';
@@ -296,8 +296,17 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
                   onKind={(k) => update((d) => { d.ignition = newBlock(TRANSITIONS.find((t) => t.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d.ignition.params[key] = v; })} />
                 <BlockCard item="retraction" title="Retraction" hint="How it goes out" def={TRANSITIONS.find((t) => t.kind === doc.retraction.kind) ?? TRANSITIONS[0]} block={doc.retraction} choices={TRANSITIONS}
                   onKind={(k) => update((d) => { d.retraction = newBlock(TRANSITIONS.find((t) => t.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d.retraction.params[key] = v; })} />
+                {/* A style with nothing here has no block for it, so one that was never touched is still the style it was. */}
+                {([['preon', 'Preon', 'before it lights', PREONS], ['postoff', 'Postoff', 'after it goes out', POSTOFFS]] as const).map(([when, title, plain, list]) => {
+                  const def = list.find((b) => b.kind === doc[when]?.kind) ?? list[0];
+                  return <BlockCard key={when} item={when} title={title} plain={plain} hint="" def={def} block={doc[when] ?? { kind: 'none', params: {} }} choices={list}
+                    onKind={(k) => update((d) => { if (k === 'none') delete d[when]; else d[when] = newBlock(list.find((b) => b.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d[when]!.params[key] = v; })} />;
+                })}
               </div>
-              <span className="hint">Ignition and retraction times are live settings on the saber (300 and 500 ms unless you change them on Presets), so they are not set here.</span>
+              {(doc.preon || doc.postoff) && <span className="hint">These play for as long as the font’s {doc.preon && doc.postoff ? 'preon and postoff sounds do' : doc.preon ? 'preon sound does' : 'postoff sound does'}. A font without {doc.preon && doc.postoff ? 'those sounds' : 'that sound'} shows no light there. The preview takes each sound to be one second long.</span>}
+              {doc.postoff
+                ? <span className="hint">A postoff light starts when the font’s retraction sound ends, so the blade goes out for as long as that sound. The ignition time is a live setting on the saber (300 ms unless you change the time on Presets).</span>
+                : <span className="hint">Ignition and retraction times are live settings on the saber (300 and 500 ms unless you change them on Presets), so they are not set here.</span>}
             </>
           )}
 
@@ -341,19 +350,23 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
   );
 }
 
-function BlockCard({ item, title, hint, def, block, choices, index, onKind, onParam, onMove, onRemove, canUp, canDown }: {
+function BlockCard({ item, title, plain, hint, def, block, choices, index, onKind, onParam, onMove, onRemove, canUp, canDown }: {
   /** What the card goes by when the assistant shows it, among the style's layers. */
-  item: string; title: string; hint: string; def: BlockDef; block: Block; choices?: BlockDef[]; index?: number;
+  item: string; title: string;
+  /** What a title in ProffieOS's own word means. The two go on a line above the choice, which has no room for them. */
+  plain?: string; hint: string; def: BlockDef; block: Block; choices?: BlockDef[]; index?: number;
   onKind?: (kind: string) => void; onParam: (key: string, v: number | string) => void; onMove?: (dir: -1 | 1) => void; onRemove?: () => void; canUp?: boolean; canDown?: boolean;
 }) {
+  const full = plain ? `${title} (${plain})` : title;
   return (
     <div className="bcard col" data-item={itemOf('layer', item)} data-name={title} style={{ gap: 10, padding: 12 }}>
       <div className="row" style={{ gap: 10 }}>
         {index != null && <span className="nbox">{index + 1}</span>}
         <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
+          {choices && plain && <span className="small" style={{ marginBottom: 4 }}><b style={{ fontWeight: 600 }}>{title}</b> <span className="dim">({plain})</span></span>}
           {choices ? (
-            <span className="input sans" style={{ height: 32, width: 260, maxWidth: '100%' }}><span className="ellip"><b style={{ fontWeight: 600 }}>{title}:</b> {def.name}</span><span className="caret"><Icon name="down" /></span>
-              <Select value={block.kind} aria-label={title} onChange={(e) => onKind?.(e.target.value)}>{choices.map((c) => <option key={c.kind} value={c.kind}>{c.name}</option>)}</Select></span>
+            <span className="input sans" style={{ height: 32, width: 260, maxWidth: '100%' }}><span className="ellip">{!plain && <><b style={{ fontWeight: 600 }}>{title}:</b> </>}{def.name}</span><span className="caret"><Icon name="down" /></span>
+              <Select value={block.kind} aria-label={full} onChange={(e) => onKind?.(e.target.value)}>{choices.map((c) => <option key={c.kind} value={c.kind}>{c.name}</option>)}</Select></span>
           ) : <b style={{ fontWeight: 600, fontSize: 13.5 }}>{title}</b>}
           <span className="hint">{choices ? def.description : hint}</span>
         </div>

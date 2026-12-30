@@ -3,10 +3,15 @@
 // and falls back to a flat bar in its main colour.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BladeSim, CLASH_G, canSimulateLook, type Cue, type LockupType } from '@hiltwright/core';
+import { BladeSim, CLASH_G, OFF_SOUND_SECONDS, canSimulateLook, showsWhileOff, type Cue, type LockupType, type OffEffect } from '@hiltwright/core';
 import { addPreview, bladeRenderer } from './bladeRender';
 import { BladeBar, Hilt } from './Saber';
 import { MotionPad } from './MotionPad';
+
+/** How long each part of switching on and off is given: the fonts' sounds, which the preview has none of, stand at a second. */
+const SOUND_MS = OFF_SOUND_SECONDS * 1000;
+/** Dark for long enough to tell the blade is out, before a preon that is being shown off. */
+const DARK_MS = 900;
 
 export const canSimulate = (lookId: string | null | undefined): lookId is string => !!lookId && canSimulateLook(lookId);
 
@@ -38,6 +43,7 @@ export function BladePreview({ lookId, args, fallbackColor = '#3d7bff', leds = 1
   const [swing, setSwing] = useState(0);
   const [tilt, setTilt] = useState(0);
   const [twist, setTwist] = useState(0);
+  const [preon, setPreon] = useState(false); // still dark, and about to light
   const [broken, setBroken] = useState(bladeRenderer.unavailable);
   const ok = canSimulate(lookId) && !broken;
   const n = dot ? 1 : leds;
@@ -49,13 +55,30 @@ export function BladePreview({ lookId, args, fallbackColor = '#3d7bff', leds = 1
   const state = useRef({ on, lockup, swing, tilt, twist, args });
   state.current = { on, lockup, swing, tilt, twist, args };
   const lastLook = useRef(lookId);
+  // What switching on or off still has to do: light the blade after its preon, or play the postoff once it is out.
+  const next = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const drop = () => { if (next.current) clearTimeout(next.current); next.current = null; setPreon(false); };
+  const after = (ms: number, then: () => void) => { drop(); next.current = setTimeout(() => { next.current = null; then(); }, ms); };
+  const plays = (effect: OffEffect) => !!lookId && showsWhileOff(lookId, effect);
+  const raiseOff = (effect: OffEffect) => simRef.current?.doEffect(effect, 0, -1, OFF_SOUND_SECONDS);
+  useEffect(() => () => { if (next.current) clearTimeout(next.current); }, []);
+  /** As the prop's On() does with a font that has a preon sound: the light for it first, and the blade when that ends. */
+  const ignite = () => {
+    if (!plays('EFFECT_PREON')) { drop(); setOn(true); return; }
+    raiseOff('EFFECT_PREON'); after(SOUND_MS, () => { setPreon(false); setOn(true); }); setPreon(true);
+  };
+  const retract = (then?: () => void) => {
+    drop(); setOn(false);
+    if (plays('EFFECT_POSTOFF')) after(SOUND_MS, () => { raiseOff('EFFECT_POSTOFF'); if (then) after(SOUND_MS + DARK_MS / 2, then); }); else if (then) after(SOUND_MS, then);
+  };
+  const press = () => { ownLockup.current = null; setLockup(null); if (on) retract(); else if (preon) drop(); else ignite(); };
   useEffect(() => {
     if (!ok || !lookId) { simRef.current = null; return; }
     const sim = new BladeSim(lookId, n, 1 + Math.floor(Math.random() * 1e6));
     if (lastLook.current !== lookId) {
       // Another look altogether: start from a lit, still blade.
       lastLook.current = lookId;
-      sim.setOn(true);
+      drop(); sim.setOn(true);
       setOn(true); setLockup(null); setSwing(0); setTilt(0); setTwist(0);
     } else {
       const s = state.current;
@@ -106,7 +129,13 @@ export function BladePreview({ lookId, args, fallbackColor = '#3d7bff', leds = 1
     const sim = simRef.current;
     if (!cue || !sim || cue.n === seenCue.current) return;
     seenCue.current = cue.n;
-    if (!sim.isOn) setOn(true);
+    if (cue.effect === 'EFFECT_PREON' || cue.effect === 'EFFECT_POSTOFF') {
+      // These show on a dark blade: the blade goes out first, and is lit again at the end.
+      if (cue.effect === 'EFFECT_POSTOFF') { if (sim.isOn) retract(() => setOn(true)); else raiseOff('EFFECT_POSTOFF'); }
+      else if (sim.isOn) { drop(); setOn(false); after(DARK_MS, ignite); } else ignite();
+      return;
+    }
+    if (!sim.isOn) { drop(); setOn(true); }
     if (cue.pose?.tilt != null) setTilt(Math.max(-90, Math.min(90, Math.round(cue.pose.tilt))));
     if (cue.pose?.swing != null) setSwing(Math.max(0, Math.min(600, Math.round(cue.pose.swing))));
     if (cue.pose?.twist != null) setTwist(Math.max(-180, Math.min(180, Math.round(cue.pose.twist))));
@@ -151,7 +180,7 @@ export function BladePreview({ lookId, args, fallbackColor = '#3d7bff', leds = 1
       </div>
       {controls === 'compact' && (
         <div className="row wrap" style={{ gap: 6 }}>
-          <button type="button" className="chip" onClick={() => { setOn(!on); ownLockup.current = null; setLockup(null); }}>{on ? 'Retract' : 'Ignite'}</button>
+          <button type="button" className="chip" onClick={press}>{on ? 'Retract' : preon ? 'Cancel preon' : 'Ignite'}</button>
           <button type="button" className="chip" disabled={!on} onClick={() => hit('clash')}>Clash</button>
           <button type="button" className="chip" disabled={!on} onClick={() => hit('blast')}>Blast</button>
           {!dot && hold('normal', 'Lockup')}
@@ -161,7 +190,7 @@ export function BladePreview({ lookId, args, fallbackColor = '#3d7bff', leds = 1
       {controls === true && (
         <div className="col" style={{ gap: 8 }}>
           <div className="row wrap" style={{ gap: 6 }}>
-            <button type="button" className="btn sm" onClick={() => { setOn(!on); ownLockup.current = null; setLockup(null); }}><span className="b"><span className="i">{on ? 'Retract' : 'Ignite'}</span></span></button>
+            <button type="button" className="btn sm" title={preon ? 'The preon is playing; pressing again cancels it, as on the saber' : undefined} onClick={press}><span className="b"><span className="i">{on ? 'Retract' : preon ? 'Cancel preon' : 'Ignite'}</span></span></button>
             <button type="button" className="chip" disabled={!on} onClick={() => hit('clash')}>Clash</button>
             <button type="button" className="chip" disabled={!on} onClick={() => hit('blast')}>Blast</button>
             {!dot && <button type="button" className="chip" disabled={!on} onClick={() => hit('stab')}>Stab</button>}

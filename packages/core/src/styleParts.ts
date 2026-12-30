@@ -8,14 +8,14 @@
 
 import { crackedCpp } from './cracks';
 import { argInfo } from './looks';
-import { colourHex } from './layerCard';
+import { colourHex, trNode, trView } from './layerCard';
 import { hasSpeed, setSpeed, type Follows } from './layerSpeed';
-import { fixedNumber, parseStyle, printStyle, type Node } from './styleTree';
+import { CATALOGUE, cloneNode, fixedNumber, parseStyle, printStyle, type Node } from './styleTree';
 import { reachOf, tipGlowCpp } from './tipGlow';
 import { BULB_GOLD, bulbsCpp, ornamentsCpp, type Led } from './trimmedTree';
 
 /** Where a part goes in the stack, from the bottom up, which is also when it shows. */
-export type PartGroup = 'base' | 'pattern' | 'place' | 'swing' | 'angle' | 'hit' | 'hold' | 'power';
+export type PartGroup = 'base' | 'pattern' | 'place' | 'swing' | 'angle' | 'hit' | 'hold' | 'power' | 'preon' | 'postoff';
 
 export const PART_GROUPS: Record<PartGroup, { name: string; about: string }> = {
   base: { name: 'The blade itself', about: 'the blade at rest: exactly one, under everything else' },
@@ -26,11 +26,13 @@ export const PART_GROUPS: Record<PartGroup, { name: string; about: string }> = {
   hit: { name: 'When something happens', about: 'a clash, a blaster shot, a stab or a Force push' },
   hold: { name: 'While you hold it', about: 'a lockup, a drag, a melt or a lightning block' },
   power: { name: 'Switching on and off', about: 'ignition and retraction' },
+  preon: { name: 'Before it lights', about: 'plays with the font\'s preon sound, just before the blade lights. A font without that sound shows none of it' },
+  postoff: { name: 'After it goes out', about: 'plays with the font\'s postoff sound, once the blade is out. A font without that sound shows none of it' },
 };
 const RANK = Object.keys(PART_GROUPS) as PartGroup[];
 
 /** What a part answers, where a style has one answer as a rule: adding another can take the first one's place. */
-export type PartEvent = 'clash' | 'blast' | 'stab' | 'force' | 'lockup' | 'drag' | 'melt' | 'lightning' | 'ignition';
+export type PartEvent = 'clash' | 'blast' | 'stab' | 'force' | 'lockup' | 'drag' | 'melt' | 'lightning' | 'ignition' | 'preon' | 'postoff';
 
 /** What can be turned on a part. All but `at` are percentages of how the part comes, so 100 leaves it as it is. */
 export type Dial = 'pace' | 'size' | 'strength' | 'at';
@@ -86,6 +88,16 @@ const blade = (led: Led): PartColour => ({ ...BLADE, led });
 const second = (what: string, led: Led): PartColour => ({ what, led, setting: 'ALT_COLOR_ARG' });
 const WHITE: Led = [255, 255, 255];
 const AMBER: Led = [255, 90, 0];
+const CHARGE: PartColour = { what: 'the light', led: [140, 200, 255], setting: 'PREON_COLOR_ARG' };
+const after = (what: string, led: Led): PartColour => ({ what, led, setting: 'POSTOFF_COLOR_ARG' });
+/**
+ * A share of the font's preon or postoff sound, as a time. Everything in those layers is timed by it, so the light is over
+ * when the sound is, and a font that has no such sound (a length of 0) leaves no flicker behind.
+ */
+const ofPreon = (share: number) => `Mult<WavLen<EFFECT_PREON>, Int<${Math.round(share * FULL)}>>`;
+const ofPostoff = (share: number) => `Mult<WavLen<EFFECT_POSTOFF>, Int<${Math.round(share * FULL)}>>`;
+/** A glow at the hilt end, reaching about this far up the blade. */
+const hiltGlow = (c: string, reach: number, d: Dials) => `AlphaL<${c}, SmoothStep<Int<${clamp(by(reach, d.size), 1000, 32000)}>, Int<-7000>>>`;
 
 export const STYLE_PARTS: readonly StylePart[] = [
   // ---------------- the blade itself ----------------
@@ -550,7 +562,61 @@ export const STYLE_PARTS: readonly StylePart[] = [
   {
     id: 'hot_hilt', name: 'Hot hilt', group: 'power', kb: 0.4, colours: [{ what: 'the glow', led: AMBER }], dials: ['pace', 'size'],
     description: 'On ignition the hilt end glows hot and cools over two seconds. Goes with any ignition.', words: 'power up emitter burst heat cool exhaust ignite base',
-    code: ([c], d) => `TransitionEffectL<TrConcat<TrInstant, AlphaL<${c}, SmoothStep<Int<${clamp(by(7000, d.size), 1000, 32000)}>, Int<-7000>>>, TrFade<${ms(2000, d)}>>, EFFECT_IGNITION>`,
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrInstant, ${hiltGlow(c, 7000, d)}, TrFade<${ms(2000, d)}>>, EFFECT_IGNITION>`,
+  },
+
+  // ---------------- before it lights ----------------
+  {
+    id: 'charge_up', name: 'Charge up', group: 'preon', kb: 0.7, answers: 'preon', colours: [CHARGE], dials: ['strength'],
+    description: 'Light creeps up the whole blade, snaps back into the hilt, and then the blade lights.', words: 'charging power up energy build building wind winding windup fill filling capacitor preon pre-on before lights ignites ignition',
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrWipeX<${ofPreon(0.85)}>, AlphaL<${c}, Int<${strong(FULL, d)}>>, TrWipeInX<${ofPreon(0.15)}>>, EFFECT_PREON>`,
+  },
+  {
+    id: 'hilt_glow', name: 'Hilt glow', group: 'preon', kb: 0.7, answers: 'preon', colours: [CHARGE], dials: ['size'],
+    description: 'The hilt end warms up slowly until the blade lights.', words: 'warm warming heat ember emitter crystal kyber waking wake idle calm preon pre-on before lights ignites ignition',
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrFadeX<${ofPreon(0.9)}>, ${hiltGlow(c, 6000, d)}, TrFadeX<${ofPreon(0.1)}>>, EFFECT_PREON>`,
+  },
+  {
+    id: 'drawn_in', name: 'Drawn in', group: 'preon', kb: 1.2, answers: 'preon', colours: [CHARGE], dials: ['pace', 'size'],
+    description: 'Streaks race from the tip down into the hilt, as if the saber were pulling power in.', words: 'gather gathering suck sucked inward absorb collect force converge streaks implode preon pre-on before lights ignites ignition',
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrFadeX<${ofPreon(0.2)}>, AlphaL<${c}, LayerFunctions<${([[90, 4200], [130, 3000], [170, 2400]] as const).map(([rpm, w]) => `Bump<Saw<Int<${clamp(by(rpm, d.pace), 1, 900)}>, Int<34000>, Int<-1500>>, Int<${wide(w, d)}>>`).join(', ')}>>, TrDelayX<${ofPreon(0.8)}>>, EFFECT_PREON>`,
+  },
+  {
+    id: 'sputter', name: 'Sputter', group: 'preon', kb: 0.6, answers: 'preon', colours: [{ ...CHARGE, led: AMBER }], dials: ['pace', 'size'],
+    description: 'Short tongues of light spit out of the hilt, like an engine that will not catch, until the blade does.', words: 'broken faulty cough coughing choke old rusty damaged unstable kylo engine start starting misfire preon pre-on before lights ignites ignition', with: ['stutter', 'cracks'],
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrInstant, AlphaL<${c}, SmoothStep<Scale<SlowNoise<Int<${clamp(by(9000, d.pace), 50, 20000)}>>, Int<-9000>, Int<${wide(15000, d)}>>, Int<-3000>>>, TrDelayX<${ofPreon(1)}>>, EFFECT_PREON>`,
+  },
+  {
+    id: 'crackle', name: 'Crackle', group: 'preon', kb: 0.7, answers: 'preon', colours: [CHARGE], dials: ['pace', 'size'],
+    description: 'Bright arcs jump about the dark blade until it lights.', words: 'electricity electric static sparks sparking lightning tesla zap arc arcing dark preon pre-on before lights ignites ignition', with: ['arcs'],
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrInstant, AlphaL<${c}, Mult<Bump<RandomF, Int<${wide(5000, d)}>>, IsLessThan<Int<14000>, SlowNoise<Int<${clamp(by(6000, d.pace), 50, 20000)}>>>>>, TrDelayX<${ofPreon(1)}>>, EFFECT_PREON>`,
+  },
+  {
+    id: 'three_pulses', name: 'Three pulses', group: 'preon', kb: 1.3, answers: 'preon', colours: [CHARGE], dials: ['strength'],
+    description: 'The whole blade swells three times, brighter each time, and lights on the last.', words: 'countdown count heartbeat beat throb pulse build 3 2 1 ready preon pre-on before lights ignites ignition',
+    code: ([c], d) => { const lit = (v: number) => `AlphaL<${c}, Int<${strong(v, d)}>>`; const go = (s: number) => `TrFadeX<${ofPreon(s)}>`; return `TransitionEffectL<TrConcat<${go(0.15)}, ${lit(8000)}, ${go(0.15)}, ${NOTHING}, ${go(0.15)}, ${lit(18000)}, ${go(0.15)}, ${NOTHING}, ${go(0.3)}, ${lit(FULL)}, ${go(0.1)}>, EFFECT_PREON>`; },
+  },
+
+  // ---------------- after it goes out ----------------
+  {
+    id: 'cooling_hilt', name: 'Cooling hilt', group: 'postoff', kb: 0.7, answers: 'postoff', colours: [after('the glow', AMBER)], dials: ['size'],
+    description: 'The hilt end is left glowing hot and cools to dark.', words: 'cool down cooldown heat metal molten emitter fade fading warm postoff post-off after off',
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrFadeX<${ofPostoff(0.08)}>, ${hiltGlow(c, 6000, d)}, TrFadeX<${ofPostoff(0.92)}>>, EFFECT_POSTOFF>`,
+  },
+  {
+    id: 'dying_embers', name: 'Dying embers', group: 'postoff', kb: 0.6, answers: 'postoff', colours: [after('the embers', AMBER)], dials: ['strength'],
+    description: 'Embers glint along the dark blade, fewer and fainter until none are left.', words: 'ember fire campfire ash ashes sparks cinders burnt out glitter twinkle postoff post-off after off', with: ['fire', 'embers'],
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrInstant, AlphaL<${c}, SparkleF<600, ${clamp(by(2600, d.strength), 200, 6000)}>>, TrFadeX<${ofPostoff(1)}>>, EFFECT_POSTOFF>`,
+  },
+  {
+    id: 'gun_smoke', name: 'Gun smoke', group: 'postoff', kb: 1, answers: 'postoff', colours: [after('the smoke', [60, 66, 74])], dials: ['pace', 'size'],
+    description: 'Faint wisps drift up the dark blade and thin out.', words: 'steam vapour vapor mist fog haze wisp drifting smoking barrel postoff post-off after off',
+    code: ([c], d) => `TransitionEffectL<TrConcat<TrFadeX<${ofPostoff(0.15)}>, AlphaL<${c}, LayerFunctions<${([[38, 13000], [27, 9000]] as const).map(([rpm, w]) => `Bump<Saw<Int<${clamp(by(rpm, d.pace), 1, 900)}>, Int<-3000>, Int<36000>>, Int<${wide(w, d)}>>`).join(', ')}>>, TrFadeX<${ofPostoff(0.85)}>>, EFFECT_POSTOFF>`,
+  },
+  {
+    id: 'last_gasp', name: 'Last gasp', group: 'postoff', kb: 1.3, answers: 'postoff', colours: [after('the light', AMBER)], dials: ['size'],
+    description: 'The blade tries to come back three times, shorter each time, and gives up.', words: 'dying die sputter sputtering broken faulty unstable flicker relight gasp breath postoff post-off after off', with: ['stutter', 'sputter'],
+    code: ([c], d) => { const wait = (s: number) => `TrDelayX<${ofPostoff(s)}>`; const out = `TrFadeX<${ofPostoff(0.16)}>`; return `TransitionEffectL<TrConcat<${wait(0.1)}, ${hiltGlow(c, 18000, d)}, ${out}, ${NOTHING}, ${wait(0.18)}, ${hiltGlow(c, 11000, d)}, ${out}, ${NOTHING}, ${wait(0.24)}, ${hiltGlow(c, 5000, d)}, ${out}>, EFFECT_POSTOFF>`; },
   },
 ];
 
@@ -683,8 +749,11 @@ function readPicks(picks: readonly PartPick[]): Picked[] | { error: string } {
 
 /** The order that works, whatever order they were picked in: within a group, the picker's own. */
 const inOrder = (parts: readonly Picked[]): Picked[] => parts.map((p, i) => ({ p, i })).sort((a, b) => place(a.p.part) - place(b.p.part) || a.i - b.i).map(({ p }) => p);
-/** The ignition itself is last of all: it hides whatever is under it while the blade is off. */
-const place = (p: StylePart) => (p.answers === 'ignition' ? RANK.length : RANK.indexOf(p.group));
+/** What a layer has to answer to be seen on a blade that is off: these go above the ignition, which hides whatever is under it then. */
+const WHILE_OFF: readonly (PartEvent | null)[] = ['preon', 'postoff'];
+const showsOff = (answers: PartEvent | null | undefined) => WHILE_OFF.includes(answers ?? null);
+/** The ignition goes over everything that shows on a lit blade, and under what shows on a dark one. */
+const place = (p: StylePart) => (showsOff(p.answers) ? RANK.length + RANK.indexOf(p.group) : p.answers === 'ignition' ? RANK.length : RANK.indexOf(p.group));
 
 /** Dials that were turned on a part that has none of the kind: said, since nothing came of it. */
 const lost = (parts: readonly Picked[]): string[] => parts.flatMap(({ part, pick }) => {
@@ -711,11 +780,14 @@ export function stackParts(picks: readonly PartPick[], bare = false): PartStack 
   }
   if (!chosen.some((p) => p.part.answers === 'ignition')) add('wipe');
   const stack = inOrder(chosen); const used = new Settings();
-  return { tree: { name: 'Layers', args: stack.map((p) => layerOf(p.part, p.pick, used)) }, labels: stack.map(labelOf), kb: sumKb(stack.map((p) => p.part)), notes };
+  const tree: Node = { name: 'Layers', args: stack.map((p) => layerOf(p.part, p.pick, used)) };
+  const ahead = retractsAhead(tree);
+  if (ahead) { tree.args[ahead.at] = retractWithSound(tree.args[ahead.at]); notes.push('The blade goes out for as long as the font\'s retraction sound, so the light after it follows straight on.'); }
+  return { tree, labels: stack.map(labelOf), kb: sumKb(stack.map((p) => p.part)), notes };
 }
 
 const LOCKUPS: Record<string, PartEvent> = { LOCKUP_NORMAL: 'lockup', LOCKUP_DRAG: 'drag', LOCKUP_MELT: 'melt', LOCKUP_LIGHTNING_BLOCK: 'lightning' };
-const EFFECTS_OF: Record<string, PartEvent> = { EFFECT_CLASH: 'clash', EFFECT_BLAST: 'blast', EFFECT_STAB: 'stab', EFFECT_FORCE: 'force' };
+const EFFECTS_OF: Record<string, PartEvent> = { EFFECT_CLASH: 'clash', EFFECT_BLAST: 'blast', EFFECT_STAB: 'stab', EFFECT_FORCE: 'force', EFFECT_PREON: 'preon', EFFECT_POSTOFF: 'postoff' };
 /** Templates that answer one thing without naming it. */
 const BY_NAME: readonly [RegExp, PartEvent][] = [[/^InOut(Tr|Helper)/, 'ignition'], [/^ResponsiveLockupL$|^LockupL?$/, 'lockup'], [/^ResponsiveDragL$/, 'drag'], [/^ResponsiveMeltL$/, 'melt'], [/^ResponsiveLightningBlockL$/, 'lightning'], [/^ResponsiveStabL$/, 'stab'], [/^(ResponsiveClashL|SimpleClashL?|LocalizedClashL?)$/, 'clash'], [/^(BlastL?|ResponsiveBlast(Wave|Fade)?L)$/, 'blast']];
 
@@ -733,9 +805,50 @@ export function layerAnswers(n: Node): PartEvent | null {
   return BY_NAME.find(([r]) => r.test(n.name))?.[1] ?? null;
 }
 
+/** Where the layer is that switches the blade on and off, or -1. Of two, the upper one decides what is seen. */
+export const ignitionAt = (tree: Node): number => (tree.name === 'Layers' ? tree.args.reduce((at, l, i) => (i > 0 && layerAnswers(l) === 'ignition' ? i : at), -1) : -1);
+
+/**
+ * The layers for before ignition or after retraction that sit under the ignition, by their place in the stack. The blade is
+ * off when they play, and the ignition paints an off blade black, so nobody would ever see them.
+ */
+export function hiddenByIgnition(tree: Node): { at: number; answers: 'preon' | 'postoff' }[] {
+  const lit = ignitionAt(tree);
+  return lit < 0 ? [] : tree.args.slice(0, lit).flatMap((l, at) => { const a = at ? layerAnswers(l) : null; return a === 'preon' || a === 'postoff' ? [{ at, answers: a }] : []; });
+}
+
+/** The set times in the layer that switches the blade off, in ms. A RetractionTime of 0 is as long as the sound. */
+const retractionTimes = (ignition: Node): number[] => {
+  const named = (function find(n: Node): number[] { return n.name === 'RetractionTime' ? [n.args[0] ? fixedNumber(n.args[0]) ?? 0 : 0] : n.args.flatMap(find); })(ignition);
+  if (named.length) return named;
+  const out = ignition.name === 'InOutTrL' ? trView(ignition.args[1]) : null;
+  return out?.ms && CATALOGUE[out.base + 'X'] ? [out.ms] : [];
+};
+
+/**
+ * A style whose blade is out before its light for after retraction can start: where its ignition is, and the ms the blade
+ * takes to go out. ProffieOS raises EFFECT_POSTOFF when the font's retraction sound ends, often a second or more after
+ * the saber is switched off, and the blade is dark in between. Null when there is nothing to put right.
+ */
+export function retractsAhead(tree: Node): { at: number; ms: number } | null {
+  const at = ignitionAt(tree);
+  if (at < 0 || !tree.args.some((l, i) => i > at && layerAnswers(l) === 'postoff')) return null;
+  const ms = Math.max(0, ...retractionTimes(tree.args[at]));
+  return ms > 0 ? { at, ms } : null;
+}
+
+/** The layer that switches the blade on and off, going out for as long as the font's retraction sound. */
+export function retractWithSound(ignition: Node): Node {
+  const swap = (n: Node): Node => (n.name === 'RetractionTime' ? { name: n.name, args: [{ name: '0', args: [] }] } : { ...n, args: n.args.map(swap) });
+  const swapped = swap(ignition); const out = ignition.name === 'InOutTrL' ? trView(ignition.args[1]) : null;
+  if (!out?.ms || out.live || !retractionTimes(ignition).length) return swapped;
+  return { ...swapped, args: swapped.args.map((a, i) => (i === 1 ? trNode({ ...out, live: 'retraction', ms: 0 }, { ...out, live: 'retraction' }) : cloneNode(a))) };
+}
+
 /**
  * Parts put on a style that is there already, ours or anyone's. A base or an ignition takes the old one's place, and the
- * rest go in as layers: under whatever answers a hit or a hold, or on top when they do that themselves. `replace`: take
+ * rest go in as layers: under whatever answers a hit or a hold, or on top when they do that themselves, and over the
+ * ignition when they show on a blade that is off. `replace`: take
  * out the layers that answer what a new part answers. A part with `insteadOf` goes where that layer was.
  */
 export function addParts(tree: Node, labels: readonly (string | null)[], picks: readonly PartPick[], replace = false): (Omit<PartStack, 'labels'> & { labels: (string | null)[] }) | { error: string } {
@@ -744,13 +857,14 @@ export function addParts(tree: Node, labels: readonly (string | null)[], picks: 
   let layers = from.map((node, i) => ({ node, label: tree.name === 'Layers' ? labels[i] ?? null : null, answers: i ? layerAnswers(node) : null }));
   const notes = lost(read); const stack = inOrder(read);
   // Whatever a part takes the place of is emptied first, and so gives its live settings back for the part to use.
-  const spots = new Map<Picked, (typeof layers)[number]>();
+  const spots = new Map<Picked, (typeof layers)[number]>(); const switchAt = ignitionAt({ name: 'Layers', args: from });
   for (const p of stack) {
     const n = p.pick.insteadOf; if (n === null || n === undefined || p.part.answers === 'ignition') continue;
     const old = layers[n];
     if (!old) return { error: `There is no layer ${n}: the style has ${layers.length}, numbered from 0.` };
     if ((n === 0) !== (p.part.group === 'base')) return { error: n === 0 ? `Layer 0 is the base, and ${p.part.name} is not a base.` : `${p.part.name} is a base, and takes the place of layer 0 only.` };
     if (old.answers === 'ignition') return { error: `Layer ${n} switches the blade on and off. Only another ignition can take its place.` };
+    if (n && switchAt > 0 && n > switchAt !== showsOff(p.part.answers)) return { error: showsOff(p.part.answers) ? `${p.part.name} shows while the blade is off, and layer ${n} is under the ignition, which hides it then. Leave out instead_of: it goes above the ignition.` : `Layer ${n} is above the ignition, for a blade that is off. ${p.part.name} belongs under it, so leave out instead_of.` };
     if ([...spots.values()].includes(old)) return { error: `Two parts cannot both take the place of layer ${n}.` };
     if (n) { notes.push(`${p.part.name} took the place of layer ${n}, ${old.label ?? old.node.name}.`); old.node = { name: 'Black', args: [] }; old.answers = null; spots.set(p, old); }
   }
@@ -763,13 +877,17 @@ export function addParts(tree: Node, labels: readonly (string | null)[], picks: 
   // What is replaced gives its settings back, so the new base gets the setting that the old one had.
   const base = stack.find((p) => p.part.group === 'base'); const way = stack.find((p) => p.part.answers === 'ignition');
   if (base) { layers[0] = { node: { name: 'Black', args: [] }, label: null, answers: null }; notes.push('The base was replaced.'); }
+  // The new ignition goes where the old one was, or under the first layer that has to stay above it.
+  const lit = layers.findIndex((l, i) => i > 0 && l.answers === 'ignition'); const off = layers.findIndex((l, i) => i > 0 && showsOff(l.answers));
+  const wayAt = lit >= 0 ? layers[lit + 1] : layers[off];
   if (way) layers = layers.filter((l) => l.answers !== 'ignition');
   const used = new Settings(layers.map((l) => l.node));
   for (const p of stack) {
     const made = { node: layerOf(p.part, p.pick, used), label: labelOf(p), answers: p.part.answers ?? null };
     if (p === base) { layers[0] = made; continue; }
-    if (p === way) { layers.push(made); continue; }
+    if (p === way) { const next = wayAt ? layers.indexOf(wayAt) : -1; layers.splice(next < 0 ? layers.length : next, 0, made); continue; }
     const spot = spots.get(p); if (spot) { layers[layers.indexOf(spot)] = made; continue; }
+    if (showsOff(p.part.answers)) { layers.push(made); continue; }
     const last = layers.findIndex((l, i) => i > 0 && l.answers === 'ignition'); const end = last < 0 ? layers.length : last;
     const quiet = RANK.indexOf(p.part.group) < RANK.indexOf('hit');
     const first = quiet ? layers.findIndex((l, i) => i > 0 && l.answers !== null) : -1;

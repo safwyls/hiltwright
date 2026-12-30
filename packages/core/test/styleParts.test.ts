@@ -8,19 +8,23 @@ import { colourHex } from '../src/layerCard';
 import { checkStyle } from '../src/styleCheck';
 import { LIBRARY_LOOKS } from '../src/lookLibrary';
 import { libraryTree } from '../src/styleLibrary';
-import { DIAL_RANGE, PART_GROUPS, STYLE_PARTS, addParts, layerAnswers, partById, partCanFollow, partLayer, partNamed, settingName, stackParts, type Dial, type PartGroup, type PartPick, type PartStack, type StylePart } from '../src/styleParts';
+import { DIAL_RANGE, PART_GROUPS, STYLE_PARTS, addParts, hiddenByIgnition, ignitionAt, layerAnswers, partById, partCanFollow, partLayer, partNamed, retractWithSound, retractsAhead, settingName, stackParts, type Dial, type PartGroup, type PartPick, type PartStack, type StylePart } from '../src/styleParts';
+import { TR_CHOICES } from '../src/layerCard';
+import { BladeSim, registerStyleSim, showsWhileOff, unregisterStyleSim, type OffEffect } from '../src/sim';
 import { evaluateStyle, fixedNumber, parseStyle, printStyle, type Node } from '../src/styleTree';
 
 const BLUE = parseStyle('RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>');
 const WIPE = parseStyle('InOutTrL<TrWipe<300>,TrWipeIn<500>>');
+/** It plays while the blade is off, so it goes over the ignition. */
+const offPart = (p: StylePart) => p.group === 'preon' || p.group === 'postoff';
 /** One part on a plain blue blade. */
 const alone = (p: StylePart, pick: Omit<PartPick, 'part'> = {}): Node => {
   const layer = partLayer(p, BLUE, pick);
-  return { name: 'Layers', args: p.group === 'base' ? [layer, WIPE] : p.answers === 'ignition' ? [BLUE, layer] : [BLUE, layer, WIPE] };
+  return { name: 'Layers', args: p.group === 'base' ? [layer, WIPE] : p.answers === 'ignition' ? [BLUE, layer] : offPart(p) ? [BLUE, WIPE, layer] : [BLUE, layer, WIPE] };
 };
 const PLAIN: Node = { name: 'Layers', args: [BLUE, WIPE] };
 const draw = (tree: Node, scene: SceneName, pixels = 60) => drawBlade(evaluateStyle(tree).make, scene, pixels);
-const sceneOf = (p: StylePart): SceneName => (p.answers === 'force' ? 'force' : ({ base: 'idle', pattern: 'idle', place: 'idle', swing: 'swing', angle: 'tilt', hit: 'hits', hold: 'holds', power: 'power' } as const)[p.group]);
+const sceneOf = (p: StylePart): SceneName => (p.answers === 'force' ? 'force' : ({ base: 'idle', pattern: 'idle', place: 'idle', swing: 'swing', angle: 'tilt', hit: 'hits', hold: 'holds', power: 'power', preon: 'preon', postoff: 'preon' } as const)[p.group]);
 /** The share of a run's picture that differs from a plain blue blade's. */
 const differs = (tree: Node, scene: SceneName): number => {
   const a = draw(tree, scene).picture.rgb; const b = draw(PLAIN, scene).picture.rgb; let n = 0;
@@ -63,7 +67,7 @@ describe('every part', () => {
         expect(checkStyle(tree).map((x) => x.text), `${p.id} ${JSON.stringify(pick)}`).toEqual([]);
         const { report } = evaluateStyle(tree);
         expect(report.unsupported, p.id).toEqual([]);
-        expect(report.approximate.filter((a) => a !== 'SoundLevel'), p.id).toEqual([]);
+        expect(report.approximate.filter((a) => a !== 'SoundLevel' && !(offPart(p) && a === 'WavLen')), p.id).toEqual([]);
         const run = draw(tree, sceneOf(p), pick === most ? 144 : 20);
         expect(run.dark, p.id).toBe(false); expect(run.stoppedAt, p.id).toBeNull();
       }
@@ -78,7 +82,7 @@ describe('every part', () => {
 
   it('leaves a blade alone that is held still, unless it is a part that always shows', () => {
     // Force and the two ignition extras are quiet at rest too, once the blade has been on for a while.
-    for (const p of STYLE_PARTS) if ((['swing', 'hit', 'hold'] as PartGroup[]).includes(p.group)) expect(differs(alone(p), 'idle'), p.id).toBe(0);
+    for (const p of STYLE_PARTS) if ((['swing', 'hit', 'hold', 'preon', 'postoff'] as PartGroup[]).includes(p.group)) expect(differs(alone(p), 'idle'), p.id).toBe(0);
   }, 60_000);
 
   it('uses every colour it asks for, and every dial it offers and no other', () => {
@@ -95,6 +99,102 @@ describe('every part', () => {
   it('is known by its id or its name, however that is written', () => {
     expect(partNamed('knight rider')).toBeNull();
     for (const said of ['gold_bulbs', 'Warm bulbs', 'warm-bulbs', 'WARM BULBS']) expect(partNamed(said)?.id, said).toBe('gold_bulbs');
+  });
+});
+
+describe('a part for a dark blade', () => {
+  const off = STYLE_PARTS.filter(offPart);
+  /** The columns of the preon scene, 10 ms each, in which a part changes anything. */
+  const shows = (p: StylePart): number[] => {
+    const a = draw(alone(p), 'preon').picture; const b = draw(PLAIN, 'preon').picture; const cols = new Set<number>();
+    for (let i = 0; i < a.rgb.length; i += 3) if (Math.abs(a.rgb[i] - b.rgb[i]) + Math.abs(a.rgb[i + 1] - b.rgb[i + 1]) + Math.abs(a.rgb[i + 2] - b.rgb[i + 2]) > 24) cols.add(Math.floor(((i / 3) % a.width) / 2));
+    return [...cols].sort((x, y) => x - y);
+  };
+
+  it('is over when the font\'s sound is, and leaves the lit blade alone', () => {
+    for (const p of off) {
+      const cols = shows(p); const [from, to] = p.group === 'preon' ? [20, 120] : [320, 420];
+      expect(cols[0], p.id).toBeGreaterThanOrEqual(from); expect(cols.at(-1), p.id).toBeLessThanOrEqual(to + 2);
+      // Enough of the sound has light in it to be seen.
+      expect(cols.length, p.id).toBeGreaterThan(40);
+    }
+  }, 60_000);
+
+  it('lasts as long as the sound whatever its length, and is skipped when the font has none', () => {
+    for (const p of off) {
+      const effect = `EFFECT_${p.group.toUpperCase()}` as OffEffect; const id = `sound_length_${p.id}`;
+      registerStyleSim(id, evaluateStyle(alone(p)).make);
+      // ProffieOS raises EFFECT_PREON for a font with no preon sound too, with a length of nothing.
+      expect(showsWhileOff(id, effect), p.id).toBe(true); expect(showsWhileOff(id, effect, 0), p.id).toBe(false);
+      for (const seconds of [0.4, 2.5]) {
+        const [quiet, asked] = [new BladeSim(id, 30, 3), new BladeSim(id, 30, 3)]; for (const s of [quiet, asked]) s.frame(0);
+        asked.doEffect(effect, 0, -1, seconds); let last = 0;
+        for (let t = 10; t <= seconds * 1000 + 800; t += 10) { const [a, b] = [quiet.frame(t), asked.frame(t)]; if (a.some((v, i) => Math.abs(v - b[i]) > 0.004)) last = t; }
+        // Each step of a light ends a frame late, on a saber too: a light of several is over a few frames after the sound.
+        expect(last, `${p.id}, ${seconds} s`).toBeLessThanOrEqual(seconds * 1000 + 60); expect(last, `${p.id}, ${seconds} s`).toBeGreaterThan(seconds * 600);
+      }
+      unregisterStyleSim(id);
+    }
+  }, 60_000);
+
+  it('takes every time in it from the sound, so a font without one shows nothing', () => {
+    for (const p of off) {
+      const code = flat(partLayer(p, null));
+      expect(code, p.id).toMatch(new RegExp(`,EFFECT_${p.group.toUpperCase()}>$`));
+      expect(code, p.id).not.toMatch(/Tr(Fade|Delay|Wipe|WipeIn)<\d/);
+      expect(code, p.id).toContain(`WavLen<EFFECT_${p.group.toUpperCase()}>`);
+    }
+  });
+
+  it('goes over the ignition however it is added, and is found out when it sits under it', () => {
+    const s = ok(stackParts([{ part: 'cooling_hilt' }, { part: 'charge_up' }, { part: 'steady' }, { part: 'ignition_flash' }]));
+    expect(s.labels.slice(-3)).toEqual(['Wipe', 'Charge up', 'Cooling hilt']);
+    expect(ignitionAt(s.tree)).toBe(s.tree.args.length - 3); expect(hiddenByIgnition(s.tree)).toEqual([]);
+    const added = ok(addParts(PLAIN, [null, 'On and off'], [{ part: 'hilt_glow' }, { part: 'stars' }]));
+    expect(added.labels).toEqual([null, 'Stars', 'On and off', 'Hilt glow']);
+    // Another ignition takes the old one's place, and stays under them.
+    const relit = ok(addParts(added.tree, added.labels, [{ part: 'stutter' }]));
+    expect(relit.labels).toEqual([null, 'Stars', 'Stutter', 'Hilt glow']);
+    const [blue, stars, wipe, glow] = added.tree.args;
+    expect(hiddenByIgnition({ name: 'Layers', args: [blue, glow, stars, wipe] })).toEqual([{ at: 1, answers: 'preon' }]);
+    expect(addParts(added.tree, added.labels, [{ part: 'tip', insteadOf: 3 }])).toEqual({ error: expect.stringContaining('belongs under it') });
+    expect(addParts(added.tree, added.labels, [{ part: 'gun_smoke', insteadOf: 1 }])).toEqual({ error: expect.stringContaining('goes above the ignition') });
+    // The other one for the same moment steps aside when asked.
+    expect(ok(addParts(added.tree, added.labels, [{ part: 'crackle' }], true)).labels).toEqual([null, 'Stars', 'On and off', 'Crackle']);
+  });
+
+  /** When the blade is out, in ms after it is switched off, with a retraction sound of this many seconds. */
+  const outAfter = (tree: Node, seconds: number): number => {
+    const id = 'parts_out_test'; registerStyleSim(id, evaluateStyle(tree).make); const sim = new BladeSim(id, 30, 1);
+    sim.setOn(true); for (let t = 0; t < 1500; t += 10) sim.frame(t);
+    sim.setOn(false, seconds); let last = 0; for (let t = 0; t <= 4000; t += 10) if (sim.frame(1500 + t).some((v) => v > 0.02)) last = t;
+    unregisterStyleSim(id); return last;
+  };
+
+  it('is not left waiting on a dark blade: the blade can go out for as long as the retraction sound', () => {
+    const cool = partLayer(partById('cooling_hilt')!, null); const style = (out: string): Node => ({ name: 'Layers', args: [BLUE, parseStyle(`InOutTrL<TrWipe<300>,${out}>`), cool] });
+    expect(retractsAhead(style('TrWipeIn<500>'))).toEqual({ at: 1, ms: 500 });
+    // Nothing to put right: no light after, the light under the ignition, a blade that already follows the sound, and one that is out at once.
+    expect(retractsAhead(PLAIN)).toBeNull(); expect(retractsAhead({ name: 'Layers', args: [BLUE, cool, WIPE] })).toBeNull();
+    for (const out of ['TrWipeInX<RetractionTime<0>>', 'TrWipeInX<RetractionTime<>>', 'TrInstant']) expect(retractsAhead(style(out)), out).toBeNull();
+    // Every timed transition the editor offers, in each of the ways its time is written.
+    for (const [tr] of TR_CHOICES.filter(([t]) => t !== 'TrInstant')) for (const out of [`${tr}<400>`, `${tr}X<Int<400>>`, `${tr}X<RetractionTime<400>>`]) {
+      const was = style(out); expect(retractsAhead(was), out).toEqual({ at: 1, ms: 400 });
+      const now: Node = { ...was, args: was.args.map((l, i) => (i === 1 ? retractWithSound(l) : l)) };
+      expect(flat(now.args[1]), out).toBe(`InOutTrL<TrWipe<300>,${tr}X<RetractionTime<0>>>`); expect(retractsAhead(now), out).toBeNull(); expect(checkStyle(now), out).toEqual([]);
+      expect(flat(was.args[1]), out).toContain(out);
+    }
+  });
+
+  it('follows straight on in a style made of parts, whichever ignition it has', () => {
+    for (const p of STYLE_PARTS.filter((x) => x.answers === 'ignition')) {
+      const s = ok(stackParts([{ part: p.id }, { part: 'gun_smoke' }])); expect(retractsAhead(s.tree), p.id).toBeNull(); expect(checkStyle(s.tree), p.id).toEqual([]);
+      const out = outAfter(s.tree, 1.4); expect(out, p.id).toBeGreaterThan(1150);
+      // Stutter flickers first, so its last bit of blade goes out under the light. The rest are out as the sound ends.
+      expect(out, p.id).toBeLessThanOrEqual(p.id === 'stutter' ? 1750 : 1420);
+      // Without such a light a style keeps its own time.
+      expect(outAfter(ok(stackParts([{ part: p.id }])).tree, 1.4), p.id).toBeLessThan(850);
+    }
   });
 });
 

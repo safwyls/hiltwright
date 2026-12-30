@@ -6,7 +6,7 @@
 // it was pasted. Editing a slot replaces that one node; switching the shape or the trigger rebuilds just the wrapper.
 // Layers the card does not recognise stay trees.
 
-import { CATALOGUE, cloneNode, defaultFor, newNode, paramFor, parseStyle, type Kind, type Node } from './styleTree';
+import { CATALOGUE, cloneNode, defaultFor, kindOf, newNode, paramFor, parseStyle, type Kind, type Node } from './styleTree';
 
 export type Path = number[];
 
@@ -180,12 +180,22 @@ export function colourNode(v: ColourView, prev: Node | undefined): Node {
 /** The transitions the card offers by name. Each takes a time; the X forms take it as a function. */
 export const TR_CHOICES: [string, string][] = [
   ['TrInstant', 'Instant'], ['TrFade', 'Fade'], ['TrSmoothFade', 'Smooth fade'], ['TrWipe', 'Wipe, hilt to tip'], ['TrWipeIn', 'Wipe, tip to hilt'],
-  ['TrCenterWipe', 'Wipe out from the middle'], ['TrCenterWipeIn', 'Wipe in to the middle'],
+  ['TrCenterWipe', 'Wipe out from the middle'], ['TrCenterWipeIn', 'Wipe in to the middle'], ['TrDelay', 'Wait, then change at once'],
 ];
 const LIVE_TIME: Record<string, 'ignition' | 'retraction'> = { IgnitionTime: 'ignition', RetractionTime: 'retraction' };
 
-/** A transition that is one of TR_CHOICES with a plain time, or a live ignition/retraction time (TrWipeX<IgnitionTime<300>>). */
-export interface TrView { base: string; ms: number | null; live: 'ignition' | 'retraction' | null; x: boolean }
+/**
+ * A transition that is one of TR_CHOICES with a plain time, a live ignition/retraction time (TrWipeX<IgnitionTime<300>>),
+ * or a share of the sound the font plays for an effect (TrFadeX<Mult<WavLen<EFFECT_PREON>,Int<16384>>>), which has no `ms`.
+ */
+export interface TrView { base: string; ms: number | null; live: 'ignition' | 'retraction' | null; x: boolean; sound?: { effect: string; percent: number } }
+/** WavLen of an effect, or a fixed part of it up to the whole: what the preon and postoff parts time themselves by. */
+function soundShare(n: Node): { effect: string; percent: number } | null {
+  const [len, part] = n.name === 'Mult' && n.args.length === 2 ? n.args : [n, undefined];
+  if (len.name !== 'WavLen' || len.args.length !== 1 || len.args[0].args.length) return null;
+  const v = part ? fixedOf(part) : 32768;
+  return v == null || (part && isBare(part)) || v < 0 || v > 32768 ? null : { effect: len.args[0].name, percent: Math.round(v / 327.68) };
+}
 export function trView(n: Node | undefined): TrView | null {
   if (!n) return null;
   if (n.name === 'TrInstant' && !n.args.length) return { base: 'TrInstant', ms: null, live: null, x: false };
@@ -196,6 +206,8 @@ export function trView(n: Node | undefined): TrView | null {
   const f = fixedOf(a);
   if (f != null && !isBare(a)) return { base, ms: f, live: null, x };
   const live = LIVE_TIME[a.name];
+  const sound = soundShare(a);
+  if (sound) return { base, ms: null, live: null, x, sound };
   if (live && a.args.length <= 1 && (!a.args.length || isBare(a.args[0]))) return { base, ms: a.args.length ? Number(a.args[0].name) : Number(CATALOGUE[a.name]?.params[0]?.default ?? 0), live, x };
   return null;
 }
@@ -204,9 +216,67 @@ export function trNode(v: TrView, prev: TrView | null): Node {
   if (v.base === 'TrInstant') return { name: 'TrInstant', args: [] };
   const ms = Math.max(0, Math.round(v.ms ?? 300));
   const hasX = !!CATALOGUE[v.base + 'X'];
+  if (v.sound && hasX) {
+    const len: Node = { name: 'WavLen', args: [{ name: v.sound.effect, args: [] }] }; const percent = Math.min(100, Math.max(1, Math.round(v.sound.percent)));
+    return { name: v.base + 'X', args: [percent === 100 ? len : { name: 'Mult', args: [len, int(Math.round(percent * 327.68))] }] };
+  }
   if (prev?.live && hasX) return { name: v.base + 'X', args: [{ name: prev.live === 'ignition' ? 'IgnitionTime' : 'RetractionTime', args: [num(ms)] }] };
   if (prev?.x && hasX) return { name: v.base + 'X', args: [int(ms)] };
   return { name: v.base, args: [num(ms)] };
+}
+
+// ---------------- lights for a dark blade ----------------
+
+/** The two effects that play while the blade is off. ProffieOS starts and ends both by a sound in the font. */
+const DARK_EFFECT = /^(SaberBase::)?EFFECT_(PREON|POSTOFF)$/;
+const readsSound = (n: Node): boolean => n.name === 'WavLen' || n.args.some(readsSound);
+/** Where a TransitionEffectL keeps its transitions: the steps between the colours of its TrConcat, or the only one. */
+const stepsOf = (layer: Node): Path[] => {
+  const body = layer.name === 'TransitionEffectL' && layer.args.length === 2 ? layer.args[0] : null;
+  if (!body) return [];
+  return body.name === 'TrConcat' ? body.args.flatMap((a, i): Path[] => (kindOf(a) === 'TRANSITION' ? [[0, i]] : [])) : [[0]];
+};
+
+/**
+ * A light for before ignition or after retraction that lasts a set time instead of as long as the font's sound, and the
+ * ms it lasts. With no preon sound in the font a saber still shows one like that, over the blade as it lights. Null when
+ * the light goes by a sound already, or has a time in it that cannot be read.
+ */
+export function setTimeLight(layer: Node): { plays: 'preon' | 'postoff'; ms: number } | null {
+  const effect = DARK_EFFECT.exec(layer.args[1]?.name ?? ''); const steps = stepsOf(layer);
+  if (!effect || !steps.length || readsSound(layer)) return null;
+  const views = steps.map((p) => trView(at(layer, p)));
+  return views.every((v) => v) ? { plays: effect[2] === 'PREON' ? 'preon' : 'postoff', ms: views.reduce((sum, v) => sum + (v!.ms ?? 0), 0) } : null;
+}
+
+/** The same light lasting exactly as long as the font's sound, each step keeping its share of the whole. */
+export function lightWithSound(layer: Node): Node {
+  const set = setTimeLight(layer); if (!set) return layer;
+  const effect = layer.args[1].name; const steps = stepsOf(layer);
+  // Nothing in it takes any time: the light is held for as long as the sound.
+  if (!set.ms) return setAt(layer, steps[steps.length - 1], trNode({ base: 'TrDelay', ms: null, live: null, x: true, sound: { effect, percent: 100 } }, null));
+  const timed = steps.filter((p) => (trView(at(layer, p))!.ms ?? 0) > 0); let left = 100;
+  return timed.reduce((l, p, i) => {
+    const v = trView(at(layer, p))!; const percent = i === timed.length - 1 ? left : Math.max(1, Math.round((v.ms! / set.ms) * 100)); left -= percent;
+    return setAt(l, p, trNode({ ...v, ms: null, live: null, sound: { effect, percent } }, null));
+  }, layer);
+}
+
+/** A transition timed by the preon or the postoff sound, back to a set time: nothing else plays that sound. */
+function offTheSound(tr: Node): Node {
+  const v = trView(tr);
+  return v?.sound && DARK_EFFECT.test(v.sound.effect) ? trNode({ ...v, sound: undefined, ms: v.sound.percent * 3 }, null) : tr;
+}
+
+/** The layer answering another effect. A light for a dark blade goes by the font's sound for it, and anything else by a set time. */
+export function setEffect(layer: Node, path: Path, effect: Node): Node {
+  const was = at(layer, path)?.name ?? ''; const next = setAt(layer, path, effect);
+  if (DARK_EFFECT.test(effect.name)) {
+    // Between preon and postoff the shares stay, of the other sound.
+    const other = (n: Node): Node => (n.name === 'WavLen' && n.args[0]?.name === was ? { name: 'WavLen', args: [cloneNode(effect)] } : { ...n, args: n.args.map(other) });
+    return lightWithSound(DARK_EFFECT.test(was) ? other(next) : next);
+  }
+  return DARK_EFFECT.test(was) ? stepsOf(next).reduce((l, p) => setAt(l, p, offTheSound(at(l, p)!)), next) : next;
 }
 
 // ---------------- effects and lockups ----------------
@@ -508,8 +578,10 @@ export function setStrength(layer: Node, card: Extract<LayerCard, { form: 'compo
 export function setWhen(layer: Node, card: Extract<LayerCard, { form: 'composed' }>, type: WhenType): Node {
   const body = bodyOf(layer, card);
   const w = card.when;
-  const inTr = w.type !== 'always' ? cloneNode(at(layer, w.inTr)!) : { name: 'TrInstant', args: [] };
-  const outTr = w.type !== 'always' ? cloneNode(at(layer, w.outTr)!) : { name: 'TrFade', args: [num(300)] };
+  // A hold has no preon or postoff sound to go by.
+  const kept = (p: Path) => { const tr = cloneNode(at(layer, p)!); return type === 'lockup' ? offTheSound(tr) : tr; };
+  const inTr = w.type !== 'always' ? kept(w.inTr) : { name: 'TrInstant', args: [] };
+  const outTr = w.type !== 'always' ? kept(w.outTr) : { name: 'TrFade', args: [num(300)] };
   if (type === 'always') return colourView(body) ? { name: 'AlphaL', args: [body, int(FULL)] } : body; // see setShape: a bare colour cannot stand alone in the stack
   if (type === 'lockup') return { name: 'LockupTrL', args: [body, inTr, outTr, { name: w.type === 'lockup' ? at(layer, w.lockup)!.name : 'SaberBase::LOCKUP_NORMAL', args: [] }] };
   return { name: 'TransitionEffectL', args: [{ name: 'TrConcat', args: [inTr, body, outTr] }, { name: w.type === 'effect' ? at(layer, w.effect)!.name : 'EFFECT_BLAST', args: [] }] };

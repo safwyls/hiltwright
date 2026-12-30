@@ -36,7 +36,7 @@ A gesture turns the blade on or off by moving the saber instead of pressing a bu
 | Twist | Twist the hilt one way and back. Can turn the blade on, off or both. |
 | Stab | Jab forward until the tip taps something. |
 | Thrust | Push the hilt straight forward, fast. |
-| Force push | Hold the lit blade upright and push the whole saber away from you, for the font's push sound. **How long to push** decides how much of a push counts. |
+| Force push | Hold the lit blade upright and push the whole saber away from you, for the font's push sound. **How long to push** decides how long the shove has to last before the sound plays. |
 
 Two more choices show up once a gesture turns the blade on:
 
@@ -45,7 +45,7 @@ Two more choices show up once a gesture turns the blade on:
 
 With the Fett263 prop, force push always works in Battle Mode, and the switch makes force push work any time the blade is on. With SA22C, force push only works in Battle Mode.
 
-We recommend starting with one gesture and trying the saber for a day before adding more, since every extra gesture is another way to light the blade by accident. If the blade comes on too easily, set **How hard to swing** to Medium or Hard. A saber with the Fett263 prop can also put its turn-on gestures to sleep, and the line under the gestures says which buttons to hold.
+We recommend starting with one gesture and trying the saber for a day before adding more, since every extra gesture is another way to light the blade by accident. If the blade comes on too easily, set **How hard to swing** to Medium or Hard, and if the push sound goes off when you didn't mean to push, set **How long to push** to Long. A saber with the Fett263 prop can also put its turn-on gestures to sleep, and the line under the gestures says which buttons to hold.
 
 Gestures are part of the firmware, so a change here reaches the saber with the next build and install, not right away.
 

@@ -322,7 +322,7 @@ describe('a style the assistant made', () => {
     await user.click(btn('Use this version instead'));
     expect(screen.getByRole('tab', { name: 'Full' }).getAttribute('aria-selected')).toBe('true');
     expect(nameBox().value).toBe('Mine'); // the name the owner typed stays
-    expect(screen.queryByRole('button', { name: 'Use this version instead' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Use this version instead' })).toBeNull());
   });
 
   it('follows its own changes: a second one in the same answer goes straight in', async () => {
