@@ -12,6 +12,10 @@
 #
 # Each job uploads one artifact: hiltwright-windows (the installer, its blockmap and latest.yml, what an installed copy
 # updates from) and hiltwright-macos (the two disk images).
+#
+# With package_only, each job installs, builds and packages the app and runs none of the checks. The Release workflow
+# sets it for a full release of a commit that is already a published beta, since those checks passed for the beta. The
+# app still has to be built again: the version is inside it, and an installed copy goes by that to find its updates.
 name: Builds
 
 on:
@@ -21,12 +25,20 @@ on:
         description: Version to build as (such as 0.3.1-beta.3). Empty keeps the one in package.json.
         type: string
         default: ''
+      package_only:
+        description: Only package the app, without the type checks, tests and firmware compiles.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       version:
         description: Version to build as. Empty keeps the one in package.json.
         type: string
         default: ''
+      package_only:
+        description: Only package the app, for a commit that already passed the checks.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,16 +72,21 @@ jobs:
       - name: Third-party notices match the installed packages
         run: npm run notices --workspace @hiltwright/desktop -- --check
       - name: Typecheck
+        if: ${{ !inputs.package_only }}
         run: npm run typecheck
       # The same tests as npm test, measuring which lines they run; the table goes on the run's summary page.
       - name: Tests, with coverage
+        if: ${{ !inputs.package_only }}
         run: npm run coverage
       - name: Coverage summary
+        if: ${{ !inputs.package_only }}
         run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       - name: First-time toolchain setup, for real
+        if: ${{ !inputs.package_only }}
         working-directory: apps/desktop
         run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
       - name: Compile real firmware with it
+        if: ${{ !inputs.package_only }}
         working-directory: apps/desktop
         run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
       - name: Build the app
@@ -113,19 +130,24 @@ jobs:
       - name: Third-party notices match the installed packages
         run: npm run notices --workspace @hiltwright/desktop -- --check
       - name: Typecheck
+        if: ${{ !inputs.package_only }}
         run: npm run typecheck
       - name: Tests
+        if: ${{ !inputs.package_only }}
         run: npm test
       - name: What the USB registry and the mount list look like here (for the bootloader and card lookups)
+        if: ${{ !inputs.package_only }}
         continue-on-error: true
         run: |
           ioreg -r -c IOUSBHostDevice -l -w 0 | head -60
           echo "--- mount (for the SD card list)"
           mount
       - name: First-time toolchain setup, for real
+        if: ${{ !inputs.package_only }}
         working-directory: apps/desktop
         run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
       - name: Compile real firmware with it
+        if: ${{ !inputs.package_only }}
         working-directory: apps/desktop
         run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
       - name: Build the app
@@ -133,12 +155,14 @@ jobs:
       # The board support's macOS dfu tools are Intel-only. Arduino's own builds, joined into one file per tool for Apple
       # silicon and Intel, kept as an artifact for offering to the board support. Joined twice: the same files each time.
       - name: Arduino's dfu tools, joined for Apple silicon and Intel
+        if: ${{ !inputs.package_only }}
         run: |
           set -euo pipefail
           bash apps/desktop/scripts/mac-dfu-universal.sh "$RUNNER_TEMP/dfu-tools/macosx"
           bash apps/desktop/scripts/mac-dfu-universal.sh "$RUNNER_TEMP/dfu-tools-again"
           diff "$RUNNER_TEMP/dfu-tools/macosx/SHA256SUMS" "$RUNNER_TEMP/dfu-tools-again/SHA256SUMS"
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.package_only }}
         with:
           name: dfu-tools-macos-universal
           path: ${{ runner.temp }}/dfu-tools
@@ -148,6 +172,7 @@ jobs:
       # then a compile with its own dfu-suffix steps (the Arduino IDE's way, not Hiltwright's). Last to use the
       # toolchain, as it changes it.
       - name: The new tools in the board support, compiling with its own dfu-suffix
+        if: ${{ !inputs.package_only }}
         working-directory: apps/desktop
         run: |
           set -euo pipefail

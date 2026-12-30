@@ -8,12 +8,14 @@
 //   tag         v<version>
 //   prerelease  true for a beta
 //   skip        true when this commit is already a release (a re-run of a finished beta): nothing is made
+//   checked_as  for a full release of a commit that is already a beta: that beta's tag, so the builds only package the
+//               app and do not run the checks it passed again; empty otherwise, and every check runs
 // Run it locally to see what the next release would be; it changes nothing.
 
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fullTagProblem, nextBeta, parseTag } from './lib.mjs';
+import { checkedAs, fullTagProblem, nextBeta, parseTag } from './lib.mjs';
 import { betaNotes, fullNotes, git, tagsIn } from './git.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,6 +38,8 @@ if (tag) {
   out.version = tag.replace(/^v/, '');
   out.prerelease = 'false';
   out.skip = 'false';
+  // ^{commit}: an annotated tag is an object of its own, and no other tag points at that.
+  out.checked_as = checkedAs(git(repo, ['tag', '--points-at', `${tag}^{commit}`]).split('\n')) ?? '';
   writeFileSync(notesFile, fullNotes(repo, out.version, tags));
 } else {
   const sha = process.env.GITHUB_SHA || git(repo, ['rev-parse', 'HEAD']);
@@ -45,11 +49,13 @@ if (tag) {
   out.version = nextBeta(tags, planned);
   out.prerelease = 'true';
   out.skip = already.length ? 'true' : 'false';
+  out.checked_as = '';
   if (already.length) console.log(`This commit is already ${already.join(', ')}: no new beta.`);
   writeFileSync(notesFile, betaNotes(repo, out.version, sha, tags));
 }
 out.tag = `v${out.version}`;
 
-console.log(`Release: ${out.tag} (${out.prerelease === 'true' ? 'beta' : 'full release'})${out.skip === 'true' ? ', skipped' : ''}. Notes in ${notesFile}.`);
+const checks = out.checked_as ? `This commit passed every check as ${out.checked_as}, so the builds only package it.` : '';
+console.log(`Release: ${out.tag} (${out.prerelease === 'true' ? 'beta' : 'full release'})${out.skip === 'true' ? ', skipped' : ''}. Notes in ${notesFile}.${checks ? ` ${checks}` : ''}`);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(out).map(([k, v]) => `${k}=${v}\n`).join(''));
-if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${out.tag}${out.skip === 'true' ? ' (already released, skipped)' : ''}\n\n${readFileSync(notesFile, 'utf8')}\n`);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${out.tag}${out.skip === 'true' ? ' (already released, skipped)' : ''}\n\n${checks ? `${checks}\n\n` : ''}${readFileSync(notesFile, 'utf8')}\n`);
