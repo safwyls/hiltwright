@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import {
   CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, SENSORS, TR_CHOICES, at, cloneNode, colourNode, colourView, defaultFor, describeComposed, newNode, numNode, numView, paramFor, paramLabel as paramLabelOf, parseStyle, printStyle, rgbTemplate,
-  numberUnit, setAt, setShape, setStrength, setWhen, trNode, trView, unlockPair, type Cue, type Pair, type LayerCard as Card, type Pose, type Kind, type Node, type NumView, type Path, type SensorKey, type Shape, type Slot, type WhenType,
+  numberUnit, setAt, setEffect, setShape, setStrength, setWhen, trNode, trView, unlockPair, type Cue, type Pair, type LayerCard as Card, type Pose, type Kind, type Node, type NumView, type Path, type SensorKey, type Shape, type Slot, type WhenType,
 } from '@hiltwright/core';
 import { Icon } from './Icon';
 import { NodeCard } from './NodeCard';
@@ -90,8 +90,9 @@ export function TrControl({ node, def, label, onChange }: { node: Node | undefin
       <Select className="plain" value={v.base} aria-label={label} onChange={(e) => onChange(trNode({ ...v, base: e.target.value, ms: v.ms ?? 300 }, v))}>
         {TR_CHOICES.filter(([t]) => CATALOGUE[t]).map(([t, words]) => <option key={t} value={t}>{words}</option>)}
       </Select>
-      {v.base !== 'TrInstant' && <><input type="number" className="num" value={v.ms ?? 0} min={0} step={50} aria-label={`${label}, milliseconds`} onChange={(e) => onChange(trNode({ ...v, ms: Number(e.target.value) || 0 }, v))} /><span className="hint">ms</span></>}
-      {v.live && <span className="hint">{v.live === 'ignition' ? 'The ignition time' : 'The retraction time'} is a live setting: this is its starting value.</span>}
+      {v.sound && <><input type="number" className="num" value={v.sound.percent} min={1} max={100} step={5} aria-label={`${label}, percent of the ${friendlyEnum(v.sound.effect).toLowerCase()} sound`} onChange={(e) => onChange(trNode({ ...v, sound: { ...v.sound!, percent: Number(e.target.value) || 1 } }, v))} /><span className="hint">% of the {friendlyEnum(v.sound.effect).toLowerCase()} sound</span></>}
+      {v.base !== 'TrInstant' && !v.sound && <><input type="number" className="num" value={v.ms ?? 0} min={0} step={50} aria-label={`${label}, milliseconds`} onChange={(e) => onChange(trNode({ ...v, ms: Number(e.target.value) || 0 }, v))} /><span className="hint">ms</span></>}
+      {v.live && <span className="hint">{v.ms === 0 ? `0 lasts as long as the font’s ${v.live} sound.` : `${v.live === 'ignition' ? 'The ignition time' : 'The retraction time'} is a live setting: this is its starting value.`}</span>}
     </div>
   );
 }
@@ -182,7 +183,7 @@ export function LayerCardView({ layer, card, base, pinned, name, defaultName, on
   const sentence = (() => {
     if (card.form === 'tree') return <>Hiltwright has no card for this layer, so it is shown as a tree. The layer is kept exactly as written.</>;
     if (card.form === 'template' && /^InOutTrL$/.test(card.template)) {
-      const tr = (n: Node | undefined) => { const v = trView(n); if (!v) return <b>its own transition</b>; const w = (TR_CHOICES.find(([t]) => t === v.base)?.[1] ?? v.base).toLowerCase(); return v.ms == null ? <b>{w}</b> : <><b>{w}</b> over {v.ms} ms</>; };
+      const tr = (n: Node | undefined) => { const v = trView(n); if (!v) return <b>its own transition</b>; const w = (TR_CHOICES.find(([t]) => t === v.base)?.[1] ?? v.base).toLowerCase(); return v.ms == null ? <b>{w}</b> : v.live && v.ms === 0 ? <><b>{w}</b> for as long as the font’s {v.live} sound</> : <><b>{w}</b> over {v.ms} ms</>; };
       return <>Comes on with {tr(layer.args[0])} and goes out with {tr(layer.args[1])}.</>;
     }
     if (card.form === 'template') { const d = describe(CATALOGUE[card.template]); return <>{base ? 'What the blade shows underneath every layer.' : `${card.when}.`} {d}</>; }
@@ -266,7 +267,7 @@ function ComposedSections({ layer, card, base, liveArg, onChange }: { layer: Nod
           <Section label="When">
             <Seg<WhenType> value={t.type} options={[['always', 'Always'], ['effect', 'On an effect'], ['lockup', 'During a lockup']]} label="When it shows" onPick={(v) => onChange(setWhen(layer, card, v))} />
             {t.type === 'lockup' && <Row label="Lockup"><EnumControl node={at(layer, t.lockup)} kind="LOCKUP_TYPE" label="Which lockup" onChange={set(t.lockup)} /></Row>}
-            {t.type === 'effect' && <Row label="Effect"><EnumControl node={at(layer, t.effect)} kind="EFFECT" label="Which effect" onChange={set(t.effect)} /></Row>}
+            {t.type === 'effect' && <Row label="Effect"><EnumControl node={at(layer, t.effect)} kind="EFFECT" label="Which effect" onChange={(v) => onChange(setEffect(layer, t.effect, v))} /></Row>}
             {t.type !== 'always' && <Row label="Comes in"><TrControl node={at(layer, t.inTr)} label="Comes in" onChange={set(t.inTr)} /></Row>}
             {t.type !== 'always' && <Row label="Goes out"><TrControl node={at(layer, t.outTr)} label="Goes out" onChange={set(t.outTr)} /></Row>}
           </Section>
@@ -289,7 +290,7 @@ function SoftControl({ node, onChange }: { node: Node; onChange: (n: Node) => vo
 
 function TemplateSections({ layer, card, base, pinned, liveArg, onChange }: { layer: Node; card: Extract<Card, { form: 'template' }>; base: boolean; pinned: boolean; liveArg: string; onChange: (n: Node) => void }) {
   const e = CATALOGUE[card.template];
-  const slot = (s: Slot) => <SlotControl key={s.i} template={card.template} node={layer.args[s.i]} slot={s} liveArg={liveArg} onSet={(v) => onChange(setArg(layer, s.i, v))}
+  const slot = (s: Slot) => <SlotControl key={s.i} template={card.template} node={layer.args[s.i]} slot={s} liveArg={liveArg} onSet={(v) => onChange(s.kind === 'EFFECT' && layer.args[s.i] ? setEffect(layer, [s.i], v) : setArg(layer, s.i, v))}
     onRemove={s.extra ? () => { const c = cloneNode(layer); c.args.splice(s.i, 1); onChange(c); } : undefined} />;
   // Parameters that are the two ends of one reading show as one control, in the place of the first of them.
   const paired = new Set(card.pairs.flatMap((p) => [p.a, p.b]));

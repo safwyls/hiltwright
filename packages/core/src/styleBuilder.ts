@@ -1,6 +1,7 @@
 // The style editor's model: a blade look as a stack of plain-language blocks.
 //
-// A style is a base pattern, effect layers on top of it in order, and the way it ignites and retracts. Every block
+// A style is a base pattern, effect layers on top of it in order, the way it ignites and retracts, and, if the owner
+// wants one, a light before the blade is lit and after it is out. Every block
 // has a name a saber owner would use, a few knobs, and colours. Each block knows two things about itself, kept side
 // by side so they cannot drift: the ProffieOS C++ it becomes (built from the same templates as the look library)
 // and the simulator it runs as (built from the simulator's own primitives). Colours are standard edit-mode
@@ -9,6 +10,8 @@
 import { crackedCpp } from './cracks';
 import { argInfo, scanStyleArgs, type LookDef } from './looks';
 import { prims, type ColorFn, type LayerFn, type Tr } from './sim';
+import { DIAL_RANGE, STYLE_PARTS, partLayer, type Dial, type StylePart } from './styleParts';
+import { evaluateStyle, printStyle, type Node } from './styleTree';
 import { TIP_REACH, reachOf, tipGlow, tipGlowCpp, type TipGlow, type TipKind } from './tipGlow';
 
 export type Knob = { key: string; label: string; kind: 'number'; min: number; max: number; step: number; unit?: string; hint?: string }
@@ -36,6 +39,9 @@ export interface StyleDoc {
   effects: Block[];
   ignition: Block;
   retraction: Block;
+  /** What the dark blade shows while the font's preon sound plays, and its postoff sound. Absent: nothing. */
+  preon?: Block;
+  postoff?: Block;
 }
 
 const hex = (v: string | number) => String(v);
@@ -56,6 +62,12 @@ interface TrImpl extends BlockDef { cpp: (p: Record<string, number | string>, ti
 
 const ign = prims.timeArg(5, 300);
 const ret = prims.timeArg(26, 500);
+/**
+ * For a style with a light after retraction. That light starts when the font's retraction sound ends, so the blade goes
+ * out for as long as the sound, and is not dark for a while in between.
+ */
+const retBySound = prims.soundTime(26, 'EFFECT_RETRACTION');
+const lightsAfter = (doc: StyleDoc): boolean => !!doc.postoff && doc.postoff.kind !== 'none';
 
 // ---------------- base patterns ----------------
 
@@ -263,6 +275,33 @@ export const TRANSITIONS: TrImpl[] = [
     cpp: () => 'TrInstant', sim: () => ({ kind: 'instant' }) },
 ];
 
+// ---------------- while the blade is off ----------------
+
+type Params = Record<string, number | string>;
+/** Null where there is nothing to paint. */
+interface OffImpl extends BlockDef { cpp: (p: Params) => string | null; sim: (p: Params) => LayerFn | null }
+
+const DIAL_KNOBS: Record<Dial, [label: string, hint: string]> = { pace: ['Speed', 'How fast it moves'], size: ['Size', 'How much of the blade it covers'], strength: ['Strength', 'How bright it is'], at: ['Place', 'Where on the blade, from hilt to tip'] };
+/** A block made from a part of the library (styleParts.ts), so both editors draw it and write it the same way. */
+const fromPart = (part: StylePart): OffImpl => {
+  const colours = part.colours.map((c, i) => ({ key: i ? `color${i + 1}` : 'color', c }));
+  const layer = (p: Params): Node => partLayer(part, null, {
+    colours: colours.map(({ key }) => `Rgb<${rgbOf(hex(p[key])).join(',')}>`),
+    ...Object.fromEntries(part.dials.map((d) => [d, num(p, d, 100)])),
+  });
+  return {
+    kind: part.id, name: part.name, description: part.description,
+    knobs: [...colours.map(({ key, c }) => colour(key, 'Colour', part.group === 'preon' ? 22 : 30, c.what)), ...part.dials.map((d) => number(d, DIAL_KNOBS[d][0], DIAL_RANGE[d][0], DIAL_RANGE[d][1], 5, '%', DIAL_KNOBS[d][1]))],
+    defaults: { ...Object.fromEntries(colours.map(({ key, c }) => [key, `#${c.led.map((v) => v.toString(16).padStart(2, '0')).join('')}`])), ...Object.fromEntries(part.dials.map((d) => [d, 100])) },
+    cpp: (p) => printStyle(layer(p)), sim: (p) => evaluateStyle(layer(p)).make().layer,
+  };
+};
+const nothing = (description: string): OffImpl => ({ kind: 'none', name: 'Nothing', description, knobs: [], defaults: {}, cpp: () => null, sim: () => null });
+
+/** Before the blade lights and after it goes out. The first of each is no layer at all, and a style has no block for it. */
+export const PREONS: OffImpl[] = [nothing('The blade stays dark until it lights.'), ...STYLE_PARTS.filter((p) => p.group === 'preon').map(fromPart)];
+export const POSTOFFS: OffImpl[] = [nothing('The blade goes dark and stays dark.'), ...STYLE_PARTS.filter((p) => p.group === 'postoff').map(fromPart)];
+
 export const BLOCKS: Record<'base' | 'effect' | 'transition', BlockDef[]> = { base: BASES, effect: EFFECTS, transition: TRANSITIONS };
 
 export function newBlock(def: BlockDef): Block { return { kind: def.kind, params: { ...def.defaults } }; }
@@ -274,14 +313,17 @@ export function defaultStyle(name = 'My style'): StyleDoc {
 }
 
 const find = <T extends BlockDef>(list: T[], kind: string): T => list.find((b) => b.kind === kind) ?? list[0];
+/** The two blocks for a blade that is off, in the order they go over the ignition, which keeps such a blade black. */
+const whileOff = (doc: StyleDoc) => ([[PREONS, doc.preon], [POSTOFFS, doc.postoff]] as const).flatMap(([list, b]) => (b ? [{ def: find(list, b.kind), b }] : []));
+const isLayer = <T>(l: T | null): l is T => l !== null;
 
 /** The C++ alias for a style: `using <alias> = Layers<...>;`. */
 export function styleToCpp(doc: StyleDoc, alias: string): string {
   const base = find(BASES, doc.base.kind).cpp(doc.base.params);
   const layers = doc.effects.map((b) => find(EFFECTS, b.kind).cpp(b.params));
   const inTr = find(TRANSITIONS, doc.ignition.kind).cpp(doc.ignition.params, 'IgnitionTime<300>', 'in');
-  const outTr = find(TRANSITIONS, doc.retraction.kind).cpp(doc.retraction.params, 'RetractionTime<500>', 'out');
-  const parts = [base, ...layers, `InOutTrL<${inTr}, ${outTr}>`];
+  const outTr = find(TRANSITIONS, doc.retraction.kind).cpp(doc.retraction.params, lightsAfter(doc) ? 'RetractionTime<0>' : 'RetractionTime<500>', 'out');
+  const parts = [base, ...layers, `InOutTrL<${inTr}, ${outTr}>`, ...whileOff(doc).map(({ def, b }) => def.cpp(b.params)).filter(isLayer)];
   return `using ${alias} = Layers<\n  ${parts.join(',\n  ')}>;`;
 }
 
@@ -291,8 +333,8 @@ export function styleToSim(doc: StyleDoc): () => ColorFn {
     const base = find(BASES, doc.base.kind).sim(doc.base.params);
     const layers = doc.effects.map((b) => find(EFFECTS, b.kind).sim(b.params));
     const inTr = find(TRANSITIONS, doc.ignition.kind).sim(doc.ignition.params, ign, 'in');
-    const outTr = find(TRANSITIONS, doc.retraction.kind).sim(doc.retraction.params, ret, 'out');
-    return prims.layers(base, ...layers, prims.inOutL(inTr, outTr));
+    const outTr = find(TRANSITIONS, doc.retraction.kind).sim(doc.retraction.params, lightsAfter(doc) ? retBySound : ret, 'out');
+    return prims.layers(base, ...layers, prims.inOutL(inTr, outTr), ...whileOff(doc).map(({ def, b }) => def.sim(b.params)).filter(isLayer));
   };
 }
 
@@ -305,7 +347,8 @@ export function styleToLook(doc: StyleDoc, id: string): LookDef {
   const scanned = scanStyleArgs(define);
   const baseHex = typeof doc.base.params.base === 'string' ? doc.base.params.base : doc.base.kind === 'rainbow' ? '#ff00ff' : '#0000ff';
   const alt = typeof doc.base.params.alt === 'string' ? doc.base.params.alt : undefined;
-  const summary = [find(BASES, doc.base.kind).name, ...doc.effects.map((b) => find(EFFECTS, b.kind).name.toLowerCase())].join(', ');
+  const summary = [find(BASES, doc.base.kind).name, ...doc.effects.map((b) => find(EFFECTS, b.kind).name.toLowerCase()),
+    ...([[PREONS, doc.preon, 'before it lights'], [POSTOFFS, doc.postoff, 'after it goes out']] as const).flatMap(([list, b, when]) => (b && b.kind !== 'none' ? [`${find(list, b.kind).name.toLowerCase()} ${when}`] : []))].join(', ');
   return {
     id, name: doc.name, source: 'built', by: 'you', code: `StylePtr<${alias}>()`, header: null, roles: ['main', 'side'],
     args: scanned.args, defaults: scanned.defaults, preview: baseHex, ...(alt ? { preview2: alt } : {}),

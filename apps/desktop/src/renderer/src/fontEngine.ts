@@ -11,8 +11,9 @@
 //
 // Ignition and retraction follow hybrid_font.h: a preon sound plays first with the blade still off, `out` is
 // chained to start the moment it ends, and only then does the blade ignite (SB_Preon, Loop, SB_On). On retraction
-// `in` plays and `pstoff` follows it, and EFFECT_POSTOFF is raised when `in` ends (SB_Off, Loop). A fast on (a
-// style's FAST_ON, a preset change while lit) skips preon and prefers `fastout`; a fast off skips pstoff.
+// `in` (or a monophonic font's `poweroff`) plays and `pstoff` follows it, and EFFECT_POSTOFF is raised when that
+// sound ends (SB_Off, Loop). A fast on (a style's FAST_ON, a preset change while lit) skips preon and prefers
+// `fastout`; a fast off skips pstoff.
 //
 // The rules are ported from ProffieOS 8.10 (GPL-3.0, as Hiltwright is). The engine decides which sound plays, when
 // and how loud; the sound itself goes through an AudioBackend, Web Audio in the app and a fake in the tests.
@@ -309,6 +310,10 @@ export class FontEngine {
   readonly hasPlainSwings: boolean;
   /** The font has a force sound (force.wav, forceNN.wav or force/): many fonts have none. */
   get hasForce(): boolean { return this.count('force') > 0; }
+  /** Has a sound for before ignition. */
+  get hasPreon(): boolean { return this.count('preon') > 0; }
+  /** Has a sound for after retraction, which ProffieOS plays only behind a retraction sound (in, poweroff or pwroff). */
+  get hasPostoff(): boolean { return this.count('pstoff') > 0 && EFFECT_ALIASES.in.some((a) => this.count(a) > 0); }
 
   constructor(font: FontFiles, opts: FontEngineOptions) {
     this.name = font.name;
@@ -483,8 +488,8 @@ export class FontEngine {
       this.freeFx().play(inn.buf);
       const poly = inn.alias === 'in';
       this.hum.fadeAndStop(poly ? 0.2 : inn.buf.duration);
-      // ProffieOS chains pstoff only after SFX_in, the polyphonic retraction.
-      const pst = poly && !fast ? this.choose('pstoff', inn) : null;
+      // effect.h chains pstoff to poweroff and pwroff as SB_Off does to in, and only in is unchained by a fast off.
+      const pst = fast ? null : this.choose('pstoff', inn);
       if (pst) {
         this.pstoffV = this.freeFx(); this.pstoffV.setVolume(1, 0.001);
         this.pstoffV.play(pst.buf, { at: this.audio.time + inn.buf.duration });

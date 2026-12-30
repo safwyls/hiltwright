@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList } from './sharedLists';
-import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, singleWords, slotForLook, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, showsWhileOff, singleWords, slotForLook, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
 import { BladePreview, canSimulate } from './BladePreview';
 import { LookPreviewNote } from './PreviewNote';
 import { SaberControls } from './Controls';
@@ -29,6 +29,7 @@ import { TrackPicker } from './TrackPicker';
 import { Select } from './Select';
 import { joinFont, splitFont } from './presetFields';
 import { errorText } from './errorText';
+import { missingOffSounds } from './offSounds';
 import { chosenFonts, fontsWithoutPreset, presetForFont, withPresetFonts, withPresetPerFont } from './saberFonts';
 import { withSlotChoice } from './slotModel';
 import { draftModel, presetBase, presetDrift, startedList, withPresetRenamed } from './saberModel';
@@ -456,6 +457,8 @@ export function Presets({ ws, board, go, mode, show }: { ws: Workspace; board: B
                         {shownLook && canSimulate(shownLook.id) && <div style={{ width: ROLE_META[b.role].kind === 'pixel' ? 150 : 24, flex: 'none' }}><BladePreview lookId={shownLook.id} args={args} leds={ROLE_META[b.role].kind === 'pixel' ? Math.min(60, Math.max(4, Math.round(b.pixels / 3))) : 1} dot={ROLE_META[b.role].kind !== 'pixel'} size="sm" /></div>}
                         {shownLook && canSimulate(shownLook.id) && <LookPreviewNote look={shownLook} compact />}
                       </div>
+                      {/* Only for a font that is known: a second folder in the preset may well have the sound. */}
+                      {shownLook && libFont && !cf.extra.length && (() => { const has = libFont.support.effects; const note = missingOffSounds(shownLook, libFont.meta.name, { preon: has.includes('pre-on'), postoff: has.includes('post-off') }, showsWhileOff); return note && <span className="hint">{note}</span>; })()}
                       {shownLook && shownLook.args.length > 0 && (
                         <div className="row wrap" style={{ gap: 6 }}>
                           {shownLook.args.filter((n) => argInfo(n).kind === 'color').map((n) => {

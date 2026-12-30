@@ -33,6 +33,7 @@ const PARTS: [string, string][] = [
   ['force push', 'force_wave'], ['healing', 'force_glow'], ['blades locked together', 'lockup_spot lockup_grind lockup_tremble'], ['dragging it on the ground', 'drag_tip drag_sparks'], ['cutting through a blast door', 'melt'],
   ['icy frost', 'sparkle'], ['a sun setting over the desert', 'two_tone three_tone'], ['halloween pumpkin', 'candle_tip'], ['a buzzing neon sign', 'dips'], ['stutters like it got knocked around', 'clash_shock'], ['shrinks back into the hilt', 'wipe'], ['whip crack in a swing', 'swing_streaks'],
   ['blocking palpatine', 'lightning lightning_storm'], ['sputters when it turns on', 'stutter'], ['unfolds from the centre', 'from_middle'], ['fades in like a ghost', 'fade'], ['overcharged ignition', 'ignition_flash'], ['exhaust heat', 'hot_hilt emitter'],
+  ['powering up', 'charge_up'], ['cooling down', 'cooling_hilt'], ['an engine that will not start', 'sputter'], ['embers dying out', 'dying_embers'], ['countdown', 'three_pulses'],
 ];
 
 /** Phrase, then the ProffieOS templates that answer it, any of which has to be among the first six. */
@@ -54,6 +55,10 @@ describe('the lookup from everyday words', () => {
 
   it('finds a part', () => {
     expect(missed(PARTS, (q) => partsMeant(q, 4).map((p) => p.id))).toEqual([]);
+  });
+
+  it('puts what plays on a dark blade first when that is what was asked for', () => {
+    for (const [said, group] of [['preon', 'preon'], ['before it lights', 'preon'], ['before ignition', 'preon'], ['postoff', 'postoff'], ['after it goes out', 'postoff'], ['gun smoke', 'postoff']] as const) expect(partsMeant(said)[0]?.group, said).toBe(group);
   });
 
   it('finds a ProffieOS template', () => {

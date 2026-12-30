@@ -95,7 +95,9 @@ Work deferred past Beta 1, one line per item. Copied from the open OpenSpec prop
 ### preview-honesty
 
 - ST21: Model each simplification (variation, alt fonts, colour change, time-bending, hard stripes, fire delay, very deep styles, the sound-length stand-in), or report it as approximate, with a per-item report. (Beta 2)
-- ST22: Make the 2D preview use the working saber's prop, and play preon and post-off. (Beta 2)
+- ST22: Make the 2D preview use the working saber's prop. (Beta 2) The preview plays a style's preon and postoff lights since 2026-12-29.
+- A light for before ignition or after retraction never shows with a font that has no preon or postoff sound. Hiltwright could offer to put a silent one in the font, so the light plays anyway. (Later)
+- With a preon or postoff sound longer than 7 seconds, a light made of several steps ends before the sound does: ProffieOS forgets an effect after 7 seconds (`GetEffects` in saber_base.h), and any step that starts later reads a length of 0. Three pulses and Last gasp lose the most. The preview does not show this. (Later)
 
 ### editor-output-safety
 

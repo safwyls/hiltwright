@@ -374,6 +374,23 @@ describe('what goes in the base and what goes in a layer', () => {
     expect(say('Mix<SwingSpeed<300>,Red,White>')).toContain('by swing speed.');
   });
 
+  it('warns when a light for a dark blade sits under the ignition, which hides it', () => {
+    const glow = 'TransitionEffectL<TrConcat<TrInstant,AlphaL<White,Int<20000>>,TrFadeX<WavLen<EFFECT_PREON>>>,EFFECT_PREON>';
+    expect(say(`Layers<Red,${glow},${END}>`)).toMatch(/WARNING: layer 1 plays before ignition, but InOutTrL comes after it/);
+    expect(say(`Layers<Red,${END},${glow}>`)).not.toContain('InOutTrL comes after it');
+    const seen = runAssistTool('preview_style', { code: `Layers<Red,${END},${glow}>`, scene: 'preon' }, ctx()).text;
+    expect(seen).toMatch(/before ignition: strongest #/); expect(seen).toMatch(/after retraction: no change to see/);
+  });
+
+  it('warns when the blade is out long before the light for after retraction can start', () => {
+    const cool = 'TransitionEffectL<TrConcat<TrInstant,AlphaL<Orange,Int<20000>>,TrFadeX<WavLen<EFFECT_POSTOFF>>>,EFFECT_POSTOFF>';
+    expect(say(`Layers<Red,${END},${cool}>`)).toMatch(/WARNING: the blade is out after 100 ms, but the light for after retraction waits .* in layer 1 the time RetractionTime<0>/);
+    expect(say(`Layers<Red,InOutTrL<TrWipe<100>,TrWipeInX<RetractionTime<0>>>,${cool}>`)).not.toContain('the blade is out after');
+    // And told when a light goes by a time of its own, with what to write instead.
+    expect(say(`Layers<Red,${END},TransitionEffectL<TrConcat<TrInstant,White,TrFade<300>>,EFFECT_PREON>>`)).toMatch(/WARNING: layer 2 lasts 300 ms on preon, however long .* TrFadeX<WavLen<EFFECT_PREON>>/);
+    expect(say(`Layers<Red,${END},${cool}>`)).not.toContain('Time it by that sound');
+  });
+
   it('has nothing to say about a layer, or about a pattern whose own parts move with the saber', () => {
     for (const code of [
       PLAIN,

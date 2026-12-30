@@ -58,7 +58,9 @@ The same actions are on buttons along the foot of the panel: **Ignite** or **Ret
 
 **Force** plays the font's force sound, and a style that reacts to Force shows it on the blade. Many fonts have no force sound, and then the panel says so and Force is silent, just as it would be on the saber.
 
-**Special ability** buttons appear only when the chosen prop file has abilities. A saber that is pre-igniting shows **Cancel preon**.
+**Special ability** buttons appear only when the chosen prop file has abilities.
+
+If the font has a preon sound, **Ignite** plays that first and the blade lights when the sound ends, and the button reads **Cancel preon** until then. A postoff sound plays once the blade is out. A style can have a light for either one, and with no font loaded we give each light a second so you can still see it. If the font has no sound for a light your style has, the panel says so, since the light won't show on the saber with that font either.
 
 In the top right corner, small numbers show what the saber's sensors would read: swing, tilt, turn and twist.
 

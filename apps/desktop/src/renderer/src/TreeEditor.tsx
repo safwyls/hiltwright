@@ -1,11 +1,12 @@
 // The full style editor: every ProffieOS template, laid out as a stack of layers. The root is normally
 // Layers<base, ...layers, InOutTrL<...>>: the stack reads top-first down the left, with the base and the ignition pinned
-// underneath, and the chosen layer opens on the right as a card of What / Where / When (LayerCard.tsx). Layers the
+// underneath. Layers after the ignition are the ones that show on a dark blade (preon, postoff), and are listed apart, at
+// the top. The chosen layer opens on the right as a card of What / Where / When (LayerCard.tsx). Layers the
 // card does not recognise open as a tree, so anything the official style editor can express still pastes, edits and
 // prints back out as C++.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeStyleCode, cloneNode, composedName, firstColour, layerCue, parseStyle, partLayer, pastedAuthor, readBase, readLayer, swatchHex, type Cue, type LayerCard, type Node, type StyleOrigin, type StylePart } from '@hiltwright/core';
+import { analyzeStyleCode, cloneNode, composedName, firstColour, hiddenByIgnition, ignitionAt, layerAnswers, layerCue, lightWithSound, parseStyle, partLayer, pastedAuthor, readBase, readLayer, retractWithSound, retractsAhead, setTimeLight, swatchHex, type Cue, type LayerCard, type Node, type StyleOrigin, type StylePart } from '@hiltwright/core';
 import { Icon } from './Icon';
 import { LayerCardView } from './LayerCard';
 import { NodeCard } from './NodeCard';
@@ -30,7 +31,7 @@ function tagFor(card: LayerCard, cue: Cue | null): string {
   if (cue?.effect) return friendlyEnum(cue.effect).toLowerCase();
   return 'always';
 }
-const isOnOff = (n: Node | undefined): boolean => !!n && /^InOut(Tr|Helper)L$/.test(n.name);
+const showsOff = (n: Node): boolean => ['preon', 'postoff'].includes(layerAnswers(n) ?? '');
 
 // Random, not counted: keys live on in the undo history, which outlasts this module when it is reloaded, so a counter
 // starting again at 1 would hand a new layer the key of an old one (and open the wrong card).
@@ -66,9 +67,23 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
   const last = tree.args.length - 1;
-  const onOff = isLayers && last > 0 && isOnOff(tree.args[last]) ? last : -1;
-  const top = onOff > 0 ? onOff - 1 : last; // the highest layer that can move: the ignition stays last
-  const stack = isLayers ? tree.args.map((n, a) => ({ n, a })).slice(1, top + 1).reverse() : [];
+  const onOff = ignitionAt(tree);
+  const top = onOff > 0 ? onOff - 1 : last; // the highest layer under the ignition
+  // The two runs of layers that can be put in another order, each top first: over the ignition, and under it.
+  const layersOf = (from: number, to: number) => (isLayers ? tree.args.map((n, a) => ({ n, a })).slice(from, to + 1).reverse() : []);
+  const over = onOff > 0 ? layersOf(onOff + 1, last) : [];
+  const stack = layersOf(1, top);
+  const runOf = (a: number) => (onOff > 0 && a > onOff ? over : stack);
+  /** Layers for a dark blade that sit under the ignition, where it hides them. */
+  const buried = useMemo(() => hiddenByIgnition(tree), [tree]);
+  /** The blade is out before a light for after retraction starts, which waits for the font's retraction sound. */
+  const ahead = useMemo(() => retractsAhead(tree), [tree]);
+  /** One press puts right both ends of a light: the blade goes out with its sound, and the light lasts as long as its own. */
+  const matchSound = () => {
+    const { args, ks, ls } = lined(); args[current] = lightWithSound(args[current]);
+    if (ahead && layerAnswers(args[current]) === 'postoff') args[ahead.at] = retractWithSound(args[ahead.at]);
+    apply(args, ks, ls, true);
+  };
   const cards = useMemo(() => tree.args.map((n, a) => (a === 0 ? readBase(n) : readLayer(n))), [tree]);
   const labelAt = (a: number): string => labels[a] ?? '';
 
@@ -86,22 +101,23 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
   const setLabel = (a: number, v: string) => { const { args, ks, ls } = lined(); ls[a] = v.trim() ? v : null; apply(args, ks, ls); };
   /** Move layer `a` so it shows at `slot` in the list (0 is the top), shifting the others: one undo step. */
   const moveTo = (a: number, slot: number) => {
-    const shown = stack.map((s) => s.a); // top first
+    const shown = runOf(a).map((s) => s.a); // top first
     const from = shown.indexOf(a); if (from < 0) return;
     const order = shown.slice(); order.splice(from, 1); order.splice(slot > from ? slot - 1 : slot, 0, a);
     if (order.every((x, i) => x === shown[i])) return;
     const { args, ks, ls } = lined();
     const bottomUp = order.slice().reverse(); // Layers<> runs from the bottom of the stack up
     const [na, nk, nl] = [args.slice(), ks.slice(), ls.slice()];
-    bottomUp.forEach((src, i) => { na[1 + i] = args[src]; nk[1 + i] = ks[src]; nl[1 + i] = ls[src]; });
+    const low = Math.min(...shown);
+    bottomUp.forEach((src, i) => { na[low + i] = args[src]; nk[low + i] = ks[src]; nl[low + i] = ls[src]; });
     apply(na, nk, nl, true);
   };
   // Dragging a row: it dims where it was and a line marks where it will land. A press that does not move is a click.
   const [drag, setDrag] = useState<{ a: number; slot: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
-  const slotAt = (y: number): number => {
-    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>('.li[data-movable]') ?? [])];
+  const slotAt = (y: number, a: number): number => {
+    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>(`.li[data-movable="${runOf(a) === over ? 'over' : 'under'}"]`) ?? [])];
     const i = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
     return i < 0 ? rows.length : i;
   };
@@ -111,24 +127,31 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
     const onMove = (m: PointerEvent) => {
       if (!live && Math.abs(m.clientY - y0) < 5) return;
       if (!live) { live = true; dragged.current = true; document.body.classList.add('dragging-layer'); }
-      setDrag({ a, slot: slotAt(m.clientY) });
+      setDrag({ a, slot: slotAt(m.clientY, a) });
     };
     const onUp = (u: PointerEvent) => {
       window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
       document.body.classList.remove('dragging-layer');
-      if (live && u.type === 'pointerup') moveTo(a, slotAt(u.clientY));
+      if (live && u.type === 'pointerup') moveTo(a, slotAt(u.clientY, a));
       setDrag(null);
       if (live) setTimeout(() => { dragged.current = false; }, 0); // after the click the drop may fire, whichever row it lands on
     };
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
   };
-  const move = (a: number, dir: 1 | -1) => { const b = a + dir; if (b < 1 || b > top) return; const { args, ks, ls } = lined(); [args[a], args[b]] = [args[b], args[a]]; [ks[a], ks[b]] = [ks[b], ks[a]]; [ls[a], ls[b]] = [ls[b], ls[a]]; apply(args, ks, ls, true); };
+  const move = (a: number, dir: 1 | -1) => { const b = a + dir; if (!runOf(a).some((s) => s.a === b)) return; const { args, ks, ls } = lined(); [args[a], args[b]] = [args[b], args[a]]; [ks[a], ks[b]] = [ks[b], ks[a]]; [ls[a], ls[b]] = [ls[b], ls[a]]; apply(args, ks, ls, true); };
   const remove = (a: number) => { const { args, ks, ls } = lined(); args.splice(a, 1); const [k] = ks.splice(a, 1); ls.splice(a, 1); setHidden((h) => { const n = new Set(h); n.delete(k); return n; }); setSel(null); apply(args, ks, ls, true); };
   const insert = (n: Node, label: string | null = null, at = top + 1) => { const { args, ks, ls } = lined(); const k = freshKey(); args.splice(at, 0, n); ks.splice(at, 0, k); ls.splice(at, 0, label); setSel(k); apply(args, ks, ls, true); };
+  /** To the very top, over the ignition: where a layer has to be to show on a dark blade. */
+  const lift = (a: number) => { const { args, ks, ls } = lined(); for (const list of [args, ks, ls] as unknown[][]) list.push(...list.splice(a, 1)); apply(args, ks, ls, true); };
   /** One of our parts: a layer on top, or a new base or ignition where the old one was. Its colours take settings the style is not using. */
   const addPart = (p: StylePart) => {
     const at = p.group === 'base' ? 0 : p.answers === 'ignition' ? onOff : -1;
-    if (at < 0) { insert(partLayer(p, tree), p.name, p.answers === 'ignition' ? tree.args.length : top + 1); return; }
+    if (at < 0) {
+      // A first ignition goes under what shows on a dark blade, and those go on top of everything.
+      const off = tree.args.findIndex((l, i) => i > 0 && showsOff(l));
+      insert(partLayer(p, tree), p.name, p.answers === 'preon' || p.answers === 'postoff' ? tree.args.length : p.answers !== 'ignition' ? top + 1 : off < 0 ? tree.args.length : off);
+      return;
+    }
     const { args, ks, ls } = lined();
     args[at] = partLayer(p, { name: 'Layers', args: args.filter((_, i) => i !== at) }); ls[at] = p.name; setSel(ks[at]);
     apply(args, ks, ls, true);
@@ -153,11 +176,12 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
     const n = tree.args[a]; const card = cards[a]; const cue = a === 0 ? null : layerCue(n, card);
     const led = firstColour(n); const hex = led && swatchHex(led); const off = hidden.has(keys.current[a]);
     const pick = () => { if (dragged.current) return; setSel(keys.current[a]); closeAdd(); };
-    const shownAt = stack.findIndex((s) => s.a === a);
-    const dropCls = drag && !pinned && drag.a !== a ? (drag.slot === shownAt ? 'drop-before' : drag.slot === stack.length && shownAt === stack.length - 1 ? 'drop-after' : '') : '';
+    const run = runOf(a); const shownAt = run.findIndex((s) => s.a === a);
+    const dropCls = drag && !pinned && drag.a !== a && run.some((s) => s.a === drag.a) ? (drag.slot === shownAt ? 'drop-before' : drag.slot === run.length && shownAt === run.length - 1 ? 'drop-after' : '') : '';
+    const sunk = buried.some((b) => b.at === a);
     return (
       <div key={keys.current[a]} className={`li ${!adding && current === a ? 'on' : ''} ${off ? 'muted' : ''} ${pinned ? 'pinned' : ''} ${drag?.a === a ? 'lifted' : ''} ${dropCls}`} role="button" tabIndex={0} aria-current={!adding && current === a} data-item={itemOf('layer', a)} data-name={labelAt(a) || (a === 0 ? 'Blade' : defaultName(n, card))}
-        title={`${labelAt(a) || (a === 0 ? 'Blade' : defaultName(n, card))}${pinned ? '' : '. Drag to move it, or Alt+Up / Alt+Down.'}`} data-movable={pinned ? undefined : ''}
+        title={`${labelAt(a) || (a === 0 ? 'Blade' : defaultName(n, card))}${pinned ? '' : '. Drag to move it, or Alt+Up / Alt+Down.'}`} data-movable={pinned ? undefined : run === over ? 'over' : 'under'}
         onPointerDown={pinned ? undefined : (e) => startDrag(e, a)} onClick={pick}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
@@ -166,7 +190,7 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
         {pinned ? <span className="iconbtn pinlock" style={{ width: 14 }} title="Stays at the bottom of the stack"><Icon name="lock" /></span> : <Icon name="grip" className="grip" />}
         {a === onOff ? <span className="onoff"><Icon name="power" /></span> : <span className="sq" style={{ background: hex ?? 'transparent', borderStyle: hex ? 'solid' : 'dashed', boxShadow: hex ? `0 0 6px ${hex}` : 'none' }} />}
         <span className="nm ellip">{labelAt(a) || (a === 0 ? 'Blade' : defaultName(n, card))}</span>
-        {!pinned && <span className="when">{tagFor(card, cue)}</span>}
+        {!pinned && <span className="when" title={sunk ? 'The ignition hides this layer' : undefined}>{sunk && <Icon name="warn" />}{tagFor(card, cue)}</span>}
         {!pinned && <button type="button" className="iconbtn" aria-label={off ? 'Show this layer in the preview' : 'Hide this layer in the preview'} title={off ? 'Hidden in the preview' : 'Hide in the preview'} onClick={(e) => { e.stopPropagation(); toggleHidden(a); }}><Icon name={off ? 'eyeOff' : 'eye'} /></button>}
       </div>
     );
@@ -175,6 +199,8 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
   const n = tree.args[current]; const card = cards[current];
   const isBase = current === 0; const pinned = isBase || current === onOff;
   const cue = isBase ? null : layerCue(n, card);
+  const run = runOf(current); const hides = buried.find((b) => b.at === current);
+  const late = !!ahead && !!n && layerAnswers(n) === 'postoff'; const set = !isBase && n ? setTimeLight(n) : null;
 
   return (
     <div className="col" style={{ gap: 12 }}>
@@ -186,6 +212,9 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
           </div>
           <span className="hint stackhint">Top paints over the ones below.</span>
           <div className="list stack" ref={listRef}>
+            {over.length > 0 && <div className="sep first">Shows on a dark blade</div>}
+            {over.map(({ a }) => row(a, false))}
+            {over.length > 0 && <div className="sep">On the lit blade</div>}
             {stack.map(({ a }) => row(a, false))}
             {!stack.length && <span className="hint" style={{ padding: '8px 10px' }}>No layers yet. Add one to paint an effect over the blade.</span>}
             <div className="sep">Underneath everything</div>
@@ -224,12 +253,24 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
               {!sections.length && <span className="hint">Nothing matches.</span>}
             </div>
           ) : n ? (
+            <div className="col" style={{ gap: 12 }}>
+            {hides && (
+              <div className="note amber"><Icon name="warn" /><span className="grow">This layer plays {hides.answers === 'preon' ? 'before the blade lights' : 'after the blade goes out'}, but the ignition is over the layer and keeps a dark blade black. Move the layer over the ignition to see the light.</span>
+                <button type="button" className="btn sm" onClick={() => lift(current)}><span className="b"><span className="i"><Icon name="up" />Move it up</span></span></button></div>
+            )}
+            {!hides && (late || set) && (
+              <div className="note amber"><Icon name="clock" /><span className="grow">
+                {late ? <>The blade is out after {ahead!.ms} ms, then stays dark until the font’s retraction sound ends, often a second or more. Match the sound and this light follows straight on{set ? ', for as long as the postoff sound' : ''}.</>
+                  : <>This light lasts {set!.ms} ms, however long the font’s {set!.plays} sound is. Match the sound and {set!.plays === 'preon' ? 'the blade lights just as the light ends' : 'both end together'}.</>}</span>
+                <button type="button" className="btn sm" onClick={matchSound}><span className="b"><span className="i"><Icon name="check" />Match the sound</span></span></button></div>
+            )}
             <LayerCardView key={keys.current[current]} layer={n} card={card} base={isBase} pinned={pinned}
               name={labelAt(current)} defaultName={isBase ? 'Blade' : defaultName(n, card)} onName={(v) => setLabel(current, v)}
               onChange={(m) => setLayer(current, m)} cue={cue} onCue={onCue}
               hidden={hidden.has(keys.current[current])} onHidden={pinned ? undefined : () => toggleHidden(current)}
               onRemove={pinned ? undefined : () => remove(current)} onDuplicate={pinned ? undefined : () => insert(cloneNode(n), labelAt(current) ? `${labelAt(current)} copy` : null, current + 1)}
-              onMove={pinned ? undefined : (dir) => move(current, dir)} canUp={current < top} canDown={current > 1} />
+              onMove={pinned ? undefined : (dir) => move(current, dir)} canUp={run[0]?.a !== current} canDown={run[run.length - 1]?.a !== current} />
+            </div>
           ) : null}
         </div>
       </div></div>

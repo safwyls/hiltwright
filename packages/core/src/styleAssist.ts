@@ -5,13 +5,13 @@
 
 import { ledColour } from './bladeColour';
 import { SCENES, drawBlade, travelAlone, type BladePicture, type SceneName } from './bladePicture';
-import { SENSORS, colourHex } from './layerCard';
+import { SENSORS, colourHex, setTimeLight } from './layerCard';
 import { checkStyle } from './styleCheck';
 import { sameWord, templatesMeant, words as wordsOf, wordsForTemplate } from './lookup';
 import { knownSaber, libraryList, libraryNames, libraryStyleNamed, libraryTree } from './styleLibrary';
 import { changeWords, compareLayers, layerLine, layersIn, listLayers, type LayerStack } from './layerList';
 import { FOLLOW_CHOICES, followWords, hasSpeed, setSpeed, speedFollows, type Follows } from './layerSpeed';
-import { DIAL_RANGE, PART_GROUPS, STYLE_PARTS, addParts, partCanFollow, stackParts, type Dial, type PartGroup, type PartPick, type StylePart } from './styleParts';
+import { DIAL_RANGE, PART_GROUPS, STYLE_PARTS, addParts, hiddenByIgnition, partCanFollow, retractsAhead, stackParts, type Dial, type PartGroup, type PartPick, type StylePart } from './styleParts';
 import { CATALOGUE, defaultTree, evaluateStyle, firstColour, fixedNumber, parseStyle, printStyle, APPROXIMATE_WORDS, type CatEntry, type Kind, type Node } from './styleTree';
 
 /** One tool as a model is told about it. `parameters` is JSON Schema with every property required (null where optional). */
@@ -344,6 +344,13 @@ function preview(args: Record<string, unknown>, ctx: AssistContext): AssistResul
   if (run.stoppedAt !== null) out.push(`WARNING: the style is so heavy that the preview stopped ${run.stoppedAt} ms in. A saber may struggle to run it too.`);
   const moved = addedBaseMotion(r.tree, ctx.current.code);
   if (moved.length) out.push(`WARNING: the base changes colour by ${moved.join(' and ')}. That belongs in a layer of its own, which the owner can edit, hide or remove: keep the resting colour or pattern in the base, paint the change over it with AlphaL<COLOUR, STRENGTH>, and preview again. Leave it in the base only when the owner asked for that, or when the colours are one pattern that makes no sense apart.`);
+  for (const h of hiddenByIgnition(r.tree)) out.push(`WARNING: layer ${h.at} plays ${h.answers === 'preon' ? 'before ignition' : 'after retraction'}, but InOutTrL comes after it and keeps a dark blade black, so nobody would see it. Move that layer behind InOutTrL.`);
+  r.tree.args.forEach((l, i) => {
+    const set = setTimeLight(l); const sound = `WavLen<EFFECT_${set?.plays.toUpperCase()}>`;
+    if (set) out.push(`WARNING: layer ${i} lasts ${set.ms} ms on ${set.plays}, however long the font's ${set.plays} sound is. Time it by that sound, as in TrFadeX<${sound}>, or TrFadeX<Mult<${sound},Int<16384>>> for half of it.`);
+  });
+  const ahead = retractsAhead(r.tree);
+  if (ahead) out.push(`WARNING: the blade is out after ${ahead.ms} ms, but the light for after retraction waits for the font's retraction sound to end, often a second or more, and the blade is dark in between. Unless the owner asked for a quick retraction, give the one in layer ${ahead.at} the time RetractionTime<0>, as in TrWipeInX<RetractionTime<0>>: it lasts as long as that sound.`);
   for (const line of sharedSettings(r.tree).values()) out.push(`WARNING: ${line}`);
   if (report.unsupported.length) out.push(`The preview skips these parts, so the picture does not show them: ${report.unsupported.join(', ')}. If one is a plain number or a colour, it is probably in the wrong place.`);
   if (report.approximate.length) out.push(`Shown roughly: ${report.approximate.map((k) => APPROXIMATE_WORDS[k] ?? k).join(', ')}.`);
@@ -507,7 +514,7 @@ export function styleGuide(): string {
   return `Making or changing a blade style
 - When the owner asks for a look or a change, make it. Build it from parts, or write what no part does, and hold what comes back against the owner's words. Fix what is off, then call propose_style with the same style. Do not ask permission to start. When a word could mean two things, make the likelier one and say how you took it; ask first only when a wrong guess would throw away the owner's work.
 - Parts come first, below. Our own finished styles (find_styles) help when the owner names one, or wants to see what there is. Write code by hand only for what no part or dial does: build the rest, ask for its code with show_code, and change that.
-- Preview in the scene that shows what the owner asked about: "swing" for whatever answers a swing, "tilt" for angle and twist, "hits" and "holds" for effects, "force" for the Force button, "power" for ignition, "idle" for a pattern, "fight" for a whole new style. Judge by the measurements as much as by the picture. Something gradual has clear steps from a slow swing to a fast one, and a change to the tip leaves the middle as it was. "idle" also names the colours on the blade, says how much of it each one has, and says whether separate lights keep their places: a colour the owner did not ask for means that two are mixing. One preview is usually enough, and each one uses some of the owner's ChatGPT plan: preview again only after changing something, and when a request needs two scenes, ask for both in the same step.
+- Preview in the scene that shows what the owner asked about: "swing" for whatever answers a swing, "tilt" for angle and twist, "hits" and "holds" for effects, "force" for the Force button, "power" for ignition, "preon" for what shows just before ignition or after retraction, "idle" for a pattern, "fight" for a whole new style. Judge by the measurements as much as by the picture. Something gradual has clear steps from a slow swing to a fast one, and a change to the tip leaves the middle as it was. "idle" also names the colours on the blade, says how much of it each one has, and says whether separate lights keep their places: a colour the owner did not ask for means that two are mixing. One preview is usually enough, and each one uses some of the owner's ChatGPT plan: preview again only after changing something, and when a request needs two scenes, ask for both in the same step.
 - When the owner says something is not right, work out which part they mean, change that part, and leave the rest. Change a number by enough to see: by a third or more, not a tenth.
 - To change the style in the editor, use build_style with start "current", and leave alone what the owner did not ask to change. First find the layer they mean in the list of layers, by its name, its colour and what it does: a dark streak running over the blade is a black layer that runs, not the bands of the base. How fast a layer moves, and whether that follows the blade's angle or the swing, is "change". Another part in a layer's place is "instead_of", and a new effect is one more part. For a colour or another number inside a layer, change the code and preview it; no parts, no change and show_code gives the code when you have not seen it. When the owner asks for a new style, or no style is open, build a new one and set new_style, so the style they have open is left as it is.
 - Never put style code in a reply. The code goes to propose_style, and the owner sees it in the editor.
@@ -524,12 +531,13 @@ Building from parts
 - Parts for different moments never get in each other's way, so stack those freely. Parts that show all the time do: one or two over the base read well, and more turn to mush.
 - Let one idea run through all of it. Fire has sparks on a clash, a clash that cools slowly and flames in a swing. Water has rings on a clash, a force wave and a lockup in its own blue. A broken blade stutters when it lights.
 - Two or three colours that belong together, and one accent, usually white or a pale shade for hits. A layer in the colour of the blade under it does not show.
+- The parts for before it lights and after it goes out are timed by the font's preon and postoff sounds, and a font without the sound shows none of the light. Add one when the owner asks for it, or when it completes the idea of a whole new style, and then tell the owner that the font needs that sound. Neither is the ignition: a style keeps its own. The light for after starts when the retraction sound ends, so with one the blade goes out in RetractionTime<0>, which is as long as that sound.
 - Dials are percent of how the part comes. Change one by a third or more, or nobody sees it. Where it says pace*, the speed can also follow the blade's angle or the swing: "follows".
 The parts, each as id [its colours, in order | its dials]: what it does. Also: other words owners use for it.
 ${PART_LIST}
 
 How a style is built
-- A style is one colour, usually Layers<BASE, LAYER, LAYER, ...>. The base is painted first and each layer over the ones before it. The last layer is the ignition and retraction (InOutTrL).
+- A style is one colour, usually Layers<BASE, LAYER, LAYER, ...>. The base is painted first and each layer over the ones before it. Over those goes the ignition and retraction (InOutTrL), which keeps the blade black while it is off. What shows on a dark blade, on EFFECT_PREON or EFFECT_POSTOFF, goes after InOutTrL, and nothing else does. Its times are shares of WavLen<> of that effect, so it lasts as long as the font's sound.
 - The base is the blade at rest: its colour, or a pattern that is always there, such as a flicker, fire or stripes. Whatever answers something (a swing, the blade's angle, a twist, a hit) or covers only part of the blade is a layer of its own, so the owner can edit, hide or remove that part without touching the blade's colour. A pattern in the base may still change pace with the swing, such as stripes that speed up.
 - A layer paints only its own colour. Never repeat the base colour in a layer: the copy would stay as it is when the owner changes the base. AlphaL<COLOUR, STRENGTH> lets the base show through. This layer is clear at rest, and in a swing lights the tip and reaches further down the blade the faster the swing:
 ${SWING_TIP}
@@ -544,6 +552,7 @@ What owners usually mean
 - Unstable, crackling, cracked, Kylo Ren: a solid blade with dark cracks racing from the hilt to the tip, each one deepening and fading as it goes, as the base: the part cracks. Cracks that open and close at random spots look like raindrops, and the whole blade changing at once is a flicker. Stay within the blade's own colour, darker: an unstable red is a deep red, and goes toward orange only when the owner asks.
 - Deep, dark, rich: a purer colour, not a dimmer one. A lit blade is far brighter than a colour on a page, and its middle goes nearly white, so keep the lesser channels at or near 0: #d8000c is a deep red, #0024e0 a deep blue. A dark swatch such as #400000 only gives a dim blade.
 - Ripple, wave, flow, stream: several soft bands that travel along the whole blade one after another, as the base: the parts ripple and flow, or rush to follow the swing. One lone spot is not a ripple. They run outward, from the hilt to the tip. In StripesX that is a speed below 0, and above 0 runs toward the hilt.
+- Preon, charging, powering up, warming up, before it lights: the parts for before it lights. Postoff, cooling down, dying out, after it goes out: the parts for after. How the blade lights or goes out is the ignition.
 - Flicker, shimmer, hum, alive: the whole blade at once and gently, usually with the sound (AudioFlicker). Pulse, breathe: the whole blade slowly, over two or three seconds.
 - Lights, bulbs, ornaments, fairy lights, a Christmas tree, dots or gems along the blade: separate lights that stay where they are: the parts ornaments, gold_bulbs, taking_turns and stars, over a base of the tree's or the sky's colour, or over black for lights on a dark blade.
 - Sparkle, glitter, snow: the part sparkle, which throws short sparks at random places that smear as they fade. They never stay put, so they cannot be lights or bulbs.

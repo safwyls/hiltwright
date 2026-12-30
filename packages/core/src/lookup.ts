@@ -119,6 +119,7 @@ export const TEMPLATE_WORDS: readonly { words: string; templates: readonly strin
   { words: 'turn roll rotate wrist twisting', templates: ['TwistAngle', 'TwistAcceleration'] },
   { words: 'charge power fuel gauge', templates: ['BatteryLevel'] },
   { words: 'ignite ignition retract retraction power start stop turn off', templates: ['InOutTrL', 'IgnitionTime', 'RetractionTime', 'IgnitionDelay', 'RetractionDelay'] },
+  { words: 'preon postoff before after charge charging windup cooldown dark', templates: ['TransitionEffectL', 'WavLen', 'TrConcat'] },
   { words: 'extend unroll along sweep', templates: ['TrWipe', 'TrWipeIn', 'TrWipeX', 'TrWipeInX', 'TrCenterWipe', 'TrCenterWipeIn'] },
   { words: 'spread spreading outward ring rings shockwave ripple', templates: ['TrWaveX', 'TrCenterWipe', 'ResponsiveBlastWaveL'] },
   { words: 'spark leading racing', templates: ['TrWipeSparkTip', 'TrSparkX', 'TrWipeInSparkTip'] },

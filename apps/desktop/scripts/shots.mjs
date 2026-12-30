@@ -64,6 +64,12 @@ const STATES = {
   'editor-add': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500);") },
   'editor-add-base': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'base blade'); await sleep(400);") },
   'editor-add-scrolled': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'base blade'); await sleep(300); document.querySelector('[data-part=\"ripple\"]').scrollIntoView({ block: 'center' }); await sleep(400);") },
+  'editor-add-power': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'on & off'); await sleep(400);") },
+  // A light for before ignition and one for after retraction: on their cards in Simple, and over the ignition in Full.
+  'editor-dark': { page: 'editor', js: run("for (const [card, light] of [['Preon (before it lights)', 'Hilt glow'], ['Postoff (after it goes out)', 'Gun smoke']]) { click('button[role=combobox][aria-label=\"' + card + '\"]'); await sleep(300); click('[role=option]', light); await sleep(400); } document.querySelector('button[role=combobox][aria-label=\"Postoff (after it goes out)\"]').scrollIntoView({ block: 'center' }); await sleep(500);") },
+  'editor-dark-layers': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); for (const part of ['cooling_hilt', 'charge_up']) { click('button', 'add'); await sleep(500); click('button', 'on & off'); await sleep(400); click('[data-part=\"' + part + '\"]'); await sleep(600); }") },
+  'editor-dark-ahead': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'on & off'); await sleep(400); click('[data-part=\"cooling_hilt\"]'); await sleep(600);") },
+  'editor-dark-buried': { page: 'editor', js: run("click('button[aria-label=\"Paste a style\"]'); await sleep(400); typeInto(document.querySelector('textarea'), 'Layers<Blue,TransitionEffectL<TrConcat<TrInstant,AlphaL<White,Int<20000>>,TrFadeX<WavLen<EFFECT_PREON>>>,EFFECT_PREON>,ResponsiveClashL<White>,InOutTrL<TrWipe<300>,TrWipeIn<500>>>'); await sleep(200); click('label', 'author unknown'); await sleep(200); click('button', 'open it in the editor'); await sleep(800); click('.stack .li', 'preon'); await sleep(500);") },
   'editor-add-templates': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); click('button', 'proffieos templates'); await sleep(400);") },
   'editor-add-search': { page: 'editor', js: run("click('[role=tab]', 'full'); await sleep(700); click('button', 'add'); await sleep(500); typeInto(document.querySelector('input[aria-label=\"Search layers\"]'), 'cutting through a door'); await sleep(500);") },
   'fonts-preset': { page: 'fonts', js: run("click('[role=tab]', 'preset fonts'); await sleep(500);") },
@@ -92,6 +98,7 @@ const STATES = {
   'card-font-picked': { page: 'live-card', js: run("await sleep(1500); click('tbody tr:not(.grp)'); await sleep(400);") },
   // Gestures opened, with a swing and a twist turned on: every choice the Fett263 prop has. The saber is kept between
   // window sizes, so a switch the last one turned on is left alone.
+  'wiring-gestures-off': { page: 'wiring', js: run("click('[data-testid=gestures] > button'); await sleep(300); document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
   'wiring-gestures': { page: 'wiring', js: run("click('[data-testid=gestures] > button'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
   'diag-reboot': { page: 'diag', js: run("const i = document.querySelector('input[placeholder=\"Type a command\"]'); i.focus(); typeInto(i, 'reboot'); await sleep(200); i.form.requestSubmit(); await sleep(600);") },
 };
@@ -289,6 +296,11 @@ SERIES.assistant = { page: 'armory', prepare: standInForOpenAi, shots: [
 SERIES['assistant-themes'] = { page: 'presets', shots: [
   { name: 'assistant-open', js: run("click('.top button', 'assistant'); await sleep(700);") },
   ...themeIds.map((id) => ({ name: `assistant-open-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(500);`) })),
+] };
+// Wiring's Gestures open, in every theme.
+SERIES['wiring-gestures-themes'] = { page: 'wiring', shots: [
+  { name: 'wiring-gestures-open', js: run("click('[data-testid=gestures] > button'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
+  ...themeIds.map((id) => ({ name: `wiring-gestures-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(500);`) })),
 ] };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];

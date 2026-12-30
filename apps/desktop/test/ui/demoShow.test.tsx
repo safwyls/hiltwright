@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { STARTER_LOOKS } from '@hiltwright/core';
+import { STARTER_LOOKS, parseStyle, treeToLook } from '@hiltwright/core';
 import type { Showing } from '../../src/renderer/src/showing';
 import { SWINGS, TILTS } from '../../src/renderer/src/flourish';
 import { DEFAULT_SCENE } from '../../src/shared/demoSettings';
@@ -127,6 +127,15 @@ describe('a style shown in the demo room', () => {
     expect(what('colours')).toEqual([['colours', [[1, expect.any(String)]]]]);
     await pass(3000);
     expect(what('play')).toEqual([['play', []]]); // it moves by itself, so there is nothing to show by swinging
+  });
+
+  it('says when the font has no sound for a light the style has', async () => {
+    const glow = treeToLook({ version: 2, name: 'Glowing', tree: parseStyle('Layers<Blue,InOutTrL<TrWipe<300>,TrWipeIn<500>>,TransitionEffectL<TrConcat<TrInstant,AlphaL<White,Int<20000>>,TrFadeX<WavLen<EFFECT_PREON>>>,EFFECT_PREON>>') }, 'glowing', 'Glowing');
+    vi.mocked(window.hiltwright.looks.list).mockResolvedValue([glow]);
+    await open(the('font', 'Alpha')); await pass(8000);
+    expect(document.body.textContent).not.toContain('has no preon sound');
+    show(the('style', 'glowing')); await pass(8000);
+    expect(document.body.textContent).toContain('Alpha has no preon sound, so the light Glowing has for before ignition does not play.');
   });
 
   it('gives way to the next one asked for', async () => {

@@ -78,8 +78,11 @@ A sound font whose sounds can overlap, with numbered names such as `clsh01.wav`.
 ## Power pin
 The board pin that supplies power to a blade's LEDs. Two blades can share one power pin. A wrong power pin can damage hardware, so Hiltwright asks you to confirm the wiring before it installs.
 
+## Postoff
+A sound that plays once the blade has gone out, in fonts that have one (`pstoff01.wav`). A style can show a light with it, such as a hilt cooling down. See [Before and after the blade](style-editor.html#before-and-after-the-blade).
+
 ## Preon
-A sound, and sometimes a light effect, that plays before the blade ignites.
+A sound that plays before the blade ignites, in fonts that have one (`preon01.wav`). A style can show a light with it, and the blade lights when the sound ends. See [Before and after the blade](style-editor.html#before-and-after-the-blade).
 
 ## Preset
 One setup you switch to with the buttons: a sound font, a music track, and a style for each blade. See [Presets](presets.html).

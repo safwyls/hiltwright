@@ -3,7 +3,7 @@ export * from './config';
 export * from './protocol';
 export * from './looks';
 export * from './lookLibrary';
-export { BladeSim, CLASH_G, PROPS, propBehaviour, type PropBehaviour, SIMULATED_LOOKS, canSimulateLook, registerStyleSim, unregisterStyleSim, prims, type EffectType, type LockupType, type ColorFn, type SimEffect } from './sim';
+export { BladeSim, CLASH_G, PROPS, propBehaviour, type PropBehaviour, SIMULATED_LOOKS, canSimulateLook, registerStyleSim, unregisterStyleSim, showsWhileOff, OFF_SOUND_SECONDS, type OffEffect, prims, type EffectType, type LockupType, type ColorFn, type SimEffect } from './sim';
 export * from './styleBuilder';
 export * from './styleTree';
 export * from './layerCard';
@@ -20,7 +20,7 @@ export { findFonts, fontVoice, measureFont, readWav, soundFilesOf, soundFit, sou
 export { SCENES, drawBlade, type BladeMoment, type BladePicture, type BladeRun, type SceneName } from './bladePicture';
 export * from './styleLibrary';
 export { TEMPLATE_WORDS, bestMatches, partsMeant, sameWord, templatesMeant, wordsForStyle, wordsForTemplate } from './lookup';
-export { DIAL_RANGE, PART_GROUPS, STYLE_PARTS, addParts, layerAnswers, partById, partLayer, partNamed, settingName, stackParts, type Dial, type PartColour, type PartEvent, type PartGroup, type PartPick, type PartStack, type StylePart } from './styleParts';
+export { DIAL_RANGE, PART_GROUPS, STYLE_PARTS, addParts, hiddenByIgnition, ignitionAt, layerAnswers, partById, partLayer, partNamed, retractWithSound, retractsAhead, settingName, stackParts, type Dial, type PartColour, type PartEvent, type PartGroup, type PartPick, type PartStack, type StylePart } from './styleParts';
 export * from './styleAssist';
 export * from './saberShare';
 export * from './styleShare';

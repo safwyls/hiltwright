@@ -218,6 +218,60 @@ describe('moving a layer', () => {
   });
 });
 
+describe('layers for a dark blade', () => {
+  const GLOW = printStyle(partLayer(partById('hilt_glow')!, null)); const COOL = printStyle(partLayer(partById('cooling_hilt')!, null));
+  const start = layersOf(BASE, CLASH, IGNITION, GLOW, COOL); const labels = [null, null, null, 'Glow', 'Cool'];
+  const press = (name: string, key: 'ArrowUp' | 'ArrowDown') => fireEvent.keyDown(row(name), { key, altKey: true });
+
+  it('are listed apart, on top, and move among themselves only', () => {
+    const onChange = vi.fn(); render(<Stack start={start} labels={labels} onChange={onChange} />);
+    const dark = screen.getByText('Shows on a dark blade'); const onLit = screen.getByText('On the lit blade');
+    const order = [dark, row('Cool'), row('Glow'), onLit, row(NAME.clash), row(NAME.ignition)];
+    order.slice(1).forEach((el, i) => expect(precedes(order[i], el)).toBe(true));
+    press('Cool', 'ArrowUp'); press('Glow', 'ArrowDown'); press(NAME.clash, 'ArrowUp'); expect(onChange).not.toHaveBeenCalled();
+    press('Glow', 'ArrowUp'); expect(printStyle(lastChange(onChange)[0])).toBe(layersOf(BASE, CLASH, IGNITION, COOL, GLOW));
+  });
+
+  it('are added over the ignition, and the ignition is replaced where it is', async () => {
+    const user = userEvent.setup(); const onChange = vi.fn(); render(<Stack onChange={onChange} />);
+    const add = async (part: string) => { await user.click(button('Add')); await user.click(button('On & off')); await user.click(document.querySelector<HTMLElement>(`[data-part="${part}"]`)!); };
+    await add('charge_up'); await add('stutter'); await add('ignition_flash');
+    expect(lastChange(onChange)[1].slice(-3)).toEqual(['Ignition flash', 'Stutter', 'Charge up']);
+  });
+
+  it('say so when the ignition hides them, and are moved over it by one press', async () => {
+    const user = userEvent.setup(); const onChange = vi.fn(); render(<Stack start={layersOf(BASE, GLOW, CLASH, IGNITION)} labels={[null, 'Glow']} onChange={onChange} />);
+    expect(text()).not.toContain('keeps a dark blade black');
+    await user.click(row('Glow')); expect(text()).toContain('keeps a dark blade black');
+    await user.click(button('Move it up'));
+    expect(printStyle(lastChange(onChange)[0])).toBe(layersOf(BASE, CLASH, IGNITION, GLOW)); expect(lastChange(onChange)[1].at(-1)).toBe('Glow');
+    expect(text()).not.toContain('keeps a dark blade black');
+  });
+
+  it('say when the blade is out before a light for after can start, and one press closes the gap', async () => {
+    const user = userEvent.setup(); const onChange = vi.fn(); render(<Stack start={layersOf(BASE, IGNITION, GLOW, COOL)} labels={[null, null, 'Glow', 'Cool']} onChange={onChange} />);
+    await user.click(row('Glow')); expect(text()).not.toContain('retraction sound ends');
+    await user.click(row('Cool')); expect(text()).toContain('stays dark until the font’s retraction sound ends');
+    await user.click(button('Match the sound'));
+    const code = printStyle(lastChange(onChange)[0]); expect(code).toContain('RetractionTime<0>'); expect(code.replace(/\s+/g, '')).toContain(COOL.replace(/\s+/g, ''));
+    expect(lastChange(onChange)[1]).toEqual([null, null, 'Glow', 'Cool']); expect(text()).not.toContain('retraction sound ends');
+    await user.click(row(NAME.ignition)); expect(text()).toContain('for as long as the font’s retraction sound.');
+  });
+
+  it('say when they last a set time, and one press matches them to the sound', async () => {
+    const user = userEvent.setup(); const onChange = vi.fn(); const flash = (e: string) => `TransitionEffectL<TrConcat<TrInstant,White,TrFade<300>>,${e}>`;
+    render(<Stack start={layersOf(BASE, IGNITION, flash('EFFECT_PREON'), flash('EFFECT_POSTOFF'))} labels={[null, null, 'Before', 'After']} onChange={onChange} />);
+    const code = () => printStyle(lastChange(onChange)[0]).replace(/\s+/g, '');
+    await user.click(row('Before')); expect(text()).toContain('This light lasts 300 ms, however long the font’s preon sound is.');
+    await user.click(button('Match the sound')); expect(code()).toContain('TrFadeX<WavLen<EFFECT_PREON>>'); expect(text()).not.toContain('This light lasts');
+    expect(code()).not.toContain('RetractionTime<0>');
+    // Too short and too soon at once is one note, and one press.
+    await user.click(row('After')); expect(text()).toContain('follows straight on, for as long as the postoff sound.');
+    await user.click(button('Match the sound')); expect(code()).toContain('TrFadeX<WavLen<EFFECT_POSTOFF>>'); expect(code()).toContain('RetractionTime<0>');
+    expect(screen.queryByRole('button', { name: 'Match the sound' })).toBeNull();
+  });
+});
+
 describe('dragging a layer', () => {
   const pointer = (x: number, y: number) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true });
   /** The movable rows, one above another, 40 px each: middles at 20, 60 and 100. */

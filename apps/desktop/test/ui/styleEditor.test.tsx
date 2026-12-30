@@ -199,6 +199,19 @@ describe('editing the Simple stack', () => {
     expect((lastAdded().style as StyleDoc).base).toEqual(newBlock(pulse));
   });
 
+  it('adds a light for before ignition and one for after retraction, and takes them out again', async () => {
+    const { user } = open(); const plain = styleToCpp(defaultStyle(), 'X');
+    expect(said()).not.toContain('A font without');
+    await choose(user, 'Preon (before it lights)', 'Hilt glow'); expect(said()).toContain('as long as the font’s preon sound does');
+    await choose(user, 'Postoff (after it goes out)', 'Gun smoke'); expect(said()).toContain('A font without those sounds shows no light there'); expect(said()).toContain('the blade goes out for as long as that sound');
+    await user.click(saveBtn()); await waitFor(() => expect(status()).toBe('Saved'));
+    await choose(user, 'Preon (before it lights)', 'Nothing'); await choose(user, 'Postoff (after it goes out)', 'Nothing');
+    await user.click(saveBtn()); await waitFor(() => expect(status()).toBe('Saved'));
+    const [first, second] = [api.looks.add.mock.calls[0], api.looks.update.mock.calls[0]].map((c) => (c as unknown[]).flatMap((a) => (a && typeof a === 'object' && 'style' in a ? [(a as LookDef).style as StyleDoc] : []))[0]);
+    expect([first.preon?.kind, first.postoff?.kind]).toEqual(['hilt_glow', 'gun_smoke']);
+    expect('preon' in second || 'postoff' in second).toBe(false); expect(styleToCpp(second, 'X')).toBe(plain);
+  });
+
   it('keeps a saved older Unstable as it was, and offers the new one in its place', async () => {
     const older = { ...defaultStyle('Ember'), base: newBlock(BASES.find((b) => b.kind === 'unstable')!) };
     const { user } = open({ editing: styleToLook(older, 'look_ember_1') });
