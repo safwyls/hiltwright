@@ -17,7 +17,7 @@ You need:
 ## 1 Download
 
 1. Open https://github.com/safwyls/hiltwright/releases/latest for the newest full release. Betas are on https://github.com/safwyls/hiltwright/releases, marked **Pre-release**.
-2. Download `Hiltwright-<version>-setup.exe`, such as `Hiltwright-0.3.0-setup.exe`.
+2. Download `Hiltwright-<version>-setup.exe`, such as `Hiltwright-0.4.0-setup.exe`.
 
 ## 2 Windows warnings when you run the installer
 
@@ -108,7 +108,7 @@ Unsigned files are sometimes flagged by mistake. If Defender or another antiviru
 
 0.2.0-beta.1 and 0.2.0-beta.2 can't update themselves. If you're on either, install the latest version by hand, once: download the installer and run it, as in sections 1 and 2. The new version installs over the old one, and your sabers, styles, fonts and backups are kept.
 
-A beta is offered the newest release, beta or full, and from 0.2.0 on, Hiltwright is offered only full releases. From 0.3.0, the **Get beta updates** switch on the Settings page chooses: with the switch on, Hiltwright is offered betas too, and with it off, full releases only.
+A beta is offered the newest release, beta or full, and from 0.2.0 on, Hiltwright is offered only full releases. From 0.3.0, the **Get beta updates** switch on the **Updates** tab of Settings chooses: with the switch on, Hiltwright is offered betas too, and with it off, full releases only.
 
 From 0.2.0-beta.3 on, Hiltwright looks for newer versions by itself:
 

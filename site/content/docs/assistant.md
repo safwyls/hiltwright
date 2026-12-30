@@ -4,7 +4,7 @@ summary: Ask about any page in your own words, or have presets, fonts and styles
 section: Getting started
 order: 5
 ---
-In versions after 0.3.0, the **Assistant** button in the top bar opens a chat beside the page you're on. You can ask what something means, or say what you want done and have the assistant do it. The assistant is ChatGPT working through Hiltwright on your own ChatGPT plan, and Hiltwright charges nothing for it. Everything the assistant does can also be done by hand on the pages, so you never need an account to use Hiltwright.
+From 0.4.0, the **Assistant** button in the top bar opens a chat beside the page you're on. You can ask what something means, or say what you want done and have the assistant do it. The assistant is ChatGPT working through Hiltwright on your own ChatGPT plan, and Hiltwright charges nothing for it. Everything the assistant does can also be done by hand on the pages, so you never need an account to use Hiltwright.
 
 ## Open the assistant and sign in
 

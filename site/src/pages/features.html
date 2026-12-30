@@ -1,6 +1,6 @@
 ---
 title: Features
-description: What every page of Hiltwright does: wiring, fonts, presets, the SD card, build and flash, live changes, styles, the style editor, the font library and the demo room.
+description: What every page of Hiltwright does: wiring, fonts, presets, the SD card, build and flash, live changes, styles, the style editor, the demo room, the font library and the assistant.
 nav: features
 ---
 <section class="pagehead">
@@ -8,7 +8,7 @@ nav: features
     <h1>Everything between a bare board and a finished saber.</h1>
     <p class="lede">Hiltwright has three parts. Install takes one saber from a plan to flashed firmware. Live edits a flashed saber while it is plugged in, with nothing built. The workshop is where you browse, build and try styles and fonts for any saber.</p>
     <nav class="jump" aria-label="On this page">
-      <a href="#saber-path">The saber path</a><a href="#workshop">The workshop</a><a href="#safety">Safety</a><a href="#not-yet">Not in it yet</a>
+      <a href="#saber-path">The saber path</a><a href="#workshop">The workshop</a><a href="#assistant">The assistant</a><a href="#safety">Safety</a><a href="#not-yet">Not in it yet</a>
     </nav>
   </div>
 </section>
@@ -40,6 +40,7 @@ nav: features
       <ul class="points">
         <li>A blade is anything the saber lights or runs: main blade, crystal chamber, accent LED, motor.</li>
         <li>The pin table shows which pins each blade uses, and any clash between them.</li>
+        <li>Gestures turn the blade on with a swing, twist, stab or thrust, and off with a twist. Which ones you get depends on the prop file.</li>
         <li>Nothing gets installed until you confirm the wiring, since a wrong power pin can damage hardware.</li>
       </ul>
       <a class="more" href="docs/wiring.html">Wiring in the docs</a>
@@ -84,6 +85,7 @@ nav: features
         <li>We recommend a card reader: it's about 30 times faster than the saber's own USB, which runs at USB 1.1 speed. Hiltwright finds the card as soon as it's in.</li>
         <li>"Prepare the card" copies the chosen fonts it lacks, puts the voice pack on, and removes the old presets file so the new list takes effect.</li>
         <li>Every font on the card is checked for the usual faults, such as a missing hum.</li>
+        <li>"Back up and remove" takes old fonts off the card. Each one is copied to your font library and checked first.</li>
         <li>No card reader? "Borrow the saber's card" has the saber lend its card over USB, more slowly.</li>
       </ul>
       <a class="more" href="docs/card.html">Card in the docs</a>
@@ -103,7 +105,7 @@ nav: features
       </ul>
       <a class="more" href="docs/build-and-install.html">Build &amp; Flash in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-27.png" width="1480" height="980" alt="Build and Flash with the Backups tab open, listing firmware backups that can be put back"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-27.png" width="1480" height="980" alt="Build and Flash with the Backups tab open, where every firmware backup is kept, and the build steps beside it"></figure>
   </div>
 
   <div class="wrap feature" id="live">
@@ -150,6 +152,8 @@ nav: features
         <li>Simple: a blade underneath, effects stacked on top, then the ignition and retraction.</li>
         <li>Full: every ProffieOS layer. Pick a layer, then say what it shows, where on the blade, and when.</li>
         <li>Open a Simple style in Full at any time.</li>
+        <li>The color you pick is the color the blade shows, since Hiltwright works out the LED values for you.</li>
+        <li>Preon and postoff: ten lights for before the blade ignites and after it goes out, timed to your font's own sounds.</li>
         <li>"Save as a style" adds it to your Styles, ready for any preset.</li>
       </ul>
       <a class="more" href="docs/style-editor.html">The editor in the docs</a>
@@ -162,6 +166,7 @@ nav: features
       <h3>Demo room</h3>
       <p>Try any style with any font on a saber in a dark room, before it goes near a real one.</p>
       <ul class="points">
+        <li>The blade looks the way it does on film, with a parabolic tip. If that's too punchy on your screen, there are two other ways to draw it.</li>
         <li>Ignite with Space. Drag to swing, and scroll to twist the hilt.</li>
         <li>Clash, blast, lockup, drag, melt, lightning block and special abilities, each with its key.</li>
         <li>The sound follows ProffieOS: SmoothSwing, pre-on and post-off, begin and end sounds.</li>
@@ -184,6 +189,24 @@ nav: features
       <a class="more" href="docs/font-library.html">The font library in the docs</a>
     </div>
     <figure class="frame"><img loading="lazy" src="assets/shots/clean-43.png" width="1480" height="980" alt="The Font library with one font open: its sounds, its maker and a button to copy it to a card"></figure>
+  </div>
+</section>
+
+<section class="band alt" id="assistant">
+  <div class="wrap feature">
+    <div>
+      <h2>Ask for it in your own words.</h2>
+      <p>The assistant is a chat beside whatever page you're on. Ask what something means, ask to be shown where it is, or say what you want and have it done for you.</p>
+      <ul class="points">
+        <li>"Make me a saber that looks like a dying star" puts a finished style in the editor, where you can keep changing it by hand or by asking.</li>
+        <li>"Give each preset a style that suits its font" changes the whole list, with an Undo beside it.</li>
+        <li>Anything headed for a plugged-in saber waits for your yes.</li>
+        <li>Installing firmware, confirming the wiring, and copying to or deleting from the card stay yours. The assistant can't do any of them.</li>
+        <li>The assistant runs on your own ChatGPT account and is completely optional. Nothing is sent to OpenAI until you sign in, and the docs list everything that is sent after that.</li>
+      </ul>
+      <a class="more" href="docs/assistant.html">The assistant in the docs</a>
+    </div>
+    <figure class="frame"><img loading="lazy" src="assets/feature/assistant.jpg" width="1480" height="980" alt="The demo room with the assistant open beside it: asked for a saber that looks like a dying star, and the blade it made glowing red and gold"></figure>
   </div>
 </section>
 

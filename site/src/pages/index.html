@@ -65,7 +65,7 @@ scripts: assets/stage.js, assets/blade-demo.js
   <div class="wrap">
     <h2>The install, broken down into five steps.</h2>
     <ol class="path five">
-      <li><span class="num">1</span><h3>Wiring</h3><p>Choose the board, the buttons and the prop file, then tell Hiltwright which pins each blade uses. Hiltwright checks the pins (against your installer's config file, if you have one) and writes the config for you.</p><a href="docs/wiring.html">How Wiring works</a></li>
+      <li><span class="num">1</span><h3>Wiring</h3><p>Choose the board, the buttons, the prop file and any gestures, then tell Hiltwright which pins each blade uses. Hiltwright checks the pins (against your installer's config file, if you have one) and writes the config for you.</p><a href="docs/wiring.html">How Wiring works</a></li>
       <li><span class="num">2</span><h3>Fonts</h3><p>Pick the sound fonts the saber will carry from your font library, and the voice its menus speak in. Every font gets checked for missing files and misconfiguration.</p><a href="docs/fonts.html">How Fonts work</a></li>
       <li><span class="num">3</span><h3>Presets</h3><p>Give each preset a font, a track and a style for each blade, and preview them in the demo room. The list waits in Hiltwright until you flash.</p><a href="docs/presets.html">How Presets work</a></li>
       <li><span class="num">4</span><h3>Card</h3><p>Put the SD card in a card reader and Hiltwright gets it ready in one go: the fonts it's missing, the voice pack, and room for your new preset list. We recommend a card reader, since it's about 30 times faster than the saber's own USB.</p><a href="docs/card.html">How Card works</a></li>
@@ -96,6 +96,15 @@ scripts: assets/stage.js, assets/blade-demo.js
     <figure class="frame"><img loading="lazy" src="assets/shots/clean-40.png" width="1480" height="980" alt="The Style editor in Full mode: layers on the left, a What, Where and When card, and a live blade preview"></figure>
   </div>
   <div class="wrap feature">
+    <div>
+      <h2>Or just say what you want.</h2>
+      <p>The assistant is a chat beside whatever page you're on. Ask what a setting means, ask to see a style, or ask for "a saber that looks like a dying star" and watch it show up.</p>
+      <p>The assistant runs on your own ChatGPT account and is completely optional. Nothing is sent until you sign in, and installing firmware or copying fonts to the card is always left to you.</p>
+      <a class="more" href="features.html#assistant">More about the assistant</a>
+    </div>
+    <figure class="frame"><img loading="lazy" src="assets/feature/assistant.jpg" width="1480" height="980" alt="The demo room with the assistant open beside it: asked for a saber that looks like a dying star, and the blade it made glowing red and gold"></figure>
+  </div>
+  <div class="wrap feature flip">
     <div>
       <h2>Build and install, with a backup first.</h2>
       <p>Before Hiltwright writes anything, it reads the saber's whole firmware into a backup file. If you don't like the result, "Put back" restores that backup exactly as you had it.</p>
@@ -137,6 +146,8 @@ scripts: assets/stage.js, assets/blade-demo.js
       <li>Try any style and font in the demo room</li>
       <li>Build and install, with automatic backups</li>
       <li>Edit presets live on the saber</li>
+      <li>Turn the blade on with a swing, twist, stab or thrust</li>
+      <li>Ask the assistant, if you'd like the help</li>
       <li>Ten themes for the app itself</li>
       <li>Runs on Windows and macOS</li>
       <li class="no">Not yet: Linux, code signing, card formatting, maker asset packages</li>

@@ -1,9 +1,11 @@
 // The live blade on the website. The colours come from the app's own simulator (packages/core/src/sim.ts), which
-// computes what ProffieOS would put on each LED; only the drawing here is simpler than the app's (2D canvas, a
-// blurred copy for the glow), so the site needs no WebGL.
+// computes what ProffieOS would put on each LED, and the blade is drawn by the same steps as the app's small previews
+// (apps/desktop/src/renderer/src/bladeRender.ts): a colour stays that colour and goes white only in a core along the
+// middle. The drawing here is a 2D canvas with a blurred copy for the glow, so the site needs no WebGL.
 
 import { BladeSim, CLASH_G, canSimulateLook, type LockupType } from '../../packages/core/src/sim';
 import { LIBRARY_LOOKS } from '../../packages/core/src/lookLibrary';
+import { onFilm, PREVIEW_POWER, swatchToLed } from '../../packages/core/src/bladeColour';
 
 const LEDS = 132;
 const STYLES = LIBRARY_LOOKS.filter((l) => l.roles.includes('main') && canSimulateLook(l.id));
@@ -20,8 +22,27 @@ const COLOURS: { name: string; rgb: [number, number, number] | null }[] = [
 // What each style reads from the saber's motion sensors. Most styles read none of it.
 const MOTION: Record<string, 'swing' | 'tilt' | 'twist'> = { hw_swing: 'swing', hw_current: 'swing', hw_split: 'swing', hw_comet: 'swing', hw_horizon: 'tilt', hw_liquid: 'tilt', hw_gravity: 'tilt', hw_twist: 'twist' };
 const RANGE = { swing: { min: 0, max: 600, step: 10, start: 0, label: 'Swing speed' }, tilt: { min: -90, max: 90, step: 1, start: 10, label: 'Tilt' }, twist: { min: -90, max: 90, step: 1, start: 0, label: 'Twist' } };
-const word = (rgb: [number, number, number]) => rgb.map((v) => v * 257).join(',');
-const tone = (v: number) => Math.round(255 * Math.pow(1 - Math.exp(-v * 1.6 * 2.4), 1 / 2.2));
+/** A picked colour as the style's setting: the LED values whose glow is that colour, as the app's colour picker does it. */
+const word = (rgb: [number, number, number]) => {
+  const led = swatchToLed(`#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+  return [1, 3, 5].map((i) => parseInt(led.slice(i, i + 2), 16) * 257).join(',');
+};
+/** Rows across the blade, limb to limb. The middle is the brightest: the white core. These numbers are bladeRender.ts's. */
+const ROWS = 24;
+const POWER = Array.from({ length: ROWS }, (_, y) => {
+  const off = Math.abs((y + 0.5) / (ROWS / 2) - 1);
+  return PREVIEW_POWER * (0.05 + 0.95 * (1 - off * off)) + 4 * Math.exp(-(off * off) / 0.3 ** 2);
+});
+/** How long the parabolic tip is, in radii (bladeFilm.ts). */
+const TIP = 2.2;
+const encode = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+/** One pixel of light over whatever is behind it: as opaque as it is bright. */
+function put(data: Uint8ClampedArray, at: number, light: readonly number[]): void {
+  const c = onFilm(light).map(encode);
+  const a = Math.max(c[0], c[1], c[2]);
+  for (let i = 0; i < 3; i++) data[at + i] = a > 0 ? (255 * c[i]) / a : 0;
+  data[at + 3] = 255 * a;
+}
 
 function mount(root: HTMLElement): void {
   const q = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
@@ -38,10 +59,13 @@ function mount(root: HTMLElement): void {
   let motion: 'swing' | 'tilt' | 'twist' | null = null;
   const applyMotion = () => { const v = Number(swing.value); sim.setSwing(motion === 'swing' ? v : 0); sim.setAngle(motion === 'tilt' ? v : 10); sim.setTwist(motion === 'twist' ? v : 0); };
 
-  const strip = document.createElement('canvas');
-  strip.width = LEDS; strip.height = 1;
-  const sctx = strip.getContext('2d')!;
-  const img = sctx.createImageData(LEDS, 1);
+  const strip = (rows: number) => {
+    const c = document.createElement('canvas');
+    c.width = LEDS; c.height = rows;
+    const ctx = c.getContext('2d')!;
+    return { c, ctx, img: ctx.createImageData(LEDS, rows) };
+  };
+  const tube = strip(ROWS), around = strip(1);
 
   let sim: BladeSim;
   let on = false;
@@ -148,29 +172,32 @@ function mount(root: HTMLElement): void {
   function draw(now: number): void {
     const leds = sim.frame(now);
     for (let i = 0; i < LEDS; i++) {
-      const r = leds[i * 3], g = leds[i * 3 + 1], b = leds[i * 3 + 2];
-      const peak = Math.max(r, g, b);
-      // A paler core where channels saturate, as on a real blade.
-      img.data[i * 4] = tone(r + peak * 0.12); img.data[i * 4 + 1] = tone(g + peak * 0.12); img.data[i * 4 + 2] = tone(b + peak * 0.12);
-      img.data[i * 4 + 3] = Math.min(255, Math.round(tone(peak) * 1.4));
+      const led = [0, 1, 2].map((k) => Math.max(0, Math.min(1, leds[i * 3 + k])));
+      for (let y = 0; y < ROWS; y++) put(tube.img.data, (y * LEDS + i) * 4, led.map((v) => v * POWER[y]));
+      put(around.img.data, i * 4, led.map((v) => v * PREVIEW_POWER));
     }
-    sctx.putImageData(img, 0, 0);
+    for (const s of [tube, around]) s.ctx.putImageData(s.img, 0, 0);
     const W = w * dpr, H = h * dpr, rad = bladeRadius * dpr, cy = H / 2;
     gctx.clearRect(0, 0, W, H);
     gctx.imageSmoothingEnabled = true;
-    gctx.drawImage(strip, 0, cy - rad * 2.2, W - rad, rad * 4.4);
+    gctx.drawImage(around.c, 0, cy - rad * 2.2, W - rad, rad * 4.4);
     cctx.clearRect(0, 0, W, H);
     cctx.save();
+    const end = W - rad * 0.5, tip = Math.round(rad * TIP), body = Math.floor(end - tip);
     cctx.beginPath();
-    cctx.roundRect(0, cy - rad, W - rad * 0.5, rad * 2, [0, rad, rad, 0]);
+    cctx.moveTo(0, cy - rad); cctx.lineTo(body, cy - rad);
+    cctx.ellipse(body, cy, tip, rad, 0, -Math.PI / 2, Math.PI / 2);
+    cctx.lineTo(0, cy + rad); cctx.closePath();
     cctx.clip();
     cctx.fillStyle = 'rgba(40,48,56,.75)';
     cctx.fillRect(0, 0, W, H);
-    cctx.drawImage(strip, 0, cy - rad, W - rad * 0.5, rad * 2);
-    // Brighter along the middle of the tube.
-    cctx.globalCompositeOperation = 'lighter';
-    cctx.globalAlpha = 0.45;
-    cctx.drawImage(strip, 0, cy - rad * 0.45, W - rad * 0.5, rad * 0.9);
+    const perPixel = LEDS / (body + tip);
+    cctx.drawImage(tube.c, 0, 0, body * perPixel, ROWS, 0, cy - rad, body, rad * 2);
+    // The tip a column at a time, so that the core narrows with it.
+    for (let x = 0; x < tip; x++) {
+      const half = rad * Math.sqrt(1 - ((x + 0.5) / tip) ** 2);
+      cctx.drawImage(tube.c, Math.min(LEDS - 1, (body + x) * perPixel), 0, perPixel, ROWS, body + x, cy - half, 1, half * 2);
+    }
     cctx.restore();
   }
 

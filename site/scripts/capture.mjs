@@ -1,6 +1,7 @@
 // Takes the site's screenshots from the app's own guided tour, and writes the tour's words beside them.
 //
-//   npm run capture            (in site/; needs the workspace installed at the repo root: npm ci)
+//   npm run capture                   (in site/; needs the workspace installed at the repo root: npm ci)
+//   npm run capture -- --assistant    (only the picture of the assistant)
 //
 // Writes site/assets/shots/tour-NN.png (each tour step, with its card), clean-NN.png (the same page with the tour
 // hidden, for the steps listed in CLEAN), site/assets/themes/<theme>.jpg and site/data/themes.json (the Styles page in
@@ -28,11 +29,15 @@ const CLEAN = [7, 11, 14, 16, 20, 22, 23, 27, 28, 29, 33, 35, 38, 40, 43, 44, 45
 // The step photographed once in every theme, for the home page's hero: the Styles page, a grid of lit blades on the
 // theme's own painting and cards. (The Demo room's dark 3D scene covered most of the page, so the themes looked alike.)
 const THEME_STEP = 33;
+// The theme the assistant's picture is taken in.
+const ASSISTANT_THEME = 'original';
 // Steps photographed for the promo pages' feature rows, and the theme each is taken in.
 const FEATURE = { 7: 'kashyyyk', 11: 'hull', 14: 'hoth', 16: 'coruscant', 22: 'ronin', 23: 'naboo', 27: 'original', 28: 'hull', 33: 'ninth', 35: 'hoth', 38: 'station', 40: 'crait', 43: 'naboo', 45: 'crait' };
 
 // The tour's words: tourSteps.ts only imports a type, so Node can load it with its types stripped.
 const { TOUR } = await import(pathToFileURL(join(desktop, 'src/renderer/src/tourSteps.ts')).href);
+const { latestFull, versionOf } = await import(pathToFileURL(join(root, 'scripts/release/lib.mjs')).href);
+const { tagsIn } = await import(pathToFileURL(join(root, 'scripts/release/git.mjs')).href);
 const pad = (n) => String(n).padStart(2, '0');
 let n = 0;
 const chapters = TOUR.map((c) => ({ id: c.id, name: c.name, page: c.page, steps: c.steps.map((s) => ({ n: ++n, title: s.title, text: s.text, shot: `tour-${pad(n)}.png` })) }));
@@ -83,13 +88,17 @@ const env = { ...process.env, HILTWRIGHT_NO_BOARD: '1', HILTWRIGHT_OFFSCREEN: '1
 delete env.ELECTRON_RUN_AS_NODE;
 if (env.HILTWRIGHT_NO_BOARD !== '1') { console.error('Could not set HILTWRIGHT_NO_BOARD. Not starting the app.'); process.exit(1); }
 
-const HIDE = "(() => { if (!document.getElementById('site-hide')) { const s = document.createElement('style'); s.id = 'site-hide'; s.textContent = '.site-clean .tour{visibility:hidden!important}'; document.head.appendChild(s); } })();";
+const HIDE = "(() => { if (!document.getElementById('site-hide')) { const s = document.createElement('style'); s.id = 'site-hide'; s.textContent = '.site-clean .tour{visibility:hidden!important}.site-clean .top button:disabled{opacity:1!important}'; document.head.appendChild(s); } })();";
 // No picture may show this computer's folders (they carry the account's name): wherever the made-up data folder's
 // path is on the page, it is shown as a neutral one. Every step waits, then cleans, then is photographed.
 const NEUTRAL = 'D:\\Sabers';
 // The made-up card is a plain folder, so the app marks it as a developer's stand-in and cannot read its size or
 // format. In the pictures it reads as the example card it stands for.
 const EXAMPLE_CARD = [[' (dev override)', ''], ['— free of —', '14.2 GB free of 29.7 GB'], ['format not reported', 'FAT32']];
+// A copy run from source has the version in package.json, which only a release build sets. The pictures show the newest
+// full release's, as the rest of the site does.
+const newest = latestFull(tagsIn(root));
+if (newest) EXAMPLE_CARD.push([JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')).version, versionOf(newest)]);
 const SCRUB = `(() => { const swap = (s) => { let out = s; for (const from of ${JSON.stringify([base, base.replace(/\\/g, '/')])}) out = out.split(from).join(${JSON.stringify(NEUTRAL)}); for (const [a, b] of ${JSON.stringify(EXAMPLE_CARD)}) out = out.split(a).join(b); return out; }; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const t = swap(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; } for (const el of document.querySelectorAll('input,[title]')) { if (el.value && swap(el.value) !== el.value) el.value = swap(el.value); if (el.title && swap(el.title) !== el.title) el.title = swap(el.title); } })();`;
 const step = (statements, wait = 450) => `(async () => { ${statements}; await new Promise((r) => setTimeout(r, ${wait})); ${SCRUB} })()`;
 const shots = [];
@@ -112,7 +121,42 @@ for (const [n, theme] of Object.entries(FEATURE)) {
   shots.push({ file: join(featureDir, `${pad(Number(n))}.jpg`), js: step(`${HIDE} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(theme)}); window.hiltwrightTour(${Number(n) - 1})`, 900) });
 }
 mkdirSync(featureDir, { recursive: true });
-writeFileSync(join(site, 'data/feature.json'), JSON.stringify(Object.fromEntries(Object.entries(FEATURE).map(([n, id]) => [pad(Number(n)), { id, name: THEMES.find((t) => t.id === id).name }])), null, 2) + '\n');
+writeFileSync(join(site, 'data/feature.json'), JSON.stringify(Object.fromEntries([...Object.entries(FEATURE).map(([n, id]) => [pad(Number(n)), id]), ['assistant', ASSISTANT_THEME]].map(([n, id]) => [n, { id, name: THEMES.find((t) => t.id === id).name }])), null, 2) + '\n');
+// The assistant, last, since the style it makes is saved: site/assets/feature/assistant.jpg. The words are from a real
+// chat with ChatGPT, played again by the tests' stand-in for OpenAI on this computer, so there is no account and nothing
+// is sent anywhere. The app builds the style itself, from the parts the reply describes.
+const { FakeOpenAi, call, message } = await import(pathToFileURL(join(desktop, 'test/fakeOpenAi.ts')).href);
+const openai = await new FakeOpenAi().start();
+openai.models = openai.models.slice(0, 1); // one model, so the made-up names of the stand-in's are not on the page
+const part = (name, id, colours, more = {}) => ({ part: id, colours, pace: null, size: null, strength: null, at: null, follows: null, instead_of: null, name, ...more });
+openai.replies = [
+  { items: [call('build_style', { start: null, change: [], replace: false, bare: false, scene: 'idle', show_code: false, parts: [
+    part('Stellar embers', 'embers', ['#ff2a00', '#ff7a00']), part('Golden core', 'core', ['#ffb800'], { pace: 45, size: 150 }), part('Solar flares', 'swing_streaks', ['#ffc040']),
+    part('Supernova', 'clash_flash', ['#ffffff']), part('Shockwave', 'clash_rings', ['#ffd890']), part('Core ignition', 'from_middle', null),
+  ] })] },
+  { items: [call('propose_style', { code: null, name: 'Dying Star', layer_names: [], new_style: true, summary: 'A golden core pulses inside a red-orange blade, flares streak toward the tip on swings, and clashes erupt in a white supernova.' })] },
+  { items: [message(`I’ve created Dying Star, inspired by a red giant on the verge of going supernova.
+
+- A slowly pulsing red-orange blade with a swollen golden core.
+- Flickering stellar embers and solar flares when you swing.
+- A brilliant white supernova on clash, followed by an expanding shockwave.
+- Ignition from the centre outward, collapsing back into the core on retraction.
+
+Dying Star is open in the Style editor, ready to save.`)] },
+];
+env.HILTWRIGHT_FAKE_OPENAI = openai.origin;
+// What the assistant's steps need: something to press, by its words, and a wait until something is on the page.
+const HELP = `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const find = (sel, words) => [...document.querySelectorAll(sel)].find((e) => !words || e.textContent.trim().toLowerCase().includes(words));
+  const until = async (sel, words) => { for (let i = 0; i < 80; i++) { const e = find(sel, words); if (e) return e; await sleep(150); } throw new Error('never came: ' + sel + ' ' + (words ?? '')); };
+  const press = async (sel, words) => { (await until(sel, words)).click(); await sleep(500); };`;
+const assistant = [
+  `find('.tour button', 'end the tour')?.click(); window.hiltwrightGoto('demo'); await sleep(1500); await press('.top button', 'assistant'); await press('.assistfoot button', 'continue with chatgpt'); await until('.assistfoot textarea'); await sleep(500); if (find('#chatgpt-welcome')) await press('.dialog button', 'got it')`,
+  `const box = find('.assistfoot textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'make me a saber that looks like a dying star'); box.dispatchEvent(new Event('input', { bubbles: true })); await sleep(150); await press('.assistfoot button', 'send'); await until('.assistlog > *', 'ready to save'); await sleep(900); await press('button', 'save as a style')`,
+  `window.hiltwrightTheme(${JSON.stringify(ASSISTANT_THEME)}); window.hiltwrightGoto('demo'); await sleep(2500); await press('[aria-label="Saber panel"] [role=tab]', 'blade'); await press('button[role=combobox][aria-label="Style"]'); await press('[role=option]', 'dying star'); await sleep(3500)`,
+].map((js, i, all) => ({ file: i === all.length - 1 ? join(featureDir, 'assistant.jpg') : join(base, `assistant-${i}.png`), js: step(`${HELP} ${js}`) }));
+if (process.argv.includes('--assistant')) shots.length = 0;
+shots.push(...assistant);
 shots.push({ file: join(base, 'reset.png'), js: `window.hiltwrightTheme(${JSON.stringify(DEFAULT_THEME)})` });
 writeFileSync(join(site, 'data/themes.json'), JSON.stringify(THEMES.map((t) => ({ id: t.id, name: t.name, about: t.about, accent: t.swatch[2] })), null, 2) + '\n');
 env.HILTWRIGHT_SHOTS = JSON.stringify(shots);
@@ -128,6 +172,7 @@ const finish = (ok) => {
   const taken = (log.match(/\[main\] screenshot /g) ?? []).length;
   console.log(ok ? `${taken} screenshots in ${outDir}` : `FAILED after ${taken} screenshots\n${log.split('\n').slice(-15).join('\n')}`);
   for (const l of log.split('\n')) if (/screenshot script failed|\[tour\] (refused|not )/.test(l)) console.log('  ' + l.trim());
+  void openai.stop();
   setTimeout(() => process.exit(ok ? 0 : 1), 1200);
 };
 const onData = (d) => { log += d; if (log.includes('[main] screenshots done')) finish(true); };
