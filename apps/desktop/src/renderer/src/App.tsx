@@ -2,7 +2,7 @@
 // in the Armory); the steps down the left take it from wiring to an installed board. Looks are made and tried in
 // the Workshop, off to the side, and picked from the Presets step.
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { registerLookSim, wiringConfirmed, type LookDef } from '@hiltwright/core';
 import { useBoard } from './board';
 import { Icon } from './Icon';
@@ -20,7 +20,7 @@ import { SaveDiagnostics } from './SaveDiagnostics';
 import { SaberControls } from './Controls';
 import { firmwareLine, guessBlades, infoFromRecord, queuedLookIds } from './saberModel';
 import { usePendingLookColours } from './pendingColours';
-import { StyleEditor } from './StyleEditor';
+import { StyleEditor, type EditorHandle, type LeaveGuard } from './StyleEditor';
 import { DraftOfferNote } from './DraftOffer';
 import { useDraftOffer, type StyleDraft } from './styleDraft';
 import { FontLibrary } from './FontLibrary';
@@ -30,8 +30,17 @@ import { Settings } from './Settings';
 import { UpdateChip, useUpdates } from './Updates';
 import { QUICK_COMMANDS, destructiveReason } from './consoleCommands';
 import { flowStatus, fontsMissingAsLastRead, nextStep, starterModel, useWorkspace, type Workspace } from './workspace';
+import { Assistant } from './Assistant';
+import type { AppHandle } from './assistantActions';
+import { appNote, ideaState, type AppState } from './assistantContext';
+import { ideasFor } from './assistantIdeas';
+import { saberForAssistant } from './assistantModel';
+import { PointRing, type Pointed } from './PointRing';
+import { itemOf } from './pageParts';
+import type { Showing } from './showing';
 import { fontLibraryList, packList } from './sharedLists';
 import type { SaberRecord } from '../../shared/api';
+import { APP_PAGES } from '../../shared/appTools';
 import { batteryLabel, noBattery } from './battery';
 import { Tour, waitForStep } from './Tour';
 import { TOUR } from './tourSteps';
@@ -67,7 +76,7 @@ const NAV: { section: string; pages: { id: Page; title: string; icon: Parameters
     { id: 'contributors', title: 'Contributors', icon: 'people' },
     { id: 'demo', title: 'Demo room', icon: 'play' },
   ] },
-  { section: 'Tools', pages: [{ id: 'settings', title: 'Settings', icon: 'gear' }, { id: 'about', title: 'About', icon: 'info' }] },
+  { section: 'Tools', pages: [{ id: 'settings', title: 'Settings', icon: 'cog' }, { id: 'about', title: 'About', icon: 'info' }] },
 ];
 const PAGES = NAV.flatMap((g) => g.pages);
 const INSTALL_PAGES = NAV.find((g) => g.section === 'Install')!.pages.map((p) => p.id);
@@ -81,6 +90,9 @@ const TOUR_STEPS = flattenTour(TOUR);
  * 'on': the steps show, on the example saber; 'ending': the tour's pages have closed, and main is being told it is over.
  */
 interface TourRun { phase: 'starting' | 'on' | 'ending'; index: number; from: Page }
+
+/** A page's shortcut, with its name while the assistant is open: the sidebar can be down to its icons then. */
+const navTitle = (p: (typeof PAGES)[number], named: boolean): string | undefined => { const i = PAGES.indexOf(p); return [named ? APP_PAGES[p.id] : '', i < 9 ? `Ctrl+${i + 1}` : ''].filter(Boolean).join(' · ') || undefined; };
 
 export function App() {
   const real = useBoard();
@@ -110,11 +122,11 @@ export function App() {
   const [epoch, setEpoch] = useState(0);
   // A page with unsaved work (the Style editor) can hold navigation: it gets a proceed callback, and calls it once the
   // owner has saved or chosen to leave. Every page change goes through here.
-  const leaveGuard = useRef<((proceed: () => void) => void) | null>(null);
+  const leaveGuard = useRef<LeaveGuard | null>(null);
   const pageRef = useRef(page); pageRef.current = page;
-  const setPage = (p: Page, then?: () => void) => {
+  const setPage = (p: Page, then?: () => void, stay?: () => void) => {
     const move = () => { then?.(); setPageNow(p); };
-    if (p !== pageRef.current && leaveGuard.current) leaveGuard.current(move); else move();
+    if (p !== pageRef.current && leaveGuard.current) leaveGuard.current(move, stay); else move();
   };
   const setPageRef = useRef(setPage); setPageRef.current = setPage;
   const [demoLook, setDemoLook] = useState<string | null>(null);
@@ -133,6 +145,7 @@ export function App() {
     // An editor already open with unsaved work of its own is asked first, as when leaving it.
     if (leaveGuard.current) leaveGuard.current(open); else open();
   };
+  const editStyle = (l: LookDef | null) => { setRestoring(null); setEditingLook(l); setEditorOpen((n) => n + 1); setPage('editor'); };
   // Saved looks get a simulator at startup (built ones from their layers, pasted ones from their code), so they preview like library looks.
   useEffect(() => { void window.hiltwright.looks.list().then((ls) => { for (const l of ls) registerLookSim(l); }); }, []);
   const { status, info } = board;
@@ -214,8 +227,43 @@ export function App() {
     w.hiltwrightTourCount = () => TOUR_STEPS.length;
   }, []);
 
+  // ---- the assistant ----
+  // Opened from the title bar, or by "Describe a style" in the style editor. Once opened it stays through every page, so
+  // a chat goes on while the owner, or the assistant, moves around. It is put away while the tour runs.
+  const [chat, setChat] = useState<'never' | 'open' | 'closed'>('never');
+  const chatOpen = chat === 'open' && !tour;
+  const toggleChat = () => setChat((c) => (c === 'open' ? 'closed' : 'open'));
+  const editorRef = useRef<EditorHandle | null>(null);
+  // Beside the chat in a narrow window a page scrolls sideways (styles.css). Each page starts from its own beginning.
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { if (mainRef.current) { mainRef.current.scrollLeft = 0; mainRef.current.scrollTop = 0; } }, [page]);
+  const [pointed, setPointed] = useState<Pointed | null>(null);
+  // One thing the assistant shows on a page (showing.ts), handed to that page alone.
+  const [showing, setShowing] = useState<Showing | null>(null);
+  const show = showing?.page === page ? showing : null;
+  const appState = (): AppState => ({
+    page, ws, board, unsavedStyle: editorRef.current?.unsaved ?? false,
+    other: liveWs.live && liveWs.saber && liveWs.saber.id !== ws.saber?.id ? liveWs.saber.name : null,
+  });
+  // What the assistant works the app through (assistantActions.ts): as it stands each time the app draws.
+  const handle = useRef<AppHandle>(null!);
+  handle.current = {
+    page, ws, liveWs, board,
+    get editor() { return editorRef.current; },
+    go: (p) => new Promise((resolve) => setPage(p, () => resolve(true), () => resolve(false))),
+    show: (p, item) => new Promise((resolve) => setPage(p, () => { setShowing((s) => ({ ...item, page: p, n: (s?.n ?? 0) + 1 })); resolve(true); }, () => resolve(false))),
+    openEditor: (l) => new Promise((resolve) => {
+      const open = () => { setRestoring(null); setEditingLook(l); setEditorOpen((n) => n + 1); setPageNow('editor'); resolve(true); };
+      // An editor already open with unsaved work of its own is asked first, as when leaving it.
+      if (leaveGuard.current) leaveGuard.current(open, () => resolve(false)); else open();
+    }),
+    point: (part) => setPointed((p) => ({ part, n: (p?.n ?? 0) + 1 })),
+    // Only pages that hold nothing unsaved, and show values the assistant can change.
+    refresh: () => { if (['diag', 'live-presets', 'settings'].includes(pageRef.current)) setEpoch((n) => n + 1); },
+  };
+
   return (
-    <div className="app">
+    <div className={`app${chatOpen ? ' chatting' : ''}`}>
       <aside className="side" aria-label="Primary">
         <div className="brand"><Logo size={28} /><span className="wordmark">Hiltwright</span></div>
         <nav className="nav" aria-label="Sections">
@@ -223,7 +271,7 @@ export function App() {
             <div key={g.section} className={`col${(g.section === 'Install' && focus === 'live') || (g.section === 'Live' && focus === 'setup') ? ' aside' : ''}`} style={{ gap: 2 }} data-tour={`nav-${g.section.toLowerCase() || 'top'}`}>
               {g.section && <span className={`sec${(g.section === 'Install' && focus === 'setup') || (g.section === 'Live' && focus === 'live') ? ' focus' : ''}`}>{g.section}{g.section === 'Live' && ws.live && <span className="livedot" title={`${ws.saber?.name ?? 'A saber'} is plugged in`} />}</span>}
               {g.pages.map((p) => (
-                <a key={p.id} href="#" className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined} title={PAGES.indexOf(p) < 9 ? `Ctrl+${PAGES.indexOf(p) + 1}` : undefined} onClick={(e) => { e.preventDefault(); setPage(p.id, () => setStyleCreator(null)); }}>
+                <a key={p.id} href="#" className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined} title={navTitle(p, chatOpen)} onClick={(e) => { e.preventDefault(); setPage(p.id, () => setStyleCreator(null)); }}>
                   {p.step ? <span className="stepn">{p.step}</span> : <Icon name={p.icon} />}<span>{p.title}</span>
                   {p.id === 'build' && (queued > 0 ? <span className="badge" title={`${queued} ${queued === 1 ? 'style is' : 'styles are'} waiting for a build`} aria-label={`${queued} queued`}>{queued}</span> : null)}
                 </a>
@@ -243,6 +291,7 @@ export function App() {
         </div>
         <div className="row" style={{ gap: 12 }}>
           <button type="button" className="chip tourchip" data-tour="top-tour" disabled={!!tour} aria-label="Show me this page" title="Show me this page: a short tour of it" onClick={() => startTour(startForPage(TOUR_STEPS, page))}><Icon name="info" /><span className="tct">Show me this page</span></button>
+          <button type="button" className={`chip${chatOpen ? ' sel' : ''}`} data-tour="top-assistant" disabled={!!tour} aria-expanded={chatOpen} title="Ask about this page, or say what you want done" onClick={toggleChat}><Icon name="chat" />Assistant</button>
           <span className="row" style={{ gap: 12 }} data-tour="top-status">
           {board.switchingTo
             ? <span className="chip warn" role="status"><Loader size="sm" />Connecting to {board.switchingTo.name}…</span>
@@ -255,30 +304,35 @@ export function App() {
         </div>
       </header>
 
-      <main className="main">
+      <main className="main" ref={mainRef}>
         {!tour && draftOffer.offer && <DraftOfferNote offer={draftOffer.offer} onRestore={restoreDraft} onDiscard={draftOffer.dismiss} />}
         {tour && tour.phase !== 'on' ? null : <ErrorBoundary key={`${page}:${epoch}`} what={`the ${TITLE[page]} page`} onReset={draftOffer.check}>
           {faultPage === page && <FaultForDev />}
           {page === 'armory' ? <Armory board={board} ws={ws} go={go} focus={focus} setFocus={setFocus} />
             : page === 'wiring' ? <Wiring ws={ws} board={board} go={go} />
-            : page === 'presets' ? <Presets ws={ws} board={board} go={go} mode="install" />
-            : page === 'fonts' ? <FontChoice ws={ws} board={board} go={go} />
-            : page === 'card' ? <Fonts board={board} ws={ws} go={go} mode="install" />
+            : page === 'presets' ? <Presets ws={ws} board={board} go={go} mode="install" show={show} />
+            : page === 'fonts' ? <FontChoice ws={ws} board={board} go={go} show={show} />
+            : page === 'card' ? <Fonts board={board} ws={ws} go={go} mode="install" show={show} />
             : page === 'build' ? <Build ws={ws} board={board} go={go} />
-            : page === 'looks' ? <Looks ws={ws} board={board} initialCreator={styleCreator} onPresets={() => setPage('presets')} onBuild={() => setPage('build')} onDemo={(id) => { setDemoLook(id); setPage('demo'); }} onEdit={(l) => { setRestoring(null); setEditingLook(l); setEditorOpen((n) => n + 1); setPage('editor'); }} onNew={() => { setRestoring(null); setEditingLook(null); setEditorOpen((n) => n + 1); setPage('editor'); }} />
+            : page === 'looks' ? <Looks ws={ws} board={board} show={show} initialCreator={styleCreator} onPresets={() => setPage('presets')} onBuild={() => setPage('build')} onDemo={(id) => { setDemoLook(id); setPage('demo'); }} onEdit={editStyle} onNew={() => editStyle(null)} />
             : page === 'editor' ? <EditorLoader key={editorOpen} lookId={restoring ? restoring.editingId : editingLook?.id ?? null}>{(fresh) => (
-                <StyleEditor key={`${restoring ? 'restored:' : ''}${fresh?.id ?? 'new'}`} editing={fresh} restored={restoring} keepDrafts={!draftOffer.offer} onSaved={(look) => { setEditingLook(look); void board.refreshLibrary(); }} onDemo={(id) => setPage('demo', () => setDemoLook(id))} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
+                <StyleEditor key={`${restoring ? 'restored:' : ''}${fresh?.id ?? 'new'}`} editing={fresh} restored={restoring} keepDrafts={!draftOffer.offer} assistant={{ open: chatOpen, toggle: toggleChat }} show={show} onHandle={(h) => { editorRef.current = h; }} onSaved={(look) => { setEditingLook(look); void board.refreshLibrary(); }} onDemo={(id) => setPage('demo', () => setDemoLook(id))} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
               )}</EditorLoader>
-            : page === 'library' ? <FontLibrary board={board} onDemo={(folder) => { setDemoFont(folder); setPage('demo'); }} />
-            : page === 'contributors' ? <Contributors onFonts={() => setPage('library')} onLooks={(name) => { setStyleCreator(name); setPage('looks'); }} onDemo={() => setPage('demo')} />
-            : page === 'demo' ? <Suspense fallback={<span className="hint row" style={{ gap: 14, padding: 24 }}><Loader />Opening the demo room…</span>}><Demo initialLook={demoLook} initialFont={demoFont} board={board} /></Suspense>
-            : page === 'live-presets' ? <Presets ws={liveWs} board={board} go={go} mode="live" />
-            : page === 'live-card' ? <Fonts board={board} ws={liveWs} go={go} mode="live" />
-            : page === 'settings' ? <Settings touring={!!tour} />
+            : page === 'library' ? <FontLibrary board={board} show={show} onDemo={(folder) => { setDemoFont(folder); setPage('demo'); }} />
+            : page === 'contributors' ? <Contributors show={show} onFonts={() => setPage('library')} onLooks={(name) => { setStyleCreator(name); setPage('looks'); }} onDemo={() => setPage('demo')} />
+            : page === 'demo' ? <Suspense fallback={<span className="hint row" style={{ gap: 14, padding: 24 }}><Loader />Opening the demo room…</span>}><Demo initialLook={demoLook} initialFont={demoFont} board={board} show={show} /></Suspense>
+            : page === 'live-presets' ? <Presets ws={liveWs} board={board} go={go} mode="live" show={show} />
+            : page === 'live-card' ? <Fonts board={board} ws={liveWs} go={go} mode="live" show={show} />
+            : page === 'settings' ? <Settings touring={!!tour} show={show} checks={updates} />
             : page === 'about' ? <About updates={tour ? null : updates} />
             : <Diagnostics board={board} />}
         </ErrorBoundary>}
       </main>
+      {chat !== 'never' && (
+        <Assistant hidden={!chatOpen} paused={!!tour} where={APP_PAGES[page]} ideas={ideasFor(page, ideaState(appState()))} app={() => handle.current} onNeeded={() => setChat('open')} onClose={() => setChat('closed')}
+          request={() => ({ app: appNote(appState()), style: editorRef.current?.style() ?? null, saber: saberForAssistant(ws.model, ws.saber?.firmware?.os ?? ws.info?.version?.version) })} />
+      )}
+      {pointed && !tour && <PointRing key={pointed.n} at={pointed} page={page} onEnd={() => setPointed(null)} />}
       {/* The bar along the bottom: the tour, the saber worked on, what its firmware says in full, and this app's version. */}
       <footer className="status" aria-label="Status">
         <button type="button" className="tourbtn" data-tour="side-tour" disabled={!!tour} onClick={() => startTour(0)}><Icon name="info" /><span>Take the tour</span></button>
@@ -498,7 +552,7 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
             {board.library.map((s, n) => {
               const isCur = s.id === cur?.id; const isPlugged = plugged?.id === s.id; const port = portOf(s);
               return (
-                <div key={s.id} className={`li ${isCur ? 'on' : ''}`} style={{ gap: 10, minHeight: 62, ...(isCur ? { background: 'color-mix(in srgb,var(--sel) 8%,transparent)', boxShadow: 'inset 3px 0 0 var(--sel)' } : {}) }}>
+                <div key={s.id} className={`li ${isCur ? 'on' : ''}`} data-item={itemOf('saber', s.id)} data-name={s.name} style={{ gap: 10, minHeight: 62, ...(isCur ? { background: 'color-mix(in srgb,var(--sel) 8%,transparent)', boxShadow: 'inset 3px 0 0 var(--sel)' } : {}) }}>
                   {editing && isCur
                     ? <form className="row grow" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void board.renameSaber(draft); setEditing(false); }}>
                         <span className="input sans grow" style={{ height: 32 }}><input type="text" value={draft} autoFocus onChange={(e) => setDraft(e.target.value)} aria-label="Saber name" /></span>

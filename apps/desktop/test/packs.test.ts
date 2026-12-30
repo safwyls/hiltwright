@@ -183,6 +183,21 @@ describe('listing packs', () => {
   });
 });
 
+describe('how the font packs sound', () => {
+  /** A hum of one pitch, long enough to measure. */
+  const hum = (hz: number) => { const b = wav(88200); for (let i = 0; i < 44100; i++) b.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * hz * i) / 44100)), 44 + i * 2); return b; };
+  const sounding = (hz: number) => [{ name: 'hum.wav', kind: 'wav' as const, data: hum(hz) }, { name: 'clsh01.wav', kind: 'wav' as const, data: hum(800) }];
+
+  it('is measured by pack, and leaves out a pack with no hum to read, and hilts', async () => {
+    await put(dirs.shipped, 'low.hwpack', fontPack('font-low', 'Low', { items: sounding(120) }));
+    await put(dirs.own, 'high.hwpack', fontPack('font-high', 'High', { items: sounding(1500) }));
+    await put(dirs.own, 'short.hwpack', fontPack('font-short', 'Short')); await put(dirs.own, 'h.hwpack', hiltPack('hilt-x', 'Hilt'));
+    const m = await packs.packMeasures();
+    expect(Object.keys(m).sort()).toEqual(['font-high', 'font-low']);
+    expect(m['font-low'].humMiddle).toBeLessThan(140); expect(m['font-high'].humMiddle).toBeGreaterThan(1400);
+  });
+});
+
 describe('playing a font pack', () => {
   it('gives its sounds by name, its ini files and the bytes in all', async () => {
     await put(dirs.shipped, 'f.hwpack', fontPack('font-play', 'Player', { ini: { humStart: '100' }, smoothsw: { SwingSharpness: '1.2' } }));

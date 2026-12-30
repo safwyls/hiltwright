@@ -53,7 +53,7 @@ export const TOUR: TourChapter[] = [
         title: 'Help on every page',
         target: 'top-tour',
         text: [
-          'On any page, press "Show me this page" to see just that part of this tour.',
+          'On any page, press "Show me this page" to see just that part of this tour. "Assistant", beside it, answers questions in your own words once you sign in with ChatGPT.',
           '"Take the tour", at the bottom left of the window, starts it again from the beginning.',
         ],
       },

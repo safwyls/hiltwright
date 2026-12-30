@@ -100,6 +100,7 @@ The same connection state is always in the top bar, on every page.
 - A chip shows "Connected" with the port name, "Opening port…", "Reading the saber…", "Error", "No saber found" or "Not connected".
 - A battery chip shows the reading. A reading under 2 V means no battery is connected and the saber is running on USB power.
 - **Connect** and **Disconnect** are beside them.
+- In versions after 0.3.0, **Assistant** opens a chat that answers questions about the page you're on and does things for you. See [Assistant](assistant.html).
 
 > **Tip:** Plug a saber in with a USB data cable and Hiltwright connects by itself. If nothing happens, try another cable, since some cables only charge.
 

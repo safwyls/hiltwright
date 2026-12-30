@@ -103,12 +103,16 @@ export function paramFor(entry: CatEntry, i: number): CatParam | null {
   return null;
 }
 
-/** A node that fills a parameter of `kind` with something sensible. */
-export function defaultFor(kind: Kind, def?: string | null): Node {
+/** Where a changing number starts when its slot is a speed, a time or a rate: halfway up the scale would be 16 seconds or 16384 turns a minute. */
+const STARTS: Record<string, string> = { RPM: '60', GRADE: '6400', STROBE_FREQUENCY: '15', STROBE_MILLIS: '10', MILLIHZ: '2000', BLINK_PROMILLE: '500' };
+const startOf = (slot = ''): string => (Object.hasOwn(STARTS, slot) ? STARTS[slot] : /(^|_)MILLIS$/.test(slot) ? '300' : '16384');
+
+/** A node that fills a parameter of `kind`, called `slot` in the catalogue, with something sensible. */
+export function defaultFor(kind: Kind, def?: string | null, slot?: string): Node {
   if (def) { try { return parseStyle(def); } catch { /* fall through */ } }
   switch (kind) {
     case 'COLOR': return { name: 'White', args: [] };
-    case 'FUNCTION': return { name: 'Int', args: [{ name: '16384', args: [] }] };
+    case 'FUNCTION': return { name: 'Int', args: [{ name: startOf(slot), args: [] }] };
     case 'TRANSITION': return { name: 'TrInstant', args: [] };
     case 'INTEGER': return { name: '300', args: [] };
     case 'EFFECT': return { name: 'EFFECT_CLASH', args: [] };
@@ -124,7 +128,7 @@ export function newNode(name: string): Node {
   const params = e.params.filter((p) => !e.variadic || p !== e.params[e.params.length - 1] || e.params.length === 1);
   // A default can name an earlier parameter (LockupL's DRAG_COLOR defaults to LOCKUP): it takes that one's value.
   const args: Node[] = [];
-  params.forEach((p) => { const same = params.findIndex((q) => q.name === p.default); args.push(same >= 0 && same < args.length ? cloneNode(args[same]) : defaultFor(p.kind, p.default)); });
+  params.forEach((p) => { const same = params.findIndex((q) => q.name === p.default); args.push(same >= 0 && same < args.length ? cloneNode(args[same]) : defaultFor(p.kind, p.default, p.name)); });
   return { name, args };
 }
 
@@ -145,7 +149,7 @@ export interface EvalReport { unsupported: string[]; approximate: string[] }
 
 /**
  * What each approximate entry means, in the owner's words. The keys are what evaluateStyle reports: a template name,
- * or a simplification the evaluator makes (Deep, FireDelay).
+ * or a simplification the evaluator makes (Deep, FireDelay, HeldStill).
  */
 export const APPROXIMATE_WORDS: Readonly<Record<string, string>> = {
   ClashImpactF: 'clash strength (soft, or hard with a swing behind it)',
@@ -163,20 +167,20 @@ export const APPROXIMATE_WORDS: Readonly<Record<string, string>> = {
   TimeBend: 'bent or reversed timing (runs straight)',
   HardStripes: 'hard stripes (shown soft)',
   FireDelay: 'the fire’s start delay (starts at once)',
+  HeldStill: 'a speed or size that should change (held at one value)',
   Deep: 'parts nested too deep to follow (shown as nothing)',
 };
 
 const NAMED_ARGS: Record<string, number> = { BASE_COLOR_ARG: 1, ALT_COLOR_ARG: 2, STYLE_OPTION_ARG: 3, IGNITION_OPTION_ARG: 4, IGNITION_TIME_ARG: 5, IGNITION_DELAY_ARG: 6, IGNITION_COLOR_ARG: 7, IGNITION_POWER_UP_ARG: 8, BLAST_COLOR_ARG: 9, CLASH_COLOR_ARG: 10, LOCKUP_COLOR_ARG: 11, LOCKUP_POSITION_ARG: 12, DRAG_COLOR_ARG: 13, DRAG_SIZE_ARG: 14, LB_COLOR_ARG: 15, STAB_COLOR_ARG: 16, MELT_SIZE_ARG: 17, SWING_COLOR_ARG: 18, SWING_OPTION_ARG: 19, EMITTER_COLOR_ARG: 20, EMITTER_SIZE_ARG: 21, PREON_COLOR_ARG: 22, PREON_OPTION_ARG: 23, PREON_SIZE_ARG: 24, RETRACTION_OPTION_ARG: 25, RETRACTION_TIME_ARG: 26, RETRACTION_DELAY_ARG: 27, RETRACTION_COLOR_ARG: 28, RETRACTION_POWER_DOWN_ARG: 29, POSTOFF_COLOR_ARG: 30, OFF_COLOR_ARG: 31, OFF_OPTION_ARG: 32, ALT_COLOR2_ARG: 33, ALT_COLOR3_ARG: 34, STYLE_OPTION2_ARG: 35, STYLE_OPTION3_ARG: 36, IGNITION_OPTION2_ARG: 37, RETRACTION_OPTION2_ARG: 38 };
 
-/** A literal number, `Int<N>`, an argument name, or the default. */
-const num = (n: Node | undefined, d: number): number => {
-  if (!n) return d;
+/** A literal number, `Int<N>` or an argument name; null for anything else. */
+export const fixedNumber = (n: Node): number | null => {
   const v = Number(n.name);
   if (Number.isFinite(v)) return v;
   if (n.name in NAMED_ARGS) return NAMED_ARGS[n.name];
-  if (n.name === 'Int' && n.args.length === 1) return num(n.args[0], d);
-  if (n.name === 'IntArg' && n.args.length === 2) return num(n.args[1], d);
-  return d;
+  if (n.name === 'Int' && n.args.length === 1) return fixedNumber(n.args[0]);
+  if (n.name === 'IntArg' && n.args.length === 2) return fixedNumber(n.args[1]);
+  return null;
 };
 const P = prims;
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -236,6 +240,13 @@ export function evaluateStyle(root: Node): { make: () => ColorFn; report: EvalRe
   const unsupported = new Set<string>(); const approximate = new Set<string>();
   const skip = (n: Node) => { unsupported.add(n.name); };
   const approx = (name: string) => { approximate.add(name); };
+  /** A slot read once, when the style is built. A number that would change is held at the default there, and said to be. */
+  const num = (n: Node | undefined, d: number): number => {
+    if (!n) return d;
+    const v = fixedNumber(n);
+    if (v === null && CATALOGUE[n.name]?.kind === 'FUNCTION') approx('HeldStill');
+    return v ?? d;
+  };
   /** Lockup types the style answers itself (LockupTrL), which the built-in LockupL then leaves alone. */
   const handledLockups = new Set<string>();
   /** A clash detector also answers stabs unless the style handles stabs itself, as OneshotEffectDetector does. */
@@ -276,7 +287,7 @@ export function evaluateStyle(root: Node): { make: () => ColorFn; report: EvalRe
       case 'Rainbow': return opaque(P.rainbow());
       case 'StripesX': return opaque(P.stripes(fn(a[0], 3000), fn(a[1], -1000), a.slice(2).map(color)));
       case 'HardStripesX': approx('HardStripes'); return opaque(P.stripes(fn(a[0], 3000), fn(a[1], -1000), a.slice(2).map(color)));
-      case 'BrownNoiseFlickerL': return alphaOf(layer(a[0]), P.brownNoise(num(a[1], 12800)));
+      case 'BrownNoiseFlickerL': return alphaOf(layer(a[0]), P.brownNoise(fn(a[1], 12800)));
       case 'RandomL': return alphaOf(layer(a[0]), P.randomF());
       case 'RandomPerLEDFlickerL': return alphaOf(layer(a[0]), P.randomPerLed());
       case 'HumpFlickerL': return alphaOf(layer(a[0]), P.humpFlicker(num(a[1], 20)));
@@ -416,27 +427,26 @@ export function evaluateStyle(root: Node): { make: () => ColorFn; report: EvalRe
     switch (n.name) {
       case 'Int': return P.constInt(num(a[0], d));
       case 'IntArg': { const arg = num(a[0], 0); const def = num(a[1], d); let v = def; return { run(c) { const s = c.args.get(arg); const x = s == null || s === '~' ? NaN : Number(s); v = Number.isFinite(x) ? x : def; }, get: () => v }; }
-      case 'Sin': return a[1] || a[2] ? scaleF(P.sinF(num(a[0], 60)), a[1], 0, a[2], 32768) : P.sinF(num(a[0], 60));
-      case 'Saw': return a[1] || a[2] ? scaleF(P.saw(num(a[0], 60)), a[1], 0, a[2], 32768) : P.saw(num(a[0], 60));
-      case 'PulsingF': return P.pulsingF(num(a[0], 1000));
+      case 'Sin': { const s = P.sinF(fn(a[0], 60)); return a[1] || a[2] ? scaleF(s, a[1], 0, a[2], 32768) : s; }
+      case 'Saw': { const s = P.saw(fn(a[0], 60)); return a[1] || a[2] ? scaleF(s, a[1], 0, a[2], 32768) : s; }
+      case 'PulsingF': return P.pulsingF(fn(a[0], 1000));
       case 'Scale': return scaleF(fn(a[0], 0), a[1], 0, a[2], 32768);
-      case 'SwingSpeed': return P.swingSpeed(num(a[0], 250));
-      case 'BladeAngle': return P.bladeAngle(num(a[0], 0), num(a[1], 32768));
-      case 'BladeAngleX': return P.bladeAngle(num(a[0], 0), num(a[1], 32768));
+      case 'SwingSpeed': return P.swingSpeed(fn(a[0], 250));
+      case 'BladeAngle': case 'BladeAngleX': return P.bladeAngle(fn(a[0], 0), fn(a[1], 32768));
       case 'TwistAngle': return P.twistAngle();
       case 'NoisySoundLevel': case 'NoisySoundLevelCompat': case 'SoundLevel': case 'SmoothSoundLevel': approx('SoundLevel'); return P.soundCompat();
       case 'BatteryLevel': return P.batteryLevel();
       case 'Bump': return P.bump(fn(a[0], 16384), fn(a[1], 10000));
       case 'SmoothStep': return P.smoothStep(fn(a[0], 16384), fn(a[1], 8000));
-      case 'BrownNoiseF': return P.brownNoise(num(a[0], 100));
-      case 'SlowNoise': return P.slowNoise(num(a[0], 2000));
+      case 'BrownNoiseF': return P.brownNoise(fn(a[0], 100));
+      case 'SlowNoise': return P.slowNoise(fn(a[0], 2000));
       case 'RandomF': return P.randomF();
       case 'RandomPerLEDF': return P.randomPerLed();
-      case 'HumpFlickerF': case 'HumpFlickerFX': return P.humpFlicker(num(a[0], 20));
+      case 'HumpFlickerF': case 'HumpFlickerFX': return P.humpFlicker(fn(a[0], 20));
       case 'SparkleF': return P.sparkleF(num(a[0], 300), num(a[1], 1024));
       case 'StrobeF': { const freq = fn(a[0], 10); const ms = fn(a[1], 1); let on = false; let start = -1; return { run(c) { freq.run(c); ms.run(c); const f = Math.max(1, freq.get(0)); const m = ms.get(0); if (start < 0) start = c.now; const timeout = on ? m : 1000 / f; if (c.now - start > timeout) { start += timeout; if (c.now - start > m + 1000 / f) start = c.now; on = !on; } }, get: () => (on ? 32768 : 0) }; }
       case 'Ifon': { const on = fn(a[0], 0); const off = fn(a[1], 0); let isOn = false; return { run(c) { on.run(c); off.run(c); isOn = c.on; }, get: (led) => (isOn ? on.get(led) : off.get(led)) }; }
-      case 'InOutFunc': { const out = num(a[0], 300); const inn = num(a[1], 500); let v = 0; let was = false; let changed = -1e9; let first = true; return { run(c) { if (first) { was = c.on; first = false; v = c.on ? 32768 : 0; } if (c.on !== was) { was = c.on; changed = c.now; } const t = c.now - changed; v = was ? clamp(Math.trunc((t * 32768) / Math.max(1, out)), 0, 32768) : 32768 - clamp(Math.trunc((t * 32768) / Math.max(1, inn)), 0, 32768); }, get: () => v }; }
+      case 'InOutFunc': { const outF = fn(a[0], 300); const innF = fn(a[1], 500); let v = 0; let was = false; let changed = -1e9; let first = true; return { run(c) { outF.run(c); innF.run(c); const out = outF.get(0); const inn = innF.get(0); if (first) { was = c.on; first = false; v = c.on ? 32768 : 0; } if (c.on !== was) { was = c.on; changed = c.now; } const t = c.now - changed; v = was ? clamp(Math.trunc((t * 32768) / Math.max(1, out)), 0, 32768) : 32768 - clamp(Math.trunc((t * 32768) / Math.max(1, inn)), 0, 32768); }, get: () => v }; }
       case 'Sum': { const fs = a.map((x) => fn(x, 0)); return { run(c) { for (const f of fs) f.run(c); }, get: (led) => fs.reduce((s, f) => s + f.get(led), 0) }; }
       case 'Mult': { const fs = a.map((x) => fn(x, 32768)); return { run(c) { for (const f of fs) f.run(c); }, get: (led) => fs.reduce((s, f) => Math.trunc((s * f.get(led)) / 32768), 32768) }; }
       case 'Subtract': { const x = fn(a[0], 0); const y = fn(a[1], 0); return { run(c) { x.run(c); y.run(c); }, get: (led) => x.get(led) - y.get(led) }; }

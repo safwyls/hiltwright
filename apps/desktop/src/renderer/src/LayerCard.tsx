@@ -4,11 +4,12 @@
 
 import { useState } from 'react';
 import {
-  CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, SENSORS, TR_CHOICES, at, cloneNode, colourNode, colourView, defaultFor, describeComposed, newNode, numNode, numView, paramFor, paramLabel as paramLabelOf, parseStyle, printStyle,
+  CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, SENSORS, TR_CHOICES, at, cloneNode, colourNode, colourView, defaultFor, describeComposed, newNode, numNode, numView, paramFor, paramLabel as paramLabelOf, parseStyle, printStyle, rgbTemplate,
   numberUnit, setAt, setShape, setStrength, setWhen, trNode, trView, unlockPair, type Cue, type Pair, type LayerCard as Card, type Pose, type Kind, type Node, type NumView, type Path, type SensorKey, type Shape, type Slot, type WhenType,
 } from '@hiltwright/core';
 import { Icon } from './Icon';
 import { NodeCard } from './NodeCard';
+import { ColourSwatch } from './ColourSwatch';
 import { PATTERNS, makePattern } from './patterns';
 import { CurveControl, NumControl, PairControl, PreviewPose, type Unit } from './NumControl';
 import { COLOR_ARGS, COLOUR_GROUPS, colourGroup, colourName, describe, friendly, friendlyDefault, friendlyEnum } from './treeWords';
@@ -61,11 +62,9 @@ export function ColourControl({ node, def, label, liveArg, onChange, patterns = 
     <div className="col" style={{ gap: 8 }}>
       <div className="row wrap" style={{ gap: 8 }}>
         {picker}
-        <label className="swatch" style={{ display: 'inline-flex', width: 'auto', height: 30, padding: '0 10px 0 8px', gap: 8 }}>
-          <span className="sq" style={{ width: 14, height: 14, ['--c' as string]: v.hex, background: v.hex }} />
-          <span className="small nowrap">{colourName(v.hex)}</span><span className="mono mute" style={{ fontSize: 11 }}>{v.hex}</span>
-          <input type="color" value={v.hex} aria-label={label} onChange={(e) => onChange(colourNode({ ...v, hex: e.target.value }, cur))} />
-        </label>
+        <ColourSwatch led={v.hex} label={label} title={`${rgbTemplate(v.hex)} in the style code`} style={{ display: 'inline-flex', width: 'auto', height: 30, padding: '0 10px 0 8px', gap: 8 }} onMove={(hex) => onChange(colourNode({ ...v, hex }, cur))}>
+          {(shown) => { const name = colourName(v.hex); return <>{!name.startsWith('#') && <span className="small nowrap">{name}</span>}<span className="mono mute" style={{ fontSize: 11 }}>{shown}</span></>; }}
+        </ColourSwatch>
       </div>
       <div className="row wrap" style={{ gap: 10 }}>
         <button type="button" className={`tog ${v.arg ? 'on' : ''}`} role="switch" aria-checked={!!v.arg} aria-label="Changeable on Presets without a rebuild" onClick={() => onChange(colourNode({ ...v, arg: v.arg ? null : liveArg }, cur))}><i /></button>
@@ -113,7 +112,7 @@ function SlotControl({ node, slot, liveArg, onSet, onRemove, template }: { node:
   const def = node ? null : slot.def;
   const tip = slot.doc || (slot.def ? `Default ${friendlyDefault(slot.def)}` : undefined);
   const meaning = numberUnit(template, slot.param, slot.kind); // a wave's size is a sharpness: never a share of the blade
-  if (!node && slot.def == null) return <Row label={slot.label} hint={tip}><span className="hint">Not set</span><button type="button" className="chip" onClick={() => onSet(defaultFor(slot.kind))}>Set</button></Row>;
+  if (!node && slot.def == null) return <Row label={slot.label} hint={tip}><span className="hint">Not set</span><button type="button" className="chip" onClick={() => onSet(defaultFor(slot.kind, null, slot.param))}>Set</button></Row>;
   const remove = onRemove && <button type="button" className="iconbtn" aria-label={`Remove ${slot.label.toLowerCase()}`} onClick={onRemove}><Icon name="x" /></button>;
   const flag = slot.kind === 'INTEGER' && /^(ALLOW_|ENABLE|DISABLE)/.test(slot.param) && /^[01]$/.test(node?.name ?? slot.def ?? '');
   if (flag) { const on = (node?.name ?? slot.def) === '1'; return <Row label={slot.label} hint={tip}><button type="button" className={`tog ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={slot.label} onClick={() => onSet({ name: on ? '0' : '1', args: [] })}><i /></button>{!node && <span className="hint">default</span>}{slot.doc && <span className="hint" style={{ flexBasis: '100%' }}>{slot.doc}</span>}</Row>; }
@@ -136,7 +135,7 @@ const unitOf = (s: Slot): Unit => (!s.blade ? 'raw' : /SIZE|WIDTH/i.test(s.param
 function setArg(n: Node, i: number, v: Node): Node {
   const e = CATALOGUE[n.name];
   const c = cloneNode(n);
-  while (c.args.length < i) { const p = e && paramFor(e, c.args.length); c.args.push(defaultFor(p?.kind ?? 'FUNCTION', p?.default)); }
+  while (c.args.length < i) { const p = e && paramFor(e, c.args.length); c.args.push(defaultFor(p?.kind ?? 'FUNCTION', p?.default, p?.name)); }
   c.args[i] = v;
   return c;
 }

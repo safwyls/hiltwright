@@ -283,6 +283,57 @@ describe('the prop around the style', () => {
   });
 });
 
+// ProffieOS reads a speed again on every frame, so a ripple can run faster as the blade points up. The preview used to
+// read it once, and ran every such style at one speed without a word.
+describe('a speed that follows the saber', () => {
+  /** Times a second the middle of the blade starts to light, with the blade held at `degrees`. */
+  const passes = (layer: string, degrees: number, swing = 0): number => {
+    const { make, report } = evaluateStyle(parseStyle(`Layers<Black,${layer}>`));
+    expect(report, layer).toEqual({ unsupported: [], approximate: [] });
+    registerStyleSim('speed', make);
+    try {
+      const sim = new BladeSim('speed', 41); sim.setAngle(degrees); sim.setSwing(swing); sim.setOn(true);
+      let n = 0; let was = true;
+      for (let t = 0; t <= 11000; t += 10) { const lit = sim.frame(t)[20 * 3 + 2] > 0.5; if (t >= 1000 && lit && !was) n++; was = lit; }
+      return n / 10;
+    } finally { unregisterStyleSim('speed'); }
+  };
+  const BY_ANGLE = 'Scale<BladeAngle<>,Int<30>,Int<240>>';
+
+  it('is read on every frame by the templates that repeat', () => {
+    for (const [name, layer] of [
+      ['Saw', `AlphaL<Blue,Bump<Saw<${BY_ANGLE}>,Int<6000>>>`],
+      ['Sin', `AlphaL<Blue,Sin<${BY_ANGLE}>>`],
+      ['PulsingF', 'AlphaL<Blue,PulsingF<Scale<BladeAngle<>,Int<2000>,Int<250>>>>'],
+    ]) {
+      const [down, up] = [passes(layer, -90), passes(layer, 90)];
+      expect(down, `${name} pointing down`).toBeGreaterThan(0.3); expect(down, `${name} pointing down`).toBeLessThan(0.8);
+      expect(up, `${name} pointing up`).toBeGreaterThan(3.5); expect(up, `${name} pointing up`).toBeLessThan(4.5);
+    }
+  });
+
+  it('follows the swing as well as the angle, and a plain number stays as it was', () => {
+    const swung = 'AlphaL<Blue,Bump<Saw<Scale<SwingSpeed<600>,Int<30>,Int<240>>>,Int<6000>>>';
+    expect(passes(swung, 0, 600)).toBeGreaterThan(passes(swung, 0, 0) + 2);
+    const steady = 'AlphaL<Blue,Bump<Saw<Int<60>>,Int<6000>>>';
+    expect([passes(steady, -90), passes(steady, 90)]).toEqual([1, 1]);
+  });
+
+  it('is named when a template can only be shown at one speed', () => {
+    expect(evaluateStyle(parseStyle('Layers<Red,HumpFlickerL<Blue,SwingSpeed<300>>,InOutTrL<TrInstant,TrInstant>>')).report.approximate).toContain('HeldStill');
+  });
+});
+
+describe('what a new template starts with', () => {
+  it('is a speed or a time that can be seen, not halfway up the scale', () => {
+    expect(printStyle(newNode('Saw')).replace(/\s/g, '')).toBe('Saw<Int<60>,Int<0>,Int<32768>>');
+    expect(printStyle(newNode('PulsingL')).replace(/\s/g, '')).toBe('PulsingL<White,Int<300>>');
+    expect(printStyle(newNode('BrownNoiseFlickerL')).replace(/\s/g, '')).toBe('BrownNoiseFlickerL<White,Int<6400>>');
+    expect(printStyle(newNode('TrWipeX')).replace(/\s/g, '')).toBe('TrWipeX<Int<300>>');
+    expect(printStyle(defaultFor('FUNCTION')).replace(/\s/g, '')).toBe('Int<16384>');
+  });
+});
+
 // preview-honesty ST19 and ST21: what the evaluator cannot follow paints nothing and is named; what it shows only
 // roughly is named as approximate.
 describe('an honest preview', () => {
@@ -325,6 +376,6 @@ describe('an honest preview', () => {
   });
 
   it('ST21 every approximate entry has plain words', () => {
-    for (const k of ['Variation', 'AltF', 'SyncAltToVariance', 'ColorChange', 'TimeBend', 'HardStripes', 'FireDelay', 'Deep', 'WavLen', 'SoundLevel', 'ClashImpactF']) expect(APPROXIMATE_WORDS[k], k).toBeTruthy();
+    for (const k of ['Variation', 'AltF', 'SyncAltToVariance', 'ColorChange', 'TimeBend', 'HardStripes', 'FireDelay', 'Deep', 'WavLen', 'SoundLevel', 'ClashImpactF', 'HeldStill']) expect(APPROXIMATE_WORDS[k], k).toBeTruthy();
   });
 });

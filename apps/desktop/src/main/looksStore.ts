@@ -41,6 +41,8 @@ export function cleanLook(v: unknown): LookDef | null {
     ...(l.usesFx ? { usesFx: true } : {}),
     // Someone else's style the owner changed in the editor: kept so it keeps saying "edited by".
     ...(typeof l.editedBy === 'string' && l.editedBy.trim() && l.editedBy.length <= 120 ? { editedBy: l.editedBy } : {}),
+    // The AI assistant that wrote or changed it, for the credit.
+    ...(typeof l.madeWith === 'string' && l.madeWith.trim() && l.madeWith.length <= 40 ? { madeWith: l.madeWith } : {}),
     ...(isStyleDoc(l.style) || isTreeDoc(l.style) ? { style: JSON.parse(JSON.stringify(l.style)) as unknown } : {}),
   } as LookDef;
 }

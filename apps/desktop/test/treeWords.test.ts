@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOGUE, parseStyle } from '@hiltwright/core';
+import { CATALOGUE, parseStyle, swatchHex } from '@hiltwright/core';
 import { cleanDoc, friendly, friendlyDefault, friendlyEnum, layerPickList, summarise } from '../src/renderer/src/treeWords';
 import { byColourGroup, choicesFor, colourGroup } from '../src/renderer/src/treeWords';
 
@@ -66,7 +66,7 @@ describe('catalogue docs', () => {
 describe('sub-trees in words', () => {
   it('reads a nested function as one line', () => {
     expect(summarise(parseStyle('Scale<SwingSpeed<100>,Int<9000>,Int<14000>>'))).toBe('Scale (Swing speed 100, 9000, 14000)');
-    expect(summarise(parseStyle('AudioFlicker<Blue,Rgb<0,0,128>>'))).toBe('Audio flicker (Blue, #000080)');
+    expect(summarise(parseStyle('AudioFlicker<Blue,Rgb<0,0,128>>'))).toBe(`Audio flicker (Blue, ${swatchHex('#000080')})`);
     expect(summarise(parseStyle('RgbArg<BASE_COLOR_ARG,Rgb<0,0,255>>'))).toBe('Base colour (#0000ff)');
     expect(summarise(parseStyle('TrFade<100>'))).toBe('Fade 100');
   });

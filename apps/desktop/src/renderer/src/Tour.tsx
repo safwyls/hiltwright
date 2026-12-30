@@ -5,44 +5,10 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { findPart, frame, rectOf, reveal, sameRect, sleep, waitForPart } from './pageParts';
 import { nextStep, placeCard, placementProblems, prevStep, skipChapter, spotlight, stepCounter, type Rect, type Size, type TourStep } from './tourEngine';
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const CARD_WIDTH = 372;
-
-/** The page's element for a `data-tour` name: the first one that is shown, outside the tour itself. */
-function find(name: string): HTMLElement | null {
-  for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${CSS.escape(name)}"]`)) {
-    if (el.closest('.tour')) continue;
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return el;
-  }
-  return null;
-}
-async function waitFor(name: string, ms: number): Promise<HTMLElement | null> {
-  const until = Date.now() + ms;
-  for (;;) {
-    const el = find(name);
-    if (el || Date.now() > until) return el;
-    await sleep(80);
-  }
-}
-/**
- * Bring the target into view by scrolling the panels it is in, up or down only. Never sideways, and never a box that
- * hides its overflow: those are the window's own frame, and scrolling them would shift the whole app.
- */
-function reveal(el: HTMLElement): void {
-  for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
-    const oy = getComputedStyle(box).overflowY;
-    if ((oy !== 'auto' && oy !== 'scroll') || box.scrollHeight <= box.clientHeight) continue;
-    const b = box.getBoundingClientRect(); const r = el.getBoundingClientRect();
-    if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
-    else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 8, r.top - b.top - 8);
-  }
-}
-const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
-const sameRect = (a: Rect | null, b: Rect | null) => (!a || !b ? a === b : Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1);
 
 // Development aid: hiltwrightTour(n) waits for step n to be on screen and placed, for screenshots (scripts/shots.mjs).
 const settled: { index: number; done: () => void }[] = [];
@@ -72,11 +38,11 @@ export function Tour({ steps, index, page, onIndex, onEnd }: { steps: TourStep[]
     void (async () => {
       await frame();
       for (const name of step.before ?? []) {
-        const el = await waitFor(name, 1500);
+        const el = await waitForPart(name, 1500);
         if (!live) return;
         if (el) { el.click(); await sleep(250); } else console.log(`[tour] step ${index + 1}: "${name}" to click first is not on the page`);
       }
-      const el = step.target ? await waitFor(step.target, 2000) : null;
+      const el = step.target ? await waitForPart(step.target, 2000) : null;
       if (!live) return;
       if (step.target && !el) console.log(`[tour] step ${index + 1}: "${step.target}" is not on the page, so the card is centred`);
       if (el) reveal(el);
@@ -95,7 +61,7 @@ export function Tour({ steps, index, page, onIndex, onEnd }: { steps: TourStep[]
     const t = setInterval(() => {
       if (!shown?.target) return;
       let el: HTMLElement | null = shown.target;
-      if (!el.isConnected) { const name = steps[shown.index]?.target; el = name ? find(name) : null; if (el) setShown((s) => (s ? { ...s, target: el } : s)); }
+      if (!el.isConnected) { const name = steps[shown.index]?.target; el = name ? findPart(name) : null; if (el) setShown((s) => (s ? { ...s, target: el } : s)); }
       const r = el ? rectOf(el) : null;
       setRect((old) => (sameRect(old, r) ? old : r));
     }, 200);

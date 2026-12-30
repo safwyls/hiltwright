@@ -84,9 +84,23 @@ export function UpdateChip({ view, onOpen }: { view: UpdatesView; onOpen: () => 
   );
 }
 
+/** The switch for checking by itself, on About and on Settings › Updates. Both show the one choice the view holds. */
+export function CheckOnStart({ view, disabled = false }: { view: UpdatesView; disabled?: boolean }) {
+  const { auto, setAuto } = view;
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <label className="row" style={{ gap: 10, fontSize: 13, alignItems: 'center' }}>
+        <button type="button" className={`tog ${auto ? 'on' : ''}`} role="switch" aria-checked={auto} aria-label="Check for updates when Hiltwright starts" disabled={disabled} onClick={() => setAuto(!auto)}><i /></button>
+        Check for updates when Hiltwright starts
+      </label>
+      <span className="hint">{NETWORK_NOTE}</span>
+    </div>
+  );
+}
+
 /** The Updates panel on the About page. */
 export function UpdatesPanel({ view }: { view: UpdatesView }) {
-  const { state, auto, setAuto, run, refused } = view;
+  const { state, run, refused } = view;
   const actions = actionsFor(state);
   const tone = state.phase === 'failed' ? 'red' : state.phase === 'available' || state.phase === 'ready' ? 'green' : '';
   return (
@@ -116,13 +130,7 @@ export function UpdatesPanel({ view }: { view: UpdatesView }) {
             </span>
           )}
         </div>
-        <div className="col" style={{ gap: 6 }}>
-          <label className="row" style={{ gap: 10, fontSize: 13, alignItems: 'center' }}>
-            <button type="button" className={`tog ${auto ? 'on' : ''}`} role="switch" aria-checked={auto} aria-label="Check for updates when Hiltwright starts" onClick={() => setAuto(!auto)}><i /></button>
-            Check for updates when Hiltwright starts
-          </label>
-          <span className="hint">{NETWORK_NOTE}</span>
-        </div>
+        <CheckOnStart view={view} />
       </div>
     </section>
   );

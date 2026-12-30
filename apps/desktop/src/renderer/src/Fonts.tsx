@@ -26,6 +26,8 @@ import { aboutTime, copySeconds } from './copyRate';
 import { rememberVoiceOn, voiceNeedText } from './voiceChoice';
 import { useCardCheck } from './useCardCheck';
 import { useCardTrip } from './cardTrip';
+import { itemOf } from './pageParts';
+import { useShowing, type Showing } from './showing';
 import { fontLibraryList, packList, useSharedList, voicePackList, type VoicePackList } from './sharedLists';
 import { DRIVE_WAIT_MS, giveCardBack, pickSaberDrive, plainDuration, shareCard, type Baseline, type GiveBackOutcome, type ShareDeps, type WaitProgress } from './cardShare';
 
@@ -39,7 +41,7 @@ function mb(bytes: number | null): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / 1e6).toFixed(0)} MB`;
 }
 
-export function Fonts({ board, ws, go, mode }: { board: Board; ws: Workspace; go: (page: 'library' | 'fonts' | 'build') => void; mode: 'install' | 'live' }) {
+export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspace; /** A font on the card the assistant shows here. */ show?: Showing | null; go: (page: 'library' | 'fonts' | 'build') => void; mode: 'install' | 'live' }) {
   const inInstall = mode === 'install';
   // Install › Card: what the picked saber's card needs before its flash, and the trip that does it.
   const check = useCardCheck(board, inInstall ? ws.saber : null);
@@ -380,6 +382,7 @@ export function Fonts({ board, ws, go, mode }: { board: Board; ws: Workspace; go
   const sel = fonts.find((f) => f.name === selected) ?? null;
   // The right column is tabbed so the selected font gets the whole column: picking a font in the list opens its tab.
   const [side, setSide] = useState<'presets' | 'add' | 'detail' | null>(null);
+  useShowing(show, !scanning && fonts.length > 0, ({ id }) => { if (fonts.some((f) => f.name === id)) { setSelected(id); setSide('detail'); } });
   const tab: 'presets' | 'add' | 'detail' = side === 'presets' && needed.length === 0 ? 'add' : side ?? (needed.length > 0 ? 'presets' : 'add');
 
   return (
@@ -515,7 +518,7 @@ export function Fonts({ board, ws, go, mode }: { board: Board; ws: Workspace; go
             <thead><tr><th>Font</th><th>Size</th><th>Status</th></tr></thead>
             <tbody>
               {fonts.map((f) => (
-                <tr key={f.name} className={f.name === selected ? 'on' : ''} onClick={() => { setSelected(f.name); setSide('detail'); }} style={{ cursor: 'pointer' }}>
+                <tr key={f.name} data-item={itemOf('font', f.name)} className={f.name === selected ? 'on' : ''} onClick={() => { setSelected(f.name); setSide('detail'); }} style={{ cursor: 'pointer' }}>
                   <td className="fit"><span className="ellip" style={{ fontWeight: 600, display: 'block' }} title={f.name}>{f.name}</span><span className="hint ellip" style={{ display: 'block', fontSize: 11.5 }}>{f.report.type} · {f.report.files} files</span></td>
                   <td className="mono dim small nowrap">{mb(f.report.bytes)}</td>
                   <td className="nowrap">{f.report.issues.length ? <span className={`chip ${f.report.issues.some((i) => i.kind === 'missing-hum') ? 'err' : 'warn'}`}><Icon name="warn" />{f.report.issues.length} issue{f.report.issues.length > 1 ? 's' : ''}</span> : <span className="chip ok"><Icon name="check" />Ready</span>}</td>

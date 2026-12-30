@@ -3,7 +3,8 @@
 
 import type { HiltFit, SceneSettings } from './demoSettings';
 import type { BusyFacts, UpdateState } from './updates';
-import type { CustomProp, FirmwareManifest, FontReport, LookDef, PresetBank, PresetRecord, SaberConfigModel, VoicePackStatus } from '@hiltwright/core';
+import type { AssistantApi } from './assistant';
+import type { CustomProp, FirmwareManifest, FontReport, LookDef, PresetBank, PresetRecord, SaberConfigModel, SoundFacts, VoicePackStatus } from '@hiltwright/core';
 
 /** A demo-room hilt the owner loaded, as the room lists it: everything but the model's bytes. */
 export interface HiltInfo { id: string; name: string; format: 'glb' | 'obj' | 'stl'; fit: HiltFit; creator?: string }
@@ -189,6 +190,8 @@ export interface FontSound { path: string; effect: string; kind: 'mono' | 'poly'
 export interface FontSupport { type: FontReport['type']; smoothSwing: boolean; effects: string[]; special: string[]; tracks: number }
 export interface LibraryFont { folder: string; meta: FontMeta; report: FontReport; support: FontSupport; bytes: number }
 export interface LibraryFontDetail extends LibraryFont { sounds: FontSound[]; tracks: FontSound[] }
+/** How fonts were measured to sound (core fontSound.ts): the library's by folder, those that come with Hiltwright by pack id. */
+export interface FontMeasures { library: Record<string, SoundFacts>; packs: Record<string, SoundFacts> }
 /** A picked library export that is locked: `name` is the file's name, `wrong` that the passphrase given did not open it. */
 export interface LockedImport { needsPassphrase: true; name: string; wrong: boolean }
 /** `reason` and `from` are set when a folder was left out on purpose, so the page can say each kind once. */
@@ -426,6 +429,8 @@ export interface HiltwrightApi {
     setMeta(folder: string, patch: Partial<Pick<FontMeta, 'name' | 'maker' | 'notes' | 'bundle'>> & { favourite?: boolean }): Promise<LibraryFont>;
     /** Moves the font's folder to the recycle bin. */
     remove(folder: string): Promise<void>;
+    /** How each font sounds, measured from a few of its files: the library's by folder, and those that come with Hiltwright by pack id. */
+    measures(): Promise<FontMeasures>;
     /** The bytes of one sound or track (a path from detail()), to play. */
     readSound(folder: string, path: string): Promise<ArrayBuffer>;
     /** The playable sounds, for the demo room's font engine. Progress arrives through sd.onReadFontProgress. */
@@ -597,4 +602,6 @@ export interface HiltwrightApi {
     setBeta(on: boolean): Promise<UpdateState>;
     onChange(cb: (s: UpdateState) => void): () => void;
   };
+  /** The assistant, on the owner's own ChatGPT plan (shared/assistant.ts). Nothing is sent to OpenAI before they sign in. */
+  ai: AssistantApi;
 }

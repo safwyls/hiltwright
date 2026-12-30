@@ -5,11 +5,14 @@
 // prints back out as C++.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RECIPES, analyzeStyleCode, cloneNode, composedName, firstColour, layerCue, newLayer, parseStyle, pastedAuthor, readBase, readLayer, type Cue, type LayerCard, type Node, type StyleOrigin } from '@hiltwright/core';
+import { analyzeStyleCode, cloneNode, composedName, firstColour, layerCue, parseStyle, partLayer, pastedAuthor, readBase, readLayer, swatchHex, type Cue, type LayerCard, type Node, type StyleOrigin, type StylePart } from '@hiltwright/core';
 import { Icon } from './Icon';
 import { LayerCardView } from './LayerCard';
 import { NodeCard } from './NodeCard';
-import { describe, friendly, friendlyEnum, layerPickList } from './treeWords';
+import { itemOf } from './pageParts';
+import { SHELVES, foundSections, shelfSections, type Choice, type ShelfId } from './partShelves';
+import { useShowing, type Showing } from './showing';
+import { friendly, friendlyEnum } from './treeWords';
 
 /** A layer's name when it has not been given one: what the card calls it, or the template's name. */
 function defaultName(n: Node, card: LayerCard): string {
@@ -45,9 +48,11 @@ export interface TreeEditorProps {
   onPreview: (t: Node) => void;
   /** Show a layer off on the preview. */
   onCue: (c: Cue) => void;
+  /** A layer the assistant shows here, by its place in Layers<>. */
+  show?: Showing | null;
 }
 
-export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue }: TreeEditorProps) {
+export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue, show }: TreeEditorProps) {
   const isLayers = tree.name === 'Layers';
   // Keys follow the layers through moves and deletes, so a layer keeps its selection and hidden state.
   const keys = useRef<string[]>([]);
@@ -55,6 +60,8 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
   else if (keys.current.length !== tree.args.length) keys.current = tree.args.map(freshKey);
   const [sel, setSel] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // The Add panel closes after each pick, and opens again on the shelf it was left on.
+  const [shelf, setShelf] = useState<ShelfId>('moving');
   const [filter, setFilter] = useState('');
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
@@ -118,10 +125,20 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
   const move = (a: number, dir: 1 | -1) => { const b = a + dir; if (b < 1 || b > top) return; const { args, ks, ls } = lined(); [args[a], args[b]] = [args[b], args[a]]; [ks[a], ks[b]] = [ks[b], ks[a]]; [ls[a], ls[b]] = [ls[b], ls[a]]; apply(args, ks, ls, true); };
   const remove = (a: number) => { const { args, ks, ls } = lined(); args.splice(a, 1); const [k] = ks.splice(a, 1); ls.splice(a, 1); setHidden((h) => { const n = new Set(h); n.delete(k); return n; }); setSel(null); apply(args, ks, ls, true); };
   const insert = (n: Node, label: string | null = null, at = top + 1) => { const { args, ks, ls } = lined(); const k = freshKey(); args.splice(at, 0, n); ks.splice(at, 0, k); ls.splice(at, 0, label); setSel(k); apply(args, ks, ls, true); };
+  /** One of our parts: a layer on top, or a new base or ignition where the old one was. Its colours take settings the style is not using. */
+  const addPart = (p: StylePart) => {
+    const at = p.group === 'base' ? 0 : p.answers === 'ignition' ? onOff : -1;
+    if (at < 0) { insert(partLayer(p, tree), p.name, p.answers === 'ignition' ? tree.args.length : top + 1); return; }
+    const { args, ks, ls } = lined();
+    args[at] = partLayer(p, { name: 'Layers', args: args.filter((_, i) => i !== at) }); ls[at] = p.name; setSel(ks[at]);
+    apply(args, ks, ls, true);
+  };
+  const addChoice = (c: Choice) => { if (c.part) addPart(c.part); else if (c.layer) insert(c.layer()); closeAdd(); };
   const toggleHidden = (a: number) => setHidden((h) => { const n = new Set(h); const k = keys.current[a]; if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const closeAdd = () => { setAdding(false); setFilter(''); };
-  const groups = useMemo(() => layerPickList(filter), [filter]);
-  const recipes = useMemo(() => { const q = filter.trim().toLowerCase(); return RECIPES.filter((r) => !q || `${r.name} ${r.description}`.toLowerCase().includes(q)); }, [filter]);
+  useShowing(show, true, ({ id }) => { if (id && keys.current[Number(id)]) { setSel(keys.current[Number(id)]); closeAdd(); } });
+  const searching = filter.trim() !== '';
+  const sections = useMemo(() => (searching ? foundSections(filter) : shelfSections(shelf)), [searching, filter, shelf]);
 
   if (!isLayers) {
     return (
@@ -134,12 +151,12 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
 
   const row = (a: number, pinned: boolean) => {
     const n = tree.args[a]; const card = cards[a]; const cue = a === 0 ? null : layerCue(n, card);
-    const hex = firstColour(n); const off = hidden.has(keys.current[a]);
+    const led = firstColour(n); const hex = led && swatchHex(led); const off = hidden.has(keys.current[a]);
     const pick = () => { if (dragged.current) return; setSel(keys.current[a]); closeAdd(); };
     const shownAt = stack.findIndex((s) => s.a === a);
     const dropCls = drag && !pinned && drag.a !== a ? (drag.slot === shownAt ? 'drop-before' : drag.slot === stack.length && shownAt === stack.length - 1 ? 'drop-after' : '') : '';
     return (
-      <div key={keys.current[a]} className={`li ${!adding && current === a ? 'on' : ''} ${off ? 'muted' : ''} ${pinned ? 'pinned' : ''} ${drag?.a === a ? 'lifted' : ''} ${dropCls}`} role="button" tabIndex={0} aria-current={!adding && current === a}
+      <div key={keys.current[a]} className={`li ${!adding && current === a ? 'on' : ''} ${off ? 'muted' : ''} ${pinned ? 'pinned' : ''} ${drag?.a === a ? 'lifted' : ''} ${dropCls}`} role="button" tabIndex={0} aria-current={!adding && current === a} data-item={itemOf('layer', a)} data-name={labelAt(a) || (a === 0 ? 'Blade' : defaultName(n, card))}
         title={`${labelAt(a) || (a === 0 ? 'Blade' : defaultName(n, card))}${pinned ? '' : '. Drag to move it, or Alt+Up / Alt+Down.'}`} data-movable={pinned ? undefined : ''}
         onPointerDown={pinned ? undefined : (e) => startDrag(e, a)} onClick={pick}
         onKeyDown={(e) => {
@@ -180,37 +197,31 @@ export function TreeEditor({ tree, labels, layerKeys, onChange, onPreview, onCue
         <div style={{ minWidth: 0 }}>
           {adding ? (
             <div className="col" style={{ gap: 12 }}>
-              <div className="row" style={{ gap: 10 }}>
-                <span className="small nowrap" style={{ fontWeight: 600 }}>Add a layer on top</span>
-                <span className="input sans grow" style={{ height: 30, maxWidth: 340 }}><input type="text" autoFocus placeholder="Search every ProffieOS template" value={filter} aria-label="Search templates" onChange={(e) => setFilter(e.target.value)} /></span>
-                <span style={{ flex: 1 }} />
-                <button type="button" className="chip" aria-label="Close" onClick={closeAdd}><Icon name="x" /></button>
-              </div>
-              {recipes.length > 0 && (
-                <div className="col" style={{ gap: 6 }}>
-                  <span className="small dim" style={{ fontWeight: 600 }}>Start from</span>
-                  <div className="pickgrid">
-                    {recipes.map((r) => (
-                      <button key={r.name} type="button" className="opt" style={{ flex: 'none' }} onClick={() => { insert(parseStyle(r.code)); closeAdd(); }}>
-                        <span className="col" style={{ gap: 2, minWidth: 0 }}><b style={{ fontWeight: 600, fontSize: 13 }}>{r.name}</b><span className="hint">{r.description}</span></span>
-                      </button>
-                    ))}
-                  </div>
+              <div className="addhead"><div className="col addbar" style={{ gap: 10 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <span className="small nowrap" style={{ fontWeight: 600 }}>Add to the blade</span>
+                  <span className="input sans grow" style={{ height: 30, maxWidth: 340 }}><input type="text" autoFocus placeholder="What should it look like?" title="Any words will do: campfire, police lights, melting through a door. ProffieOS template names work too." value={filter} aria-label="Search layers" onChange={(e) => setFilter(e.target.value)} /></span>
+                  <span style={{ flex: 1 }} />
+                  <button type="button" className="chip" aria-label="Close" onClick={closeAdd}><Icon name="x" /></button>
                 </div>
-              )}
-              {groups.map((g) => (
-                <div key={g.group} className="col" style={{ gap: 6 }}>
-                  {g.group && <span className="small dim" style={{ fontWeight: 600 }}>{g.group}</span>}
+                <div className="row wrap" role="group" aria-label="What to add" style={{ gap: 6 }}>
+                  {SHELVES.map((s) => { const on = !searching && s.id === shelf; return <button key={s.id} type="button" className={`chip ${on ? 'sel' : ''}`} aria-pressed={on} title={s.about} onClick={() => { setShelf(s.id); setFilter(''); }}>{s.name}</button>; })}
+                </div>
+              </div></div>
+              {!searching && <span className="hint">{SHELVES.find((s) => s.id === shelf)?.about}</span>}
+              {sections.map((s) => (
+                <div key={s.title} className="col" style={{ gap: 6 }}>
+                  {s.title && <span className="small dim" style={{ fontWeight: 600 }}>{s.title}</span>}
                   <div className="pickgrid">
-                    {g.entries.map((e) => (
-                      <button key={e.name} type="button" className="opt" style={{ flex: 'none' }} title={e.doc || undefined} onClick={() => { insert(newLayer(e.name)); closeAdd(); }}>
-                        <span className="col" style={{ gap: 2, minWidth: 0 }}><b style={{ fontWeight: 600, fontSize: 13 }}>{friendly(e.name)}</b><span className="hint ellip" style={{ display: 'block' }}>{describe(e) || ' '}</span></span>
+                    {s.choices.map((c) => (
+                      <button key={c.key} type="button" className="opt" style={{ flex: 'none' }} data-part={c.part?.id} title={c.doc || undefined} onClick={() => addChoice(c)}>
+                        <span className="col" style={{ gap: 2, minWidth: 0 }}><b style={{ fontWeight: 600, fontSize: 13 }}>{c.name}</b><span className={`hint ${c.doc === undefined ? '' : 'ellip'}`} style={{ display: 'block' }}>{c.says}</span></span>
                       </button>
                     ))}
                   </div>
                 </div>
               ))}
-              {!recipes.length && !groups.some((g) => g.entries.length) && <span className="hint">Nothing matches.</span>}
+              {!sections.length && <span className="hint">Nothing matches.</span>}
             </div>
           ) : n ? (
             <LayerCardView key={keys.current[current]} layer={n} card={card} base={isBase} pinned={pinned}

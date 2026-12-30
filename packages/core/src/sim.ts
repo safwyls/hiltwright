@@ -7,6 +7,10 @@
 // because a desk has no saber in it: the sound level (AudioFlicker, lightning block) is modelled, and motion (swing
 // speed, blade tilt, twist) is whatever the caller sets, which is how the preview's motion pad drives it. ProffieOS is GPL-3.0; this file is a derivative of its style headers.
 
+import { crackedBlade } from './cracks';
+import { TIP_REACH, reachOf, tipGlow, type TipKind } from './tipGlow';
+import { BULB, BULB_GOLD, BULBS, ORNAMENT, ORNAMENTS, TREE_GREEN } from './trimmedTree';
+
 export type RGB = [number, number, number]; // 0..65535 per channel, linear, as Color16
 type Ctx = {
   now: number; // ms
@@ -106,67 +110,80 @@ function timeArg(n: number, def: number): (c: Ctx) => number {
 
 const constInt = (v: number): IntFn => ({ run() {}, get: () => v });
 
-/** Sin<Int<rpm>>: 0..32768, advancing with real time. */
-function sinF(rpm: number): IntFn {
-  let pos = 0; let last = -1; let val = 0;
+/**
+ * What sets a template's pace or size. ProffieOS reads it afresh for every frame wherever it takes a function, so a
+ * speed can follow the swing or the blade's angle; a plain number stays as it is.
+ */
+type Dial = number | IntFn;
+const dial = (v: Dial): IntFn => (typeof v === 'number' ? constInt(v) : v);
+/** A place in a cycle, 0 up to 1. A negative speed runs it backward. */
+const fract = (x: number) => x - Math.floor(x);
+const sine = (pos: number) => SIN[Math.floor(pos * 1024) & 1023];
+
+/** Sin<rpm>: 0..32768, advancing with real time. */
+function sinF(rpm: Dial): IntFn {
+  const speed = dial(rpm); let pos = 0; let last = -1; let val = 0;
   return {
     run(c) {
+      speed.run(c);
       const delta = last < 0 ? 0 : c.now - last;
       last = c.now;
-      pos = (pos + (delta / 60000) * rpm) % 1;
-      val = Math.trunc((SIN[Math.floor(pos * 1024)] / 32768 + 0.5) * 32768);
+      pos = fract(pos + (delta / 60000) * speed.get(0));
+      val = Math.trunc((sine(pos) / 32768 + 0.5) * 32768);
     },
     get: () => val,
   };
 }
 
 /** PulsingF<ms>: sin + 16384, one cycle per `ms`. */
-function pulsingF(ms: number): IntFn {
-  let pos = 0; let last = -1; let val = 0;
+function pulsingF(ms: Dial): IntFn {
+  const cycle = dial(ms); let pos = 0; let last = -1; let val = 0;
   return {
-    run(c) { const d = last < 0 ? 0 : c.now - last; last = c.now; pos = (pos + d / ms) % 1; val = SIN[Math.floor(pos * 1024)] + 16384; },
+    run(c) { cycle.run(c); const d = last < 0 ? 0 : c.now - last; last = c.now; pos = fract(pos + d / (cycle.get(0) || 1)); val = sine(pos) + 16384; },
     get: () => val,
   };
 }
 
-/** BrownNoiseF<Int<grade>>: a random walk restarted each frame and stepped once per LED. */
-function brownNoise(grade: number): IntFn {
-  let mix = 0; let rnd: Ctx['rnd'] = () => 0;
+/** BrownNoiseF<grade>: a random walk restarted each frame and stepped once per LED. */
+function brownNoise(grade: Dial): IntFn {
+  const step = dial(grade); let mix = 0; let rnd: Ctx['rnd'] = () => 0;
   return {
-    run(c) { rnd = c.rnd; mix = rnd(32768); },
-    get() { mix = clamp(mix + rnd(grade * 2 + 1) - grade, 0, 32768); return mix; },
+    run(c) { step.run(c); rnd = c.rnd; mix = rnd(32768); },
+    get(led) { const g = step.get(led); mix = clamp(mix + rnd(g * 2 + 1) - g, 0, 32768); return mix; },
   };
 }
 
 /** SlowNoise<speed>: a random walk stepped once per elapsed millisecond. */
-function slowNoise(speed: number): IntFn {
-  let value = -1; let last = 0;
+function slowNoise(speed: Dial): IntFn {
+  const step = dial(speed); let value = -1; let last = 0;
   return {
     run(c) {
+      step.run(c);
       if (value < 0) { value = c.rnd(32768); last = c.now; }
       let delta = Math.round(c.now - last);
       if (delta > 100) delta = 1;
       last = c.now;
-      while (delta-- > 0) value = clamp(value + (c.rnd(speed * 2 + 1) - speed), 0, 32768);
+      const s = step.get(0);
+      while (delta-- > 0) value = clamp(value + (c.rnd(s * 2 + 1) - s), 0, 32768);
     },
     get: () => value,
   };
 }
 
-/** Saw<Int<rpm>>: 0..32768 ramp, then back to 0. */
-function saw(rpm: number): IntFn {
-  let pos = 0; let last = -1;
-  return { run(c) { const d = last < 0 ? 0 : c.now - last; last = c.now; pos = (pos + (d / 60000) * rpm) % 1; }, get: () => Math.trunc(pos * 32768) };
+/** Saw<rpm>: 0..32768 ramp, then back to 0. */
+function saw(rpm: Dial): IntFn {
+  const speed = dial(rpm); let pos = 0; let last = -1;
+  return { run(c) { speed.run(c); const d = last < 0 ? 0 : c.now - last; last = c.now; pos = fract(pos + (d / 60000) * speed.get(0)); }, get: () => Math.trunc(pos * 32768) };
 }
 
 /** HumpFlickerF<width>: 0 at a spot that moves to a random LED every frame, rising to 32768 `width` LEDs away. */
-function humpFlicker(width: number): IntFn {
-  let pos = 0;
-  return { run(c) { pos = c.rnd(c.n); }, get: (led) => clamp(Math.trunc((Math.abs(led - pos) * 32768) / width), 0, 32768) };
+function humpFlicker(width: Dial): IntFn {
+  const size = dial(width); let pos = 0;
+  return { run(c) { size.run(c); pos = c.rnd(c.n); }, get: (led) => clamp(Math.trunc((Math.abs(led - pos) * 32768) / (size.get(led) || 1)), 0, 32768) };
 }
 
 /** BladeAngle<>: where the blade points, 0 down to 32768 up. */
-const bladeAngle = (min = 0, max = 32768): IntFn => { let v = 16384; return { run(c) { v = clamp(Math.trunc(((c.angle - min) * 32768) / (max - min)), 0, 32768); }, get: () => v }; };
+const bladeAngle = (min: Dial = 0, max: Dial = 32768): IntFn => { const lo = dial(min); const hi = dial(max); let v = 16384; return { run(c) { lo.run(c); hi.run(c); v = clamp(Math.trunc(((c.angle - lo.get(0)) * 32768) / (hi.get(0) - lo.get(0) || 1)), 0, 32768); }, get: () => v }; };
 
 /** TwistAngle<2>: 0 with the hilt flat, 32768 a quarter turn either way, and back again by a half turn. */
 const twistAngle = (): IntFn => {
@@ -198,7 +215,7 @@ function sparkleF(chancePromille = 300, intensity = 1024): IntFn {
 }
 
 const randomPerLed = (): IntFn => { let rnd: Ctx['rnd'] = () => 0; return { run(c) { rnd = c.rnd; }, get: () => rnd(32768) }; };
-const swingSpeed = (max: number): IntFn => { let v = 0; return { run(c) { v = clamp(Math.trunc((c.swing / max) * 32768), 0, 32768); }, get: () => v }; };
+const swingSpeed = (max: Dial): IntFn => { const top = dial(max); let v = 0; return { run(c) { top.run(c); v = clamp(Math.trunc((c.swing / (top.get(0) || 1)) * 32768), 0, 32768); }, get: () => v }; };
 const soundCompat = (): IntFn => { let v = 0; return { run(c) { v = c.sound; }, get: () => v }; };
 const batteryLevel = (): IntFn => { let v = 0; return { run(c) { v = c.battery; }, get: () => v }; };
 /** Scale<F, lo, hi>. */
@@ -548,25 +565,87 @@ function lightningL(lbColor: ColorFn): LayerFn {
   return lockupL('lb', alphaL(lbColor, lbShape), { kind: 'instant' }, { kind: 'instant' });
 }
 
+/** The glow at the tip for a stab or a drag, as ResponsiveStabL and ResponsiveDragL draw the sizes tipGlow gives. */
+function tipL(kind: TipKind, color: ColorFn, reach = reachOf(TIP_REACH[kind])): LayerFn {
+  const { from, to, at } = tipGlow(kind, reach);
+  const glow = alphaL(color, smoothStep(constInt(at), scale(kind === 'stab' ? bladeAngle() : twistAngle(), from, to)));
+  return kind === 'stab' ? effectL('stab', { kind: 'wipein', ms: 600 }, glow, { kind: 'wipe', ms: 600 }) : lockupL('drag', glow, { kind: 'instant' }, { kind: 'instant' });
+}
+
 function hwFx(b: ColorFn, inOut: LayerFn = inOutL({ kind: 'wipe', ms: ign }, { kind: 'wipein', ms: ret })): ColorFn {
   return layers(b,
     blastL(rgbArg(9, WHITE)),
     effectL('clash', { kind: 'instant' }, alphaL(rgbArg(10, WHITE), bump(hitPos(), constInt(10000))), { kind: 'fade', ms: 250 }),
     lockupL('normal', alphaL(rgbArg(11, WHITE), bump(hitPos(), scale(swingSpeed(100), 9000, 14000))), { kind: 'instant' }, { kind: 'fade', ms: 300 }),
     lightningL(rgbArg(15, rgb8(160, 200, 255))),
-    lockupL('drag', alphaL(rgbArg(13, rgb8(255, 180, 60)), smoothStep(constInt(32000), scale(twistAngle(), 2000, 10000))), { kind: 'instant' }, { kind: 'instant' }),
-    effectL('stab', { kind: 'wipein', ms: 600 }, alphaL(rgbArg(16, rgb8(255, 120, 0)), smoothStep(constInt(32000), scale(bladeAngle(), 14000, 8000))), { kind: 'wipe', ms: 600 }),
+    tipL('drag', rgbArg(13, rgb8(255, 180, 60))),
+    tipL('stab', rgbArg(16, rgb8(255, 120, 0))),
     inOut);
 }
 
 /** Mix<Int<f>, Black, COLOR>: COLOR at f/32768 of its brightness. */
 const dim = (f: number, col: ColorFn): ColorFn => mix(constInt(f), solid(BLACK), col);
 
+/** Unstable (cracks.ts) over a colour. `colour` makes a fresh colour function for every place the recipe uses it. */
+const cracked = (colour: () => ColorFn, speed = 100, depth = 100): ColorFn => crackedBlade<ColorFn>({
+  blade: colour,
+  crack: (pace, lo, hi) => mix(scale(slowNoise(pace), lo, hi), solid(BLACK), colour()),
+  bands: (width, slow, fast, colours) => stripes(width, scale(slowNoise(2500), slow, fast), colours),
+}, speed, depth);
+
+/** LinearSectionF<Int<at>, Int<width>>: a block of the blade around one place, with hard edges. */
+const section = (at: number, width: number): IntFn => {
+  let lo = 0; let hi = 0;
+  return {
+    run(c) { const end = 32768 * c.n; lo = clamp((at - width / 2) * c.n, 0, end); hi = clamp((at + width / 2) * c.n, 0, end); },
+    get: (led) => clamp(Math.min(hi, (led + 1) * 32768) - Math.max(lo, led * 32768), 0, 32768),
+  };
+};
+/** Mult<a, b>. */
+const mult = (a: IntFn, b: IntFn): IntFn => ({ run(c) { a.run(c); b.run(c); }, get: (led) => Math.trunc((a.get(led) * b.get(led)) / 32768) });
+
+/**
+ * One bulb of the Trimmed tree (trimmedTree.ts): warms up, stays lit, goes out, stays out, and again, each stay a new
+ * length. TransitionLoopL<TrConcat<TrExtendX<on, TrFade>, LIT, TrExtendX<off, TrFade>>>, which draws a new random
+ * number for every frame and keeps the one it holds when a stay begins.
+ */
+function blinkL(lit: LayerFn): LayerFn {
+  let going: 'on' | 'off' | null = null; let since = 0; let stay = -1; let staying = 0; let shown = 0;
+  return {
+    run(c) {
+      lit.run(c);
+      if (!going) { going = 'on'; since = c.now; staying = 0; }
+      for (;;) {
+        const fade: number = going === 'on' ? BULB.warm : BULB.cool;
+        const [least, most] = BULB[going];
+        const drawn = least + Math.trunc((c.rnd(32768) * (most - least)) / 32768);
+        if (!staying && c.now - since > fade) { staying = 1; since = c.now; stay = drawn; } else if (staying && c.now - since > stay) {
+          staying = 0;
+          if (going === 'off') { going = null; shown = 0; return; }
+          going = 'off'; since = c.now;
+          continue;
+        }
+        const done = staying ? 1 : (c.now - since) / fade;
+        shown = going === 'on' ? done : 1 - done;
+        return;
+      }
+    },
+    get(led) { const x = lit.get(led); return { c: x.c, a: Math.trunc(x.a * shown) }; },
+  };
+}
+
+/** The Trimmed tree: the blade, the ornaments and the bulbs, from the numbers its C++ is made from. */
+const trimmedTree = (): ColorFn => layers(base(...TREE_GREEN),
+  ...ORNAMENTS.map(({ at, colour, pace }) => alphaL(
+    mix(mult(bump(constInt(at), constInt(ORNAMENT.light)), scale(slowNoise(pace), ORNAMENT.low, 32768)), solid(BLACK), solid(rgb8(...colour))),
+    section(at, ORNAMENT.ring))),
+  ...BULBS.map((at) => blinkL(alphaL(mix(section(at, BULB.light), solid(BLACK), alt(...BULB_GOLD)), section(at, BULB.ring)))));
+
 const SIM_LOOKS: Record<string, () => ColorFn> = {
   hw_blade: () => hwFx(base()),
   hw_hum: () => hwFx(layers(base(), alphaL(alt(0, 0, 128), soundCompat()))),
   hw_pulse: () => hwFx(mix(sinF(24), base(), alt(0, 255, 255))),
-  hw_unstable: () => hwFx(layers(base(255, 0, 0), alphaL(alt(255, 80, 0), brownNoise(300)), alphaL(alphaL(solid(BLACK), constInt(14000)), randomPerLed()))),
+  hw_unstable: () => hwFx(cracked(() => base(255, 0, 0))),
   hw_fire: () => hwFx(styleFire(base(255, 0, 0), alt(255, 255, 0), 6, { base: 10, rand: 1000, cooling: 2 }, { base: 2, rand: 1000, cooling: 5 }, { base: 0, rand: 0, cooling: 10 }, { base: 0, rand: 0, cooling: 10 })),
   hw_stripes: () => hwFx(stripes(3500, -1800, [base(), mix(constInt(11000), solid(BLACK), base()), alt(0, 160, 255)])),
   hw_swing: () => hwFx(layers(base(), alphaL(rgbArg(18, WHITE), scale(swingSpeed(500), 0, 28000)))),
@@ -575,6 +654,7 @@ const SIM_LOOKS: Record<string, () => ColorFn> = {
   hw_film: () => hwFx(layers(base(), alphaL(dim(21000, base()), randomF()))),
   hw_surge: () => hwFx(stripes(9000, -3000, [base(), base(), base(), base(), base(), alt(140, 200, 255)])),
   hw_stardust: () => hwFx(layers(base(), alphaL(alt(255, 255, 255), sparkleF(300, 1024)))),
+  hw_tree: () => hwFx(trimmedTree()),
   hw_lava: () => hwFx(layers(base(255, 30, 0),
     alphaL(alt(255, 160, 0), bump(scale(sinF(5), 3000, 29000), constInt(18000))),
     alphaL(alt(255, 160, 0), bump(scale(sinF(8), 30000, 6000), constInt(12000))),
@@ -634,7 +714,7 @@ export function unregisterStyleSim(lookId: string): void { CUSTOM_SIMS.delete(lo
 export function canSimulateLook(lookId: string): boolean { return lookId in SIM_LOOKS || CUSTOM_SIMS.has(lookId); }
 
 /** The simulator's building blocks, for composing styles outside this file (the style editor). Same maths, same names as the firmware. */
-export const prims = { solid, rgbArg, timeArg, constInt, sinF, pulsingF, brownNoise, slowNoise, saw, humpFlicker, bladeAngle, twistAngle, randomF, sparkleF, randomPerLed, swingSpeed, soundCompat, batteryLevel, scale, bump, smoothStep, mix, gradient, rainbow, stripes, styleFire, opaque, alphaL, layers, blastL, simpleClashL, effectL, lockupL, lightningL, loopL, inOutL, hitPos, dim, rgb8, BLACK, WHITE };
+export const prims = { solid, rgbArg, timeArg, constInt, sinF, pulsingF, brownNoise, slowNoise, saw, humpFlicker, bladeAngle, twistAngle, randomF, sparkleF, randomPerLed, swingSpeed, soundCompat, batteryLevel, scale, bump, smoothStep, mix, gradient, rainbow, stripes, styleFire, opaque, alphaL, layers, blastL, simpleClashL, effectL, lockupL, lightningL, loopL, inOutL, hitPos, dim, cracked, rgb8, BLACK, WHITE };
 export type { ColorFn, IntFn, LayerFn, Tr };
 
 /** A deterministic random source, so the same seed and the same calls give the same blade. */

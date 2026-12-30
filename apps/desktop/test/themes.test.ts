@@ -111,7 +111,7 @@ describe('text on the well colour', () => {
 
   it('marks every class with a well background as a dark recess wherever it is used', () => {
     const classes = [...base.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([a-z][\w-]*)\{[^}]*background:var\(--well\)/g)].map((m) => m[1]);
-    expect(classes).toContain('litchip');
+    expect(classes).toContain('console');
     for (const cls of classes.filter((c) => !recessClasses.includes(c))) {
       const word = new RegExp(`(?<![\\w-])${cls}(?![\\w-])`);
       const uses = sources.flatMap((s) => s.lines.flatMap((line, i) =>

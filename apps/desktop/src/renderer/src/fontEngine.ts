@@ -262,7 +262,8 @@ export class WebAudioBackend implements AudioBackend {
   createVoice(volume = 1): Voice { return new WebAudioVoice(this.ctx, this.master, volume); }
   setMasterVolume(v: number): void { this.master.gain.value = v; }
   resume(): void { void this.ctx.resume(); }
-  close(): void { void this.ctx.close(); }
+  /** The demo room lets go of an engine when another font loads, and again when the page closes: the second time there is nothing to close. */
+  close(): void { if (this.ctx.state !== 'closed') void this.ctx.close(); }
   decode(data: ArrayBuffer): Promise<AudioBuffer> { return this.ctx.decodeAudioData(data); }
 }
 

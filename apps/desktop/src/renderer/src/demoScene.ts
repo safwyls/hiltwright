@@ -14,12 +14,12 @@ import { themeById } from '../../shared/themes';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { BladeSim, CLASH_G, PROPS, type EffectType, type LockupType, type PropBehaviour } from '@hiltwright/core';
 import { Wield, handOnArc } from './wield';
 import { Steer } from './steer';
+import type { Move } from './flourish';
+import { filmPass, lampColour, lightMaterial, lightOf, setLight, stripByte, tipGeometry } from './bladeLight';
 import { disposeObject, fitHilt, type HiltFit } from './hiltModel';
 
 /** The room's colours in the theme in force. WebGL cannot read CSS tokens, so the theme list carries them. */
@@ -45,8 +45,6 @@ const VIEW = { yaw: 0.42, pitch: 0.3, distance: 2.0, focus: [-0.36, 1.33, 0.05] 
 /** Hold mode is wielded from the viewer's side, so its view is from behind the wielder: nearly straight on and well above, so a level sweep reads as an arc over the floor. */
 const VIEW_HOLD = { yaw: 0.5, pitch: 0.46, distance: 1.8, focus: [0.28, 1.36, -0.62] as [number, number, number] };
 const UP = new THREE.Vector3(0, 1, 0);
-/** How far past white the blade is drawn. The excess is what the bloom pass turns into glow; too much and every colour reads as white. */
-const BOOST = 1.2;
 
 /**
  * How the mouse moves the saber.
@@ -84,7 +82,12 @@ export class DemoScene {
   private ledTexture: THREE.DataTexture;
   private lookId: string;
   private args = new Map<number, string>();
-  private readonly tipMaterial = new THREE.MeshBasicMaterial({ toneMapped: false });
+  private readonly tipMaterial = lightMaterial(null);
+  /** The blade's tube as a thing in the room: grey polycarbonate, lit by the room's lamps. The blade's light is then laid over it. */
+  private readonly tubeMaterial = new THREE.MeshStandardMaterial({ color: 0x4a4e54, roughness: 0.38, metalness: 0 });
+  /** Whether the screen this window is on shows more than the web's colours. It can change: a window can be dragged to another. */
+  private readonly wideScreen = window.matchMedia('(color-gamut: p3)');
+  private readonly film: ReturnType<typeof filmPass>;
   private readonly lights: THREE.PointLight[] = [];
   private readonly raycaster = new THREE.Raycaster();
   private sim: BladeSim;
@@ -115,7 +118,8 @@ export class DemoScene {
   private distance = VIEW_HOLD.distance;
   private distanceTarget = VIEW_HOLD.distance;
   private settings: SceneSettings = { ...DEFAULT_SCENE };
-  private bladeMaterial!: THREE.MeshBasicMaterial;
+  private light = lightOf(DEFAULT_SCENE);
+  private bladeMaterial!: THREE.ShaderMaterial;
   private tube!: THREE.Mesh;
   /** The staff's second blade: the same tube and tip geometry hung from the pommel, pointing the other way, with its own LEDs and look. */
   private staff: THREE.Group | null = null;
@@ -125,8 +129,8 @@ export class DemoScene {
   private staffArgs = new Map<number, string>();
   private staffData: Uint8Array<ArrayBuffer> | null = null;
   private staffTexture: THREE.DataTexture | null = null;
-  private staffMaterial: THREE.MeshBasicMaterial | null = null;
-  private readonly staffTipMaterial = new THREE.MeshBasicMaterial({ toneMapped: false });
+  private staffMaterial: THREE.ShaderMaterial | null = null;
+  private readonly staffTipMaterial = lightMaterial(null);
   private staffSeat = 0;
   private lastTilt = 0;
   private hiltLength = HILT_LENGTH;
@@ -157,7 +161,7 @@ export class DemoScene {
     // A lost context (the GPU reset, or its process restarted) leaves the room black: say so in the run log. three.js
     // itself asks for the context back and rebuilds when it returns.
     this.renderer.domElement.addEventListener('webglcontextlost', () => console.warn('[demo] the room\'s WebGL context was lost (the GPU reset or its process restarted)'));
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => console.log('[demo] the room\'s WebGL context is back'));
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => { console.log('[demo] the room\'s WebGL context is back'); this.matchScreen(); });
     host.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(roomColours().clear);
@@ -172,12 +176,11 @@ export class DemoScene {
     // The blade: a tube whose colour along its length is the LED strip, one texel per LED.
     this.ledData = new Uint8Array(new ArrayBuffer(leds * 4));
     this.ledTexture = DemoScene.stripTexture(this.ledData, leds);
-    // Brighter than white on purpose: the bloom pass turns the excess into the glow around the blade.
-    const bladeMaterial = new THREE.MeshBasicMaterial({ map: this.ledTexture, color: new THREE.Color(BOOST, BOOST, BOOST), toneMapped: false });
+    const bladeMaterial = lightMaterial(this.ledTexture);
     this.bladeMaterial = bladeMaterial;
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(BLADE_RADIUS, BLADE_RADIUS, BLADE_LENGTH, 20, 1, true), bladeMaterial);
     tube.position.y = HILT_LENGTH / 2 + BLADE_LENGTH / 2;
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(BLADE_RADIUS, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), this.tipMaterial);
+    const tip = new THREE.Mesh(tipGeometry(BLADE_RADIUS), this.tipMaterial);
     tip.position.y = HILT_LENGTH / 2 + BLADE_LENGTH;
     this.tube = tube; this.tipMesh = tip;
     this.glowing.add(tube); this.glowing.add(tip);
@@ -195,28 +198,35 @@ export class DemoScene {
       this.lights.push(lamp);
     }
 
-    // Only the blade glows. The room is drawn twice: once with everything but the blade blacked out, which is
-    // blurred into the glow, and once as it is; the two are added. (Blooming the whole picture made the lit hilt
-    // and floor glow too, and a brightness threshold would have cut blue blades out, since blue carries little luma.)
-    this.glowComposer = new EffectComposer(this.renderer);
+    // Only the blade glows. The room is drawn twice: once with everything but the blade blacked out, which is the
+    // blade's light and is blurred into the glow, and once with the blade as an unlit tube; bladeLight.ts puts the
+    // two together. (Blooming the whole picture made the lit hilt and floor glow too, and a brightness threshold
+    // would have cut blue blades out, since blue carries little luma.)
+    this.glowComposer = new EffectComposer(this.renderer, DemoScene.frameBuffer());
     this.glowComposer.renderToScreen = false;
     this.glowComposer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 1.15, 0.5, 0);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), this.light.halo, this.light.spread, 0);
     this.glowComposer.addPass(this.bloom);
-    const add = new ShaderPass(new THREE.ShaderMaterial({
-      uniforms: { baseTexture: { value: null }, glowTexture: { value: this.glowComposer.renderTarget2.texture } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D baseTexture; uniform sampler2D glowTexture; varying vec2 vUv; void main() { gl_FragColor = texture2D(baseTexture, vUv) + texture2D(glowTexture, vUv); }',
-    }), 'baseTexture');
-    add.needsSwap = true;
-    this.composer = new EffectComposer(this.renderer);
+    this.film = filmPass(this.glowComposer.renderTarget2.texture);
+    this.composer = new EffectComposer(this.renderer, DemoScene.frameBuffer());
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(add);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.film);
+    this.wideScreen.addEventListener('change', this.matchScreen);
+    this.matchScreen();
 
     this.resize();
     this.raf = requestAnimationFrame(this.frame);
   }
+
+  /** What a composer draws into: numbers past 1, since a blade is brighter than white, and smooth edges. It is sized by resize(). */
+  private static frameBuffer(): THREE.WebGLRenderTarget { return new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }); }
+
+  /** Draw in the colours of the screen the window is on. */
+  private readonly matchScreen = (): void => {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    gl.drawingBufferColorSpace = this.wideScreen.matches ? 'display-p3' : 'srgb';
+    this.film.uniforms.wide.value = gl.drawingBufferColorSpace === 'display-p3';
+  };
 
   private static stripTexture(data: Uint8Array<ArrayBuffer>, leds: number): THREE.DataTexture {
     const t = new THREE.DataTexture(data, 1, leds, THREE.RGBAFormat);
@@ -234,8 +244,7 @@ export class DemoScene {
     this.ledTexture.dispose();
     this.ledData = new Uint8Array(new ArrayBuffer(leds * 4));
     this.ledTexture = DemoScene.stripTexture(this.ledData, leds);
-    this.bladeMaterial.map = this.ledTexture;
-    this.bladeMaterial.needsUpdate = true;
+    this.bladeMaterial.uniforms.map.value = this.ledTexture;
     const on = this.sim.isOn;
     this.sim = new BladeSim(this.lookId, leds, 1 + Math.floor(Math.random() * 1e6));
     this.sim.setArgs(this.args);
@@ -250,9 +259,9 @@ export class DemoScene {
     this.staffTexture?.dispose();
     this.staffData = new Uint8Array(new ArrayBuffer(this.leds * 4));
     this.staffTexture = DemoScene.stripTexture(this.staffData, this.leds);
-    if (!this.staffMaterial) this.staffMaterial = new THREE.MeshBasicMaterial({ map: this.staffTexture, toneMapped: false });
-    this.staffMaterial.map = this.staffTexture; this.staffMaterial.needsUpdate = true;
-    this.staffMaterial.color.copy(this.bladeMaterial.color);
+    this.staffMaterial ??= lightMaterial(this.staffTexture);
+    this.staffMaterial.uniforms.map.value = this.staffTexture;
+    setLight(this.staffMaterial, this.light);
     const on = this.staffSim?.isOn ?? this.sim.isOn;
     this.staffSim = new BladeSim(this.staffLookId, this.leds, 1 + Math.floor(Math.random() * 1e6));
     this.staffSim.setArgs(this.staffArgs);
@@ -325,12 +334,13 @@ export class DemoScene {
 
   applySettings(next: SceneSettings): void {
     this.settings = { ...next };
-    this.bloom.strength = next.glow;
-    this.bloom.radius = next.glowSpread;
-    this.bladeMaterial.color.setRGB(next.bladeBrightness, next.bladeBrightness, next.bladeBrightness);
-    this.staffMaterial?.color.copy(this.bladeMaterial.color);
-    for (const { light, base } of this.roomLamps) light.intensity = base * next.roomLight;
-    this.scene.environmentIntensity = 0.35 * next.roomLight;
+    this.light = lightOf(next);
+    this.bloom.strength = this.light.halo;
+    this.bloom.radius = this.light.spread;
+    for (const m of [this.bladeMaterial, this.tipMaterial, this.staffMaterial, this.staffTipMaterial]) if (m) setLight(m, this.light);
+    (this.film.uniforms.pale.value as THREE.Vector3).set(...this.light.pale);
+    for (const { light, base } of this.roomLamps) light.intensity = base * this.light.room;
+    this.scene.environmentIntensity = 0.35 * this.light.room;
     (this.scene.fog as THREE.FogExp2).density = next.haze;
     this.grid.visible = next.grid;
     this.setBlade(next.bladeInches * 0.0254, BLADE_DIAMETERS[next.bladeDiameter] / 2);
@@ -379,7 +389,7 @@ export class DemoScene {
     this.tube.geometry = new THREE.CylinderGeometry(radius, radius, length, 20, 1, true);
     this.tube.position.y = HILT_LENGTH / 2 + length / 2;
     this.tipMesh.geometry.dispose();
-    this.tipMesh.geometry = new THREE.SphereGeometry(radius, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+    this.tipMesh.geometry = tipGeometry(radius);
     this.tipMesh.position.y = HILT_LENGTH / 2 + length;
     this.lights.forEach((lamp, i) => { lamp.position.y = HILT_LENGTH / 2 + length * (0.18 + i * 0.32); });
     this.wield.setLength(length);
@@ -478,7 +488,7 @@ export class DemoScene {
   setProp(prop: PropBehaviour): void { this.prop = prop; for (const sim of this.sims()) sim.prop = prop; }
   private prop: PropBehaviour = PROPS.fett263;
   setLockup(type: LockupType | null): void { if (this.sim.isOn || type === null) { for (const sim of this.sims()) sim.setLockup(type); this.onEvent?.({ kind: 'lockup', type }); } }
-  addTwist(degrees: number): void { this.twistTarget = Math.max(-180, Math.min(180, this.twistTarget + degrees)); }
+  addTwist(degrees: number): void { this.moves = null; this.twistTarget = Math.max(-180, Math.min(180, this.twistTarget + degrees)); }
   /** Where the blade points, in degrees: turn about the vertical (0 straight into the room), tilt up or down, twist about its own axis. */
   get pose(): { turn: number; tilt: number; twist: number } {
     const d = this.dir;
@@ -489,7 +499,8 @@ export class DemoScene {
    * moves the hand to where the blade would point that way, and the blade follows with its usual weight.
    */
   private poseAim: { turn: number; tilt: number } | null = null;
-  setPose(p: { turn?: number; tilt?: number; twist?: number }): void {
+  setPose(p: { turn?: number; tilt?: number; twist?: number }): void { this.moves = null; this.poseTo(p); }
+  private poseTo(p: { turn?: number; tilt?: number; twist?: number }): void {
     if (p.twist != null) this.twistTarget = Math.max(-180, Math.min(180, p.twist));
     if (p.turn == null && p.tilt == null) return;
     // Two sliders moved in quick succession must not read each other's lag: the aim is kept until a drag takes over.
@@ -504,13 +515,39 @@ export class DemoScene {
     this.handAt.x = this.wield.handTarget[0]; this.handAt.y = this.wield.handTarget[1];
   }
   resetPose(): void {
-    this.poseAim = null;
+    this.poseAim = null; this.moves = null;
     this.handAt.x = HOME_AT.x; this.handAt.y = HOME_AT.y;
     this.wield.handTarget = [...HOME];
     this.steer.aimAt(STEER_START.yaw + Math.round((this.steer.yaw - STEER_START.yaw) / 360) * 360, STEER_START.pitch); // the short way round
     this.twistTarget = 0;
     const view = this.mode === 'hold' ? VIEW_HOLD : VIEW;
     this.orbit = { yaw: view.yaw, pitch: view.pitch }; this.focus.set(...view.focus); this.distanceTarget = view.distance;
+  }
+  /** Moves being made by themselves (flourish.ts), and how the saber was held before them. The owner's own hand ends them. */
+  private moves: { list: readonly Move[]; from: number; next: number; was: { at: { x: number; y: number }; hand: [number, number, number]; aim: { turn: number; tilt: number }; twist: number } } | null = null;
+  /** Move the saber by itself, to show what a style does. Not while the owner has hold of it. */
+  play(list: readonly Move[]): void {
+    if (this.lastDrag || !list.length) return;
+    this.poseAim = null;
+    this.moves = { list, from: performance.now(), next: 0, was: this.moves?.was ?? { at: { ...this.handAt }, hand: [...this.wield.handTarget], aim: { turn: this.steer.yaw, tilt: this.steer.pitch }, twist: this.twistTarget } };
+  }
+  private makeMoves(now: number): void {
+    const m = this.moves;
+    if (!m) return;
+    while (m.next < m.list.length && m.list[m.next].at <= now - m.from) {
+      const to = m.list[m.next++];
+      if ('tilt' in to || 'twist' in to) this.poseTo(to);
+      else if ('back' in to) {
+        this.poseAim = null; this.twistTarget = m.was.twist;
+        this.handAt.x = m.was.at.x; this.handAt.y = m.was.at.y; this.wield.handTarget = m.was.hand;
+        this.steer.aimAt(m.was.aim.turn, m.was.aim.tilt);
+      } else {
+        this.poseAim = null;
+        this.handAt.x = to.hand[0]; this.handAt.y = to.hand[1]; this.wield.handTarget = handOnArc(to.hand[0], to.hand[1], REACH.x, REACH.push);
+        this.steer.aimAt(...to.aim);
+      }
+    }
+    if (m.next >= m.list.length) this.moves = null;
   }
   get controlMode(): ControlMode { return this.mode; }
   /** Each way of wielding has its own pose and view, so changing mode starts that mode afresh. */
@@ -544,7 +581,7 @@ export class DemoScene {
 
   /** Take hold of the hilt. The hand does not jump to the cursor: it keeps its place and moves as the cursor moves. */
   grab(clientX: number, clientY: number): void {
-    this.poseAim = null;
+    this.poseAim = null; this.moves = null;
     this.lastDrag = { x: clientX, y: clientY };
     if (this.mode === 'steer') return;
     const at = this.handPlaceAt(clientX, clientY);
@@ -584,6 +621,7 @@ export class DemoScene {
     this.raf = requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, this.lastFrame ? (now - this.lastFrame) / 1000 : 0.016);
     this.lastFrame = now;
+    this.makeMoves(now);
 
     // Either the blade is steered about a hand that stays put (steer.ts), or the hand is dragged and the blade
     // follows with its own weight (wield.ts). Both report how fast the blade really turned, which is what the
@@ -615,11 +653,11 @@ export class DemoScene {
     this.sim.setTwist(this.twist);
 
     const extent = this.paintBlade(this.sim.frame(now), this.ledData, this.ledTexture, this.tipMaterial, this.lights);
-    this.shapeBlade(this.tube, this.tipMesh, this.ledTexture, HILT_LENGTH / 2, extent);
-    if (this.staffSim && this.staffData && this.staffTexture && this.staff) {
+    this.shapeBlade(this.tube, this.tipMesh, this.bladeMaterial, HILT_LENGTH / 2, extent);
+    if (this.staffSim && this.staffData && this.staffTexture && this.staffMaterial && this.staff) {
       const staffExtent = this.paintBlade(this.staffSim.frame(now), this.staffData, this.staffTexture, this.staffTipMaterial, this.staffLights);
       const [t, p] = this.staff.children as THREE.Mesh[];
-      this.shapeBlade(t, p, this.staffTexture, 0, staffExtent);
+      this.shapeBlade(t, p, this.staffMaterial, 0, staffExtent);
     }
 
     this.distance += (this.distanceTarget - this.distance) * Math.min(1, dt * 12);
@@ -627,7 +665,7 @@ export class DemoScene {
     this.camera.position.set(this.focus.x + Math.sin(this.orbit.yaw) * cy * dist, this.focus.y + Math.sin(this.orbit.pitch) * dist, this.focus.z + Math.cos(this.orbit.yaw) * cy * dist);
     this.camera.lookAt(this.focus);
     this.renderGlow();
-    this.composer.render();
+    this.renderRoom();
 
     if (this.onMotion && now - this.lastReport > 120) { this.lastReport = now; this.onMotion({ swing: Math.round(this.swing / 10) * 10, tilt: Math.round(tilt), turn: Math.round(this.pose.turn), twist: Math.round(this.twist), on: this.sim.isOn, preon: this.preonTimer !== null }); }
   };
@@ -651,13 +689,20 @@ export class DemoScene {
     for (const o of hidden) o.visible = true;
   }
 
-  /** LED values to what an eye sees: diffuser smear in linear light, channel saturation, gamma. As in the 2D preview. */
+  /** The room and all in it, with the blade as a plain tube: its light comes from renderGlow. */
+  private renderRoom(): void {
+    const lit = [...this.glowing].map((o) => o as THREE.Mesh).map((m) => [m, m.material] as const);
+    for (const [m] of lit) m.material = this.tubeMaterial;
+    this.composer.render();
+    for (const [m, light] of lit) m.material = light;
+  }
+
   /**
    * With the tube shown only while lit, it is a blade of light: it reaches exactly as far as the light does, so an
    * ignition wipe grows it out of the emitter and a retraction draws it back in. Otherwise the polycarbonate tube
    * stays at full length whatever the LEDs do.
    */
-  private shapeBlade(tube: THREE.Mesh, tip: THREE.Mesh, texture: THREE.DataTexture, base: number, extent: number): void {
+  private shapeBlade(tube: THREE.Mesh, tip: THREE.Mesh, light: THREE.ShaderMaterial, base: number, extent: number): void {
     const physical = this.settings.bladeWhenOff;
     const e = physical ? 1 : extent;
     tube.visible = tip.visible = e > 0;
@@ -665,13 +710,21 @@ export class DemoScene {
     tube.position.y = base + (this.bladeLength * e) / 2;
     tip.position.y = base + this.bladeLength * e;
     // The strip texture covers the tube; a shortened tube shows only the lit part of it.
-    texture.repeat.y = e;
+    light.uniforms.reach.value = e;
   }
 
-  /** Returns how far along the blade the light reaches (0 dark to 1 the tip), so the tube can extend and shrink with it. */
-  private paintBlade(leds: Float32Array, out: Uint8Array<ArrayBuffer>, texture: THREE.DataTexture, tipMaterial: THREE.MeshBasicMaterial, lights: THREE.PointLight[]): number {
+  /**
+   * The LEDs' light onto the strip's texture, each smeared over its neighbours as the diffuser does. Returns how far along
+   * the blade the light reaches (0 dark to 1 the tip), so the tube can extend and shrink with it.
+   */
+  private paintBlade(leds: Float32Array, out: Uint8Array<ArrayBuffer>, texture: THREE.DataTexture, tipMaterial: THREE.ShaderMaterial, lights: THREE.PointLight[]): number {
     const n = this.leds;
     let lastLit = -1;
+    // The tip takes the colour of the strip's end. When the tube is only as long as the light, that is the last lit LED,
+    // which during a wipe is somewhere along the strip.
+    const tipFrom = this.settings.bladeWhenOff ? n - 1 : 0;
+    const tip = tipMaterial.uniforms.led.value as THREE.Color;
+    tip.setRGB(0, 0, 0);
     const W = [0.07, 0.24, 0.38, 0.24, 0.07];
     const sums = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     for (let i = 0; i < n; i++) {
@@ -680,29 +733,17 @@ export class DemoScene {
       r /= w; g /= w; b /= w;
       const third = sums[Math.min(2, Math.floor((i * 3) / n))];
       third[0] += r; third[1] += g; third[2] += b;
-      const peak = Math.max(r, g, b);
-      if (peak > 0.003) lastLit = i;
-      const tone = (v: number) => Math.pow(1 - Math.exp(-(v * 1.6 + peak * 0.03) * 2.4), 1 / 2.2);
-      const lit = [tone(r), tone(g), tone(b)];
-      const dark = 1 - Math.max(lit[0], lit[1], lit[2]);
-      // An unlit blade is still a grey polycarbonate tube.
-      out[i * 4] = Math.round(Math.min(1, lit[0] + 0.1 * dark) * 255);
-      out[i * 4 + 1] = Math.round(Math.min(1, lit[1] + 0.11 * dark) * 255);
-      out[i * 4 + 2] = Math.round(Math.min(1, lit[2] + 0.12 * dark) * 255);
-      out[i * 4 + 3] = 255;
+      if (Math.max(r, g, b) > 0.003) { lastLit = i; if (i >= tipFrom) tip.setRGB(r, g, b); }
+      out[i * 4] = stripByte(r); out[i * 4 + 1] = stripByte(g); out[i * 4 + 2] = stripByte(b); out[i * 4 + 3] = 255;
     }
     texture.needsUpdate = true;
     const extent = (lastLit + 1) / n;
-    // The tip takes the colour of the last lit LED, which during a wipe is not the strip's end.
-    const last = Math.max(0, lastLit) * 4;
-    const boost = this.settings.bladeBrightness;
-    tipMaterial.color.setRGB((out[last] / 255) * boost, (out[last + 1] / 255) * boost, (out[last + 2] / 255) * boost, THREE.SRGBColorSpace);
     const per = n / 3;
     lights.forEach((lamp, i) => {
       const [r, g, b] = sums[i].map((v) => v / per);
       const level = Math.max(r, g, b);
-      lamp.intensity = level * 7 * this.settings.bladeLight;
-      if (level > 0.001) lamp.color.setRGB(r / level, g / level, b / level);
+      lamp.intensity = level * this.light.lamps;
+      if (level > 0.001) lamp.color.setRGB(...lampColour(r / level, g / level, b / level, this.film.uniforms.wide.value as boolean));
     });
     return extent;
   }
@@ -723,6 +764,9 @@ export class DemoScene {
     this.composer.dispose();
     this.glowComposer.dispose();
     this.black.dispose();
+    this.tubeMaterial.dispose();
+    this.film.dispose();
+    this.wideScreen.removeEventListener('change', this.matchScreen);
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

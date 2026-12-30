@@ -148,6 +148,32 @@ async function font(dir: string, ...extra: [string, Buffer][]): Promise<void> {
 }
 const meta = (name: string) => ({ name, maker: '', notes: '', added: '2026-09-25T00:00:00Z' });
 
+describe('how the fonts sound', () => {
+  /** A hum of one pitch, long enough to measure. */
+  const hum = (hz: number) => { const b = wav(44100); for (let i = 0; i < 44100; i++) b.writeInt16LE(Math.round(9000 * Math.sin((2 * Math.PI * hz * i) / 44100)), 44 + i * 2); return b; };
+  const font = async (lib: FontLibrary, name: string, files: Record<string, Buffer>) => { for (const [f, data] of Object.entries(files)) { await mkdir(join(lib.root, name, f, '..'), { recursive: true }); await writeFile(join(lib.root, name, f), data); } };
+
+  it('is measured for each font that has a hum to read, and leaves the library as it was', async () => {
+    const lib = await newLibrary();
+    await font(lib, 'Low', { 'hum/hum01.wav': hum(120), 'clsh/clsh01.wav': hum(800), 'out/out01.wav': wav(22050) }); await font(lib, 'High', { 'hum.wav': hum(1500), 'clash1.wav': hum(800) });
+    await font(lib, 'Broken', { 'hum.wav': Buffer.from('not a sound at all, whatever its name says it is'), 'clash1.wav': wav(10) });
+    const before = (await readdir(lib.root, { recursive: true })).sort();
+    const m = await lib.measures();
+    expect(Object.keys(m).sort()).toEqual(['High', 'Low']);
+    expect(m.Low.humMiddle).toBeLessThan(140); expect(m.High.humMiddle).toBeGreaterThan(1400); expect(m.Low.ignition).toBeCloseTo(0.5, 2);
+    expect((await readdir(lib.root, { recursive: true })).sort()).toEqual(before);
+  });
+
+  it('is measured once, and afresh for another font in the same place', async () => {
+    const lib = await newLibrary(); await font(lib, 'One', { 'hum.wav': hum(120) });
+    const first = (await lib.measures()).One;
+    expect((await lib.measures()).One).toBe(first);
+    await lib.remove('One'); expect(await lib.measures()).toEqual({});
+    await font(lib, 'One', { 'hum.wav': hum(1500) });
+    expect((await lib.measures()).One.humMiddle).toBeGreaterThan(1400);
+  });
+});
+
 describe('the font details file (SF2)', () => {
   it('sets an unreadable details file aside, starts from its backup, and saves the next change', async () => {
     resetStoreProblems();

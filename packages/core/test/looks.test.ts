@@ -104,11 +104,12 @@ describe('generateConfig with chosen looks', () => {
   };
   // style-save-integrity ST2. The config hash below was produced by the code before fingerprints were added
   // (2026-09-26): the fingerprint lives only in the manifest, and the config text is the same. The text has grown by
-  // the two accents' colours, taken from each preset's blade since 2026-12-07; colours are left out of the hash.
+  // the two accents' colours, taken from each preset's blade since 2026-12-07; colours are left out of the hash. Both
+  // changed on 2026-12-29, when the shared stab and drag got sizes of their own (tipGlow.ts).
   it('records a fingerprint per compiled look, and the config text is unchanged by it', () => {
     const g = generateConfig(model);
-    expect(g.hash).toBe('589fe34025a7');
-    expect(g.text.length).toBe(3587 + '("0,0,65535")'.length - 2 + '("65535,0,0")'.length - 2);
+    expect(g.hash).toBe('dff8ed704165');
+    expect(g.text.length).toBe(3587 + '("0,0,65535")'.length - 2 + '("65535,0,0")'.length - 2 + ', TrInstant, TrInstant, Int<2000>, Int<3276>, Int<31130>'.length + ', TrWipeIn<600>, TrWipe<600>, Int<7864>, Int<7864>, Int<28836>'.length);
     for (const l of g.manifest.looks) {
       const def = [...STARTER_LOOKS, ember].find((x) => x.id === l.id)!;
       expect(l.hash).toBe(lookFingerprint(def));
@@ -165,6 +166,8 @@ describe('the Hiltwright look library', () => {
     expect(byId.hw_pulse.args).toEqual([1, 2, 5, 9, 10, 11, 13, 15, 16, 26]);
     expect(byId.hw_pulse.defaults).toMatchObject({ 1: '#0000ff', 2: '#00ffff', 9: '#ffffff' });
     expect(byId.hw_unstable.defaults?.[1]).toBe('#ff0000');
+    // One colour: a preset saved with the hot colour it once had can no longer turn a red blade orange.
+    expect(byId.hw_unstable.args).not.toContain(2);
     expect(byId.hw_swing.args).toContain(18);
     expect(byId.hw_rainbow.args).not.toContain(1);
     // Accent looks do not drag the blade effects in.
@@ -231,6 +234,10 @@ describe('who made a style', () => {
     expect(creditWords({ by: 'unknown' })).toBe('Unknown author');
     expect(creditWords({ by: 'you' })).toBe('Yours');
     expect(creditWords({ by: 'Fett263', editedBy: 'you' })).toBe('Fett263, edited by you');
+    // An AI assistant's part is said, and never takes the maker's place.
+    expect(creditWords({ by: 'you', madeWith: 'ChatGPT' })).toBe('Yours, made with ChatGPT');
+    expect(creditWords({ by: 'Fett263', editedBy: 'you', madeWith: 'ChatGPT' })).toBe('Fett263, edited by you with ChatGPT');
+    expect(creditWords({ by: 'unknown', madeWith: 'ChatGPT' })).toBe('Unknown author, made with ChatGPT');
   });
 
   it('gives a paste no author until one is given or it is marked unknown (ST13)', () => {

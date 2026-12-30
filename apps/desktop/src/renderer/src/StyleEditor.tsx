@@ -6,48 +6,73 @@
 // gets compiled is the same kind of alias either way.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BASES, EFFECTS, TRANSITIONS, aliasFor, baseOnBlade, effectOnBlade, type BaseMix, type EffectPeak, checkStyle, defaultStyle, defaultTree, evaluateStyle, isStyleDoc, isTreeDoc, newBlock, printStyle, registerStyleSim, sharedSettings, styleToCpp, styleToLook, withOrigin, styleToSim, treeFromCpp, treeToCpp, treeToLook, treeToSim, type Block, type BlockDef, type Cue, type Knob, type LookDef, type Node, type StyleDoc, type StyleOrigin, type StyleProblem, type TreeDoc } from '@hiltwright/core';
+import { BASES, EFFECTS, TRANSITIONS, aliasFor, checkStyle, defaultStyle, defaultTree, evaluateStyle, inFullColour, isStyleDoc, isTreeDoc, newBlock, offered, parseStyle, printStyle, registerStyleSim, sharedSettings, styleToCpp, styleToLook, withOrigin, styleToSim, treeFromCpp, treeToCpp, treeToLook, treeToSim, type Block, type BlockDef, type Cue, type Knob, type LookDef, type Node, type StyleDoc, type StyleOrigin, type StyleProblem, type TreeDoc } from '@hiltwright/core';
 import { BladePreview } from './BladePreview';
-import { litColour, litHex } from './bladeRender';
+import { ColourSwatch } from './ColourSwatch';
 import { useHistory } from './editorHistory';
 import { Icon } from './Icon';
 import { Loader } from './Loader';
 import { PreviewNote } from './PreviewNote';
 import { PasteStyle, TreeEditor } from './TreeEditor';
+import { itemOf } from './pageParts';
+import type { Showing } from './showing';
 import { Select } from './Select';
-import { saveTarget, type EditorMode } from './styleSave';
+import { sameDoc, sameTree, saveTarget, type EditorMode } from './styleSave';
 import { useKeepDraft, type EditorDraft, type StyleDraft } from './styleDraft';
 import { errorText } from './errorText';
+import { ASSISTANT_CREDIT, type AssistantProposal, type AssistantRequest } from '../../shared/assistant';
 
 const api = () => window.hiltwright;
 
 type Draft = EditorDraft;
-const PREVIEW_ID = 'style_editor_preview';
+/** Asked before the editor is left: `proceed` once the owner has saved or let the changes go, `stay` when they stay. */
+export type LeaveGuard = (proceed: () => void, stay?: () => void) => void;
 
-export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onDemo, onLeaveGuard, inBrowser }: {
+/** The open editor, as the assistant works with it (assistantActions.ts). */
+export interface EditorHandle {
+  /** The style as it stands, noted as the one the assistant was asked about. */
+  style(): NonNullable<AssistantRequest['style']>;
+  /** Put the assistant's style in, as one step to undo. False: the owner changed theirs meanwhile, so nothing was replaced. `anyway`: they said to. */
+  take(p: AssistantProposal, anyway?: boolean): boolean;
+  /** Save as the Save button does, and give the saved style. Throws with why not. */
+  save(): Promise<LookDef>;
+  /** What is saved already under this style, or null for a new one. */
+  savedAs: string | null;
+  unsaved: boolean;
+}
+const PREVIEW_ID = 'style_editor_preview';
+/** A Simple style as the full editor opens it. */
+const asTree = (doc: StyleDoc): TreeDoc => treeFromCpp(styleToCpp(doc, 'X'), doc.name);
+
+export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onDemo, onLeaveGuard, onHandle, assistant, show, inBrowser }: {
   editing: LookDef | null;
+  /** A layer the assistant shows here. */
+  show?: Showing | null;
   /** Unsaved work a crash took away (styleDraft.ts), to carry on with. `editing` is then the saved style it was editing, if that is still there. */
   restored?: StyleDraft | null;
   /** False while an older draft is still on offer: this editor's work is not kept against a crash until the owner answers. */
   keepDrafts?: boolean;
-  onSaved: (look: LookDef) => void; onDemo: (lookId: string) => void; onLeaveGuard?: (guard: ((proceed: () => void) => void) | null) => void; /** The workshop on the website: saved styles last the visit. */ inBrowser?: boolean;
+  /** The assistant beside the page (App.tsx), where there is one: whether it is open, and opening and closing it. */
+  assistant?: { open: boolean; toggle: () => void };
+  onHandle?: (handle: EditorHandle | null) => void;
+  onSaved: (look: LookDef) => void; onDemo: (lookId: string) => void; onLeaveGuard?: (guard: LeaveGuard | null) => void; /** The workshop on the website: saved styles last the visit. */ inBrowser?: boolean;
 }) {
   const ownStyle = !!editing && (isStyleDoc(editing.style) || isTreeDoc(editing.style));
-  // What the editor opens on without a restored draft: the saved style, or a new one. A restored draft is unsaved
-  // against this, in the halves it had changed.
-  const baseline = useRef<Draft | null>(null);
-  // The whole document, both editors' halves of it and which one is showing, under undo and redo (editorHistory.ts).
-  const history = useHistory<Draft>(() => {
+  // What the editor opens with. `from` is the saved style, or a new one: a restored draft is unsaved against it, in the
+  // halves it had changed.
+  const [opened] = useState((): { from: Draft; on: Draft } => {
     const base: Draft = {
-      doc: editing && isStyleDoc(editing.style) ? structuredClone(editing.style) : defaultStyle(),
+      doc: editing && isStyleDoc(editing.style) ? inFullColour(structuredClone(editing.style)) : defaultStyle(),
       tree: editing && isTreeDoc(editing.style) ? structuredClone(editing.style) : defaultTree(),
       mode: editing && isTreeDoc(editing.style) ? 'tree' : 'simple',
+      ...(editing && isTreeDoc(editing.style) && editing.madeWith ? { madeWith: editing.madeWith } : {}),
     };
-    if (!restored) { baseline.current = base; return base; }
-    const r = structuredClone(restored.draft);
-    baseline.current = { doc: restored.docChanged ? base.doc : r.doc, tree: restored.treeChanged ? base.tree : r.tree, mode: r.mode };
-    return r;
-  }, ownStyle && !restored);
+    if (!restored) return { from: base, on: base };
+    const r = structuredClone(restored.draft); r.doc = inFullColour(r.doc);
+    return { from: { doc: restored.docChanged ? base.doc : r.doc, tree: restored.treeChanged ? base.tree : r.tree, mode: r.mode }, on: r };
+  });
+  // The whole document, both editors' halves of it and which one is showing, under undo and redo (editorHistory.ts).
+  const history = useHistory<Draft>(() => opened.on, ownStyle && !restored);
   const { doc, tree, mode } = history.present;
   const setTree = (fn: (t: TreeDoc) => TreeDoc, step = false, keys?: string[]) => history.edit((s) => ({ ...s, tree: fn(s.tree), keys: keys ?? s.keys }), step);
   const setMode = (m: Draft['mode']) => history.view((s) => (s.mode === m ? s : { ...s, mode: m }));
@@ -55,19 +80,20 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
   // since gone from Styles is saved as a new one.
   const [editingId, setEditingId] = useState<string | null>(restored ? (restored.editingId && editing?.id === restored.editingId ? restored.editingId : null) : ownStyle ? editing!.id : null);
   // What Save writes is the half the owner changed, not whichever tab is showing (styleSave.ts).
-  const start = useRef(baseline.current ?? history.present);
   const [savedMode, setSavedMode] = useState<EditorMode>(restored?.savedMode ?? (editing && isTreeDoc(editing.style) ? 'tree' : 'simple'));
-  const since = history.saved ?? start.current;
-  const docChanged = since.doc !== doc;
-  const treeChanged = since.tree !== tree;
+  const since = history.saved ?? opened.from;
+  const docChanged = useMemo(() => !sameDoc(since.doc, doc), [since.doc, doc]);
+  const treeChanged = useMemo(() => !sameTree(since.tree, tree), [since.tree, tree]);
   const target = saveTarget({ showing: mode, docChanged, treeChanged, originalMode: savedMode, isNew: !editingId });
-  const dirty = target.dirty;
-  // Worth a warning on the way out: what Save would write, or, for a style never saved, any change at all.
-  const unsaved = editingId ? dirty : docChanged || treeChanged;
-  const [leaving, setLeaving] = useState<{ proceed: () => void; error?: string } | null>(null);
+  // Worth a warning on the way out: work that would be lost. A Simple style only opened in the full editor is not that.
+  const onlyOpened = useMemo(() => treeChanged && sameTree(tree, asTree(since.doc)), [treeChanged, tree, since.doc]);
+  const unsaved = docChanged || (treeChanged && !onlyOpened);
+  const dirty = !editingId || unsaved;
+  const [leaving, setLeaving] = useState<{ proceed: () => void; stay?: () => void; error?: string } | null>(null);
+  const stay = () => { leaving?.stay?.(); setLeaving(null); };
   const unsavedRef = useRef(unsaved); unsavedRef.current = unsaved;
   useEffect(() => {
-    onLeaveGuard?.((proceed) => { if (unsavedRef.current) setLeaving({ proceed }); else proceed(); });
+    onLeaveGuard?.((proceed, stay) => { if (unsavedRef.current) setLeaving({ proceed, stay }); else proceed(); });
     // Closing or reloading the window: main asks the owner (will-prevent-unload) when this says there is work to lose.
     const onUnload = (e: BeforeUnloadEvent) => { if (unsavedRef.current) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', onUnload);
@@ -87,8 +113,6 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
   useEffect(() => { setProblems(null); }, [tree]);
   // Colours of a Simple style that share one live setting on the saber (ST32).
   const shared = useMemo(() => sharedSettings(doc), [doc]);
-  const onBlade = useOnBlade(doc, mode === 'simple');
-  const [mixNote, setMixNote] = useState(false);
   // A new style's id is made once, so a second press can never make a second style.
   const newId = useRef<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -128,12 +152,32 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
 
   const cpp = useMemo(() => (mode === 'tree' ? treeToCpp(tree, 'HwYourLook') : styleToCpp(doc, 'HwYourLook')), [mode, tree, doc]);
 
-  const openAsTree = () => history.edit((s) => ({ ...s, tree: treeFromCpp(styleToCpp(s.doc, 'X'), s.doc.name), mode: 'tree', keys: undefined }), true);
-  const openParsed = (t: Node, from: StyleOrigin) => { history.edit((s) => ({ ...s, tree: { ...s.tree, tree: t, labels: [] }, mode: 'tree', keys: undefined }), true); setOrigin((prev) => ({ o: from, pasted: true, kept: prev ? (prev.pasted ? prev.kept ?? null : prev.o) : null })); setPasting(false); };
+  const openAsTree = () => history.edit((s) => ({ ...s, tree: asTree(s.doc), mode: 'tree', keys: undefined, madeWith: undefined }), true);
+  const openParsed = (t: Node, from: StyleOrigin) => { history.edit((s) => ({ ...s, tree: { ...s.tree, tree: t, labels: [] }, mode: 'tree', keys: undefined, madeWith: undefined }), true); setOrigin((prev) => ({ o: from, pasted: true, kept: prev ? (prev.pasted ? prev.kept ?? null : prev.o) : null })); setPasting(false); };
+
+  // The assistant (Assistant.tsx) is told the style as it stands when a message is sent, and its answer goes into the
+  // full editor as one step to undo, unless the owner has changed the style meanwhile.
+  const latest = useRef(history.present); latest.current = history.present;
+  const askedAbout = useRef<Draft | null>(null);
+  const styleForAssistant = (): NonNullable<AssistantRequest['style']> => {
+    const now = askedAbout.current = latest.current;
+    const t = now.mode === 'tree' ? now.tree : asTree(now.doc);
+    return { name: t.name, code: printStyle(t.tree), labels: t.labels ?? [] };
+  };
+  const takeProposal = (p: AssistantProposal, anyway = false): boolean => {
+    const now = latest.current; const was = askedAbout.current;
+    if (!anyway && (!was || was.doc !== now.doc || was.tree !== now.tree || was.mode !== now.mode)) return false;
+    // A name the owner typed meanwhile stays, unless the assistant gave the style a new one.
+    const [had, has] = [was, now].map((d) => (d?.mode === 'tree' ? d.tree.name : d?.doc.name));
+    const next: Draft = { ...now, tree: { version: 2, name: p.name === had ? has! : p.name, tree: parseStyle(p.code), labels: p.labels }, mode: 'tree', keys: undefined, madeWith: ASSISTANT_CREDIT };
+    history.edit(() => next, true);
+    askedAbout.current = latest.current = next;
+    return true;
+  };
 
   /** Save what the owner changed (see `target`). One at a time; a failure is shown and rethrown for the leave dialog. */
-  const save = async (anyway = false) => {
-    if (savingRef.current) return;
+  const save = async (anyway = false): Promise<LookDef> => {
+    if (savingRef.current) throw new Error('The style is being saved already.');
     // A style that does not check out is not saved quietly: the owner is shown what is wrong, and can still save it.
     if (target.write === 'tree' && !anyway) {
       const found = checkStyle(tree.tree, tree.labels ?? []);
@@ -149,11 +193,14 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
       const built = write === 'tree' ? treeToLook(tree, id, aliasFor(id)) : styleToLook(doc, id);
       // The author set on Styles stays, and a pasted style keeps its author and header, edited by the owner; a new style is the owner's own.
       // A paste lands in Full only, so saving the Simple half keeps whoever the style was by before the paste.
-      const look: LookDef = withOrigin(built, !origin ? null : !origin.pasted || write === 'tree' ? origin.o : origin.kept ?? null);
+      // An assistant's part in it is kept with it, for the credit; the assistant only ever writes the Full half.
+      const by = history.present.madeWith;
+      const look: LookDef = { ...withOrigin(built, !origin ? null : !origin.pasted || write === 'tree' ? origin.o : origin.kept ?? null), ...(write === 'tree' && by ? { madeWith: by } : {}) };
       registerStyleSim(id, write === 'tree' ? treeToSim(tree) : styleToSim(doc));
       const sabers = editingId ? (await api().looks.update(id, look)).sabersUpdated : ((await api().looks.add(look)), 0);
       setSaved({ id, sabers }); setEditingId(id); setSavedMode(write); history.markSaved(); keep.saved();
       onSaved(look);
+      return look;
     } catch (err) {
       setSaveError(String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, ''));
       throw err;
@@ -161,6 +208,16 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
       savingRef.current = false; setSaving(false);
     }
   };
+  // The handle reads whatever is newest when it is used, so it is handed over once and stays good.
+  const now = useRef({ save, take: takeProposal, style: styleForAssistant, editingId, unsaved });
+  now.current = { save, take: takeProposal, style: styleForAssistant, editingId, unsaved };
+  useEffect(() => {
+    onHandle?.({
+      style: () => now.current.style(), take: (p, anyway) => now.current.take(p, anyway), save: () => now.current.save(),
+      get savedAs() { return now.current.editingId; }, get unsaved() { return now.current.unsaved; },
+    });
+    return () => onHandle?.(null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="work editorwork">
@@ -197,7 +254,7 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
           {pasting && <PasteStyle onParsed={openParsed} onClose={() => setPasting(false)} />}
 
           {mode === 'tree' ? (
-            <TreeEditor tree={tree.tree} labels={tree.labels ?? []}
+            <TreeEditor tree={tree.tree} labels={tree.labels ?? []} show={show}
               layerKeys={history.present.keys} onChange={(t, labels, step, keys) => setTree((cur) => ({ ...cur, tree: t, labels }), step, keys)} onPreview={setPreviewTree} onCue={(c) => setCue((p) => ({ ...c, n: (p?.n ?? 0) + 1, at: Date.now() }))} />
           ) : (
             <>
@@ -223,24 +280,21 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
                 {/* Shown top first: the last effect paints over the rest, as in an image editor's layer list. */}
                 {doc.effects.map((b, i) => ({ b, i })).reverse().map(({ b, i }, shown) => {
                   const def = EFFECTS.find((e) => e.kind === b.kind) ?? EFFECTS[0];
-                  const peak = onBlade.effect(i); const colourKey = def.knobs.find((k) => k.kind === 'color')?.key;
                   return (
-                    <BlockCard key={`${b.kind}-${i}`} title={def.name} hint={def.description} def={def} block={b} index={shown}
-                      lit={colourKey ? { [colourKey]: peak ? litEffect(peak) : litMeasuring(String(b.params[colourKey])) } : undefined}
+                    <BlockCard key={`${b.kind}-${i}`} item={`effect-${i}`} title={def.name} hint={def.description} def={def} block={b} index={shown}
                       onParam={(key, v) => update((d) => { d.effects[i].params[key] = v; })}
                       onMove={(dir) => update((d) => { const j = i - dir; if (j < 0 || j >= d.effects.length) return; [d.effects[i], d.effects[j]] = [d.effects[j], d.effects[i]]; }, true)}
                       onRemove={() => update((d) => { d.effects.splice(i, 1); }, true)} canUp={i < doc.effects.length - 1} canDown={i > 0} />
                   );
                 })}
               </div>
-              <BlockCard title="Blade" hint="What the blade does on its own, underneath every effect" def={BASES.find((b) => b.kind === doc.base.kind) ?? BASES[0]} block={doc.base} choices={BASES}
-                footer={baseMixLine(BASES.find((b) => b.kind === doc.base.kind) ?? BASES[0], onBlade.base)}
+              <BlockCard item="blade" title="Blade" hint="What the blade does on its own, underneath every effect" def={BASES.find((b) => b.kind === doc.base.kind) ?? BASES[0]} block={doc.base} choices={offered(BASES, doc.base.kind)}
                 onKind={(k) => update((d) => { d.base = newBlock(BASES.find((b) => b.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d.base.params[key] = v; })} />
 
               <div className="grid2" style={{ gap: 10 }}>
-                <BlockCard title="Ignition" hint="How the blade comes on" def={TRANSITIONS.find((t) => t.kind === doc.ignition.kind) ?? TRANSITIONS[0]} block={doc.ignition} choices={TRANSITIONS}
+                <BlockCard item="ignition" title="Ignition" hint="How the blade comes on" def={TRANSITIONS.find((t) => t.kind === doc.ignition.kind) ?? TRANSITIONS[0]} block={doc.ignition} choices={TRANSITIONS}
                   onKind={(k) => update((d) => { d.ignition = newBlock(TRANSITIONS.find((t) => t.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d.ignition.params[key] = v; })} />
-                <BlockCard title="Retraction" hint="How it goes out" def={TRANSITIONS.find((t) => t.kind === doc.retraction.kind) ?? TRANSITIONS[0]} block={doc.retraction} choices={TRANSITIONS}
+                <BlockCard item="retraction" title="Retraction" hint="How it goes out" def={TRANSITIONS.find((t) => t.kind === doc.retraction.kind) ?? TRANSITIONS[0]} block={doc.retraction} choices={TRANSITIONS}
                   onKind={(k) => update((d) => { d.retraction = newBlock(TRANSITIONS.find((t) => t.kind === k)!); }, true)} onParam={(key, v) => update((d) => { d.retraction.params[key] = v; })} />
               </div>
               <span className="hint">Ignition and retraction times are live settings on the saber (300 and 500 ms unless you change them on Presets), so they are not set here.</span>
@@ -257,17 +311,17 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
       </section>
 
       <section className="panel fill" aria-label="Preview" data-tour="editor-preview">
-        <div className="ph"><h2>On the blade</h2><span className="hint">Simulated from the same maths the saber runs</span></div>
+        <div className="ph"><h2>On the blade</h2>{!assistant
+          ? <span className="hint">Simulated from the same maths the saber runs</span>
+          : <button type="button" className={`chip ${assistant.open ? 'sel' : ''}`} aria-expanded={assistant.open} title="Describe a style and have it built, with your ChatGPT plan" onClick={assistant.toggle}><Icon name="chat" />Describe a style</button>}</div>
         <div className="pb col scroll" style={{ gap: 12 }}>
           <BladePreview version={previewKey} lookId={PREVIEW_ID} hilt controls cue={cue} />
           <PreviewNote report={evaluated?.report ?? null} />
           <span className="hint">{mode === 'tree' ? 'Colours wrapped in a live setting (RgbArg) can be changed on Presets once installed; everything else is baked in when the style is built.' : 'Every colour here is a live setting once the style is on a saber: change it on Presets without a rebuild. The sliders are baked into the style when it is built.'}</span>
-          <button type="button" className="holo" style={{ alignSelf: 'flex-start' }} aria-expanded={mixNote} onClick={() => setMixNote((v) => !v)}>{mixNote ? 'Hide the note on colours' : 'Why the blade looks different from the colour swatches'}</button>
-          {mixNote && <ColourMixNote simple={mode === 'simple'} />}
         </div>
       </section>
       {leaving && (
-        <div className="dialog-back" role="presentation" onKeyDown={(e) => { if (e.key === 'Escape') setLeaving(null); }}>
+        <div className="dialog-back" role="presentation" onKeyDown={(e) => { if (e.key === 'Escape') stay(); }}>
           <section className="panel dialog" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text" style={{ width: 'min(520px, 92vw)' }}>
             <div className="ph"><h2 id="leave-title">Save your style first?</h2></div>
             <div className="pb col" style={{ gap: 14 }}>
@@ -275,9 +329,9 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
               {leaving.error && <div className="note red"><Icon name="warn" /><span>Could not save: {leaving.error}</span></div>}
               {!name.trim() && <div className="note amber"><Icon name="warn" /><span>Give it a name to save it.</span></div>}
               <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-                <button type="button" className="chip" onClick={() => setLeaving(null)}>Stay</button>
+                <button type="button" className="chip" onClick={stay}>Stay</button>
                 <button type="button" className="btn sm danger" onClick={() => { const go = leaving.proceed; setLeaving(null); keep.discard(); go(); }}><span className="b"><span className="i">Leave without saving</span></span></button>
-                <button type="button" className="btn sm pri" autoFocus disabled={!name.trim()} onClick={() => { const go = leaving.proceed; void save().then(() => { setLeaving(null); go(); }, (err: unknown) => setLeaving({ proceed: go, error: errorText(err) })); }}><span className="b"><span className="i"><Icon name="check" />Save and leave</span></span></button>
+                <button type="button" className="btn sm pri" autoFocus disabled={!name.trim()} onClick={() => { const go = leaving.proceed; void save().then(() => { setLeaving(null); go(); }, (err: unknown) => setLeaving({ proceed: go, stay: leaving.stay, error: errorText(err) })); }}><span className="b"><span className="i"><Icon name="check" />Save and leave</span></span></button>
               </div>
             </div>
           </section>
@@ -287,15 +341,13 @@ export function StyleEditor({ editing, restored, keepDrafts = true, onSaved, onD
   );
 }
 
-function BlockCard({ title, hint, def, block, choices, index, lit, footer, onKind, onParam, onMove, onRemove, canUp, canDown }: {
-  title: string; hint: string; def: BlockDef; block: Block; choices?: BlockDef[]; index?: number;
-  /** The on-the-blade chip for a colour knob, by knob key, where the colour alone is not what the blade shows. */
-  lit?: Record<string, Lit>;
-  footer?: ReactNode;
+function BlockCard({ item, title, hint, def, block, choices, index, onKind, onParam, onMove, onRemove, canUp, canDown }: {
+  /** What the card goes by when the assistant shows it, among the style's layers. */
+  item: string; title: string; hint: string; def: BlockDef; block: Block; choices?: BlockDef[]; index?: number;
   onKind?: (kind: string) => void; onParam: (key: string, v: number | string) => void; onMove?: (dir: -1 | 1) => void; onRemove?: () => void; canUp?: boolean; canDown?: boolean;
 }) {
   return (
-    <div className="bcard col" style={{ gap: 10, padding: 12 }}>
+    <div className="bcard col" data-item={itemOf('layer', item)} data-name={title} style={{ gap: 10, padding: 12 }}>
       <div className="row" style={{ gap: 10 }}>
         {index != null && <span className="nbox">{index + 1}</span>}
         <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
@@ -311,105 +363,19 @@ function BlockCard({ title, hint, def, block, choices, index, lit, footer, onKin
       </div>
       {def.knobs.length > 0 && (
         <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-          {def.knobs.map((k) => <KnobControl key={k.key} knob={k} value={block.params[k.key] ?? def.defaults[k.key]} lit={lit?.[k.key]} onChange={(v) => onParam(k.key, v)} />)}
+          {def.knobs.map((k) => <KnobControl key={k.key} knob={k} value={block.params[k.key] ?? def.defaults[k.key]} onChange={(v) => onParam(k.key, v)} />)}
         </div>
       )}
-      {footer}
     </div>
   );
 }
 
-/**
- * What a Simple style's colours come to on the blade (core/onBlade.ts): the blade pattern's mix, and each effect at its
- * strongest. Worked out a moment after the edits stop, since each effect is a few short simulator runs, and kept by
- * what was measured so an effect is only run again when it or the blade under it changes.
- */
-function useOnBlade(doc: StyleDoc, active: boolean) {
-  const [found, setFound] = useState<{ baseKind: string; base: BaseMix | null; effects: { key: string; kind: string; peak: EffectPeak | null }[] }>({ baseKind: '', base: null, effects: [] });
-  const cache = useRef(new Map<string, BaseMix | EffectPeak | null>());
-  const baseKey = JSON.stringify(doc.base);
-  const fxKeys = doc.effects.map((e) => `${baseKey}|${JSON.stringify(e)}`);
-  const fxKey = fxKeys.join('\n');
-  useEffect(() => {
-    if (!active) return;
-    const t = setTimeout(() => {
-      const c = cache.current;
-      if (c.size > 300) c.clear();
-      const get = <T extends BaseMix | EffectPeak | null>(k: string, f: () => T): T => { if (!c.has(k)) c.set(k, f()); return c.get(k) as T; };
-      setFound({ baseKind: doc.base.kind, base: get(`base|${baseKey}`, () => baseOnBlade(doc)), effects: doc.effects.map((e, i) => ({ key: fxKeys[i], kind: e.kind, peak: get(`fx|${fxKeys[i]}`, () => effectOnBlade(doc, i)) })) });
-    }, 150);
-    return () => clearTimeout(t);
-  }, [baseKey, fxKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Until the next measurement a changed block keeps its last one, so a slider drag does not make the chips and the
-  // line under the Blade card flick away and back. A block changed to another kind has nothing to keep.
-  return {
-    base: found.baseKind === doc.base.kind ? found.base : null,
-    effect: (i: number) => (found.effects.find((e) => e.key === fxKeys[i]) ?? (found.effects[i]?.kind === doc.effects[i]?.kind ? found.effects[i] : undefined))?.peak ?? null,
-  };
-}
-
-/** Why a picked colour and the blade disagree: lit LEDs, effects painted over the blade, and patterns that mix. */
-function ColourMixNote({ simple }: { simple: boolean }) {
-  return (
-    <div className="note"><Icon name="info" /><span className="col" style={{ gap: 8 }}>
-      <span><b>A lit LED is brighter and paler than the colour on a screen.</b> The saber sends a colour to the LEDs as power, with no correction, so a channel at 30% looks a lot brighter than 30% does on a monitor, and the diffuser washes bright colours paler. #ff7800 is orange in the picker and close to yellow on a blade. The preview draws the blade this way{simple ? ', and the On the blade chip beside each colour shows the lit colour' : ''}.</span>
-      <span><b>Effects are painted over the blade, not in place of the blade.</b> Each effect has a strength that changes along the blade. A clash or a blast is the full colour only in the middle of the hit and fades into the blade around the hit. A stab at the ProffieOS standard size never gets the whole way, even at the tip (about 57% on a level blade), and a drag gets about 85%, so the blade colour shows through and changes how the effect looks.{simple ? ' The chip on an effect shows the strongest spot with the blade under that spot, and a percentage when the spot gets less than the full colour. Turn up Reach on Stab or Drag for the full colour at the tip.' : ''}</span>
-      <span><b>Two-colour patterns mix the same way.</b> Unstable lays the hot colour over about half the blade at any moment, and a little green goes a long way on a lit LED, so a red blade with an orange hot colour looks orange overall.{simple ? ' The line under the Blade card gives how much of the blade each colour makes up, and the colour the whole blade averages out to.' : ''}</span>
-    </span></div>
-  );
-}
-
-/**
- * What a colour knob's colour looks like lit on the blade, for the chip beside the swatch. An effect's chip also has
- * `share`, how much of the effect colour its strongest spot gets; the chip keeps room for it so the row does not shift.
- */
-export interface Lit { colour: string; title: string; share?: string }
-
-/** A colour on its own, lit: brighter and paler than the picker shows it. */
-const litPlain = (hex: string): Lit => ({ colour: litHex(hex), title: `How ${hex} looks lit on the blade. The saber sends the colour to the LEDs as power with no correction, so a lit LED looks brighter and paler than the colour does on a screen.` });
-
-/** An effect not measured yet (just added): its colour lit, and the room for the share kept empty. */
-const litMeasuring = (hex: string): Lit => ({ ...litPlain(hex), share: '' });
-
-/** An effect at its strongest spot, with the blade under it. */
-function litEffect(peak: EffectPeak): Lit {
-  const pct = Math.round(peak.strength * 100);
-  return pct >= 97
-    ? { colour: litColour(peak.colour), share: 'full', title: 'The effect at its strongest spot, lit. The spot gets the full effect colour, and the edges of the effect blend into the blade around it.' }
-    : { colour: litColour(peak.colour), share: `${pct}%`, title: `The effect at its strongest spot, lit, with the blade under it. Even there the spot only gets ${pct}% of the effect colour, and the blade colour makes up the rest.` };
-}
-
-/** A two-colour pattern's line under the Blade card: each colour's share, and what the blade averages out to. */
-function baseMixLine(def: BlockDef, mix: BaseMix | null): ReactNode {
-  const colours = def.knobs.filter((k) => k.kind === 'color');
-  if (!mix || colours.length < 2 || mix.shares.length !== colours.length) return null;
-  const pct = (x: number) => `${Math.round(x * 20) * 5}%`;
-  const parts = mix.shares.map((s) => `${pct(s.share)} ${colours.find((k) => k.key === s.key)!.label.toLowerCase()}`);
-  const rest = 1 - mix.shares.reduce((a, s) => a + s.share, 0);
-  const avg = litColour(mix.average);
-  return (
-    <span className="hint row wrap" style={{ gap: 6 }} title="Measured by running the pattern for a few seconds on a level blade. The share is how much of the blade's light each colour gives.">
-      On the blade the pattern averages out to <span className="litbar" style={{ ['--c' as string]: avg }} /> about {parts.join(' and ')}{rest >= 0.1 ? `, and the rest is darker (${pct(rest)})` : ''}.
-    </span>
-  );
-}
-
-function KnobControl({ knob, value, lit, onChange }: { knob: Knob; value: number | string; lit?: Lit; onChange: (v: number | string) => void }) {
+function KnobControl({ knob, value, onChange }: { knob: Knob; value: number | string; onChange: (v: number | string) => void }) {
   if (knob.kind === 'color') {
-    const shown = String(value);
-    const chip = lit ?? litPlain(shown);
     return (
-      <span className="row" style={{ gap: 6 }}>
-        <label className="swatch" style={{ width: 'auto', height: 30, padding: '0 10px 0 8px', gap: 8 }} title={knob.hint ?? knob.label}>
-          <span className="sq" style={{ width: 14, height: 14, background: shown, boxShadow: `0 0 8px ${shown}` }} />
-          <span className="small nowrap">{knob.label}</span>
-          <input type="color" value={shown} aria-label={knob.label} onChange={(e) => onChange(e.target.value)} />
-        </label>
-        <span className="litchip dark" title={chip.title} aria-label={`${knob.label}: on the blade ${chip.colour}${chip.share ? `, ${chip.share === 'full' ? 'full strength' : chip.share}` : ''}`}>
-          <span className="litbar" style={{ ['--c' as string]: chip.colour }} /><span className="nowrap">On the blade</span>
-          {chip.share !== undefined && <span className="litshare">{chip.share}</span>}
-        </span>
-      </span>
+      <ColourSwatch led={String(value)} label={knob.label} title={knob.hint ?? knob.label} style={{ width: 'auto', height: 30, padding: '0 10px 0 8px', gap: 8 }} onMove={onChange}>
+        <span className="small nowrap">{knob.label}</span>
+      </ColourSwatch>
     );
   }
   if (knob.kind === 'choice') {

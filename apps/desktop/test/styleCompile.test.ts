@@ -51,7 +51,8 @@ const startForms = (): Form[] => layerPickList('').flatMap((g) => g.entries).map
 // What switching the shape, the trigger or the strength of a layer card writes, from each kind of starting layer.
 const STARTS = [
   'Red', 'AlphaL<White,Bump<Int<16384>,Int<8000>>>', 'AlphaL<Orange,SmoothStep<Int<29000>,Int<2000>>>', 'AlphaL<Orange,SmoothStep<Int<6000>,Int<-2000>>>', 'AlphaL<White,Int<12000>>',
-  ...RECIPES.filter((r) => /^(Lockup spot|Flash on an effect|Spot on an effect)$/.test(r.name)).map((r) => r.code),
+  'LockupTrL<AlphaL<White,Bump<Scale<BladeAngle<>,Int<26000>,Int<6000>>,Scale<SwingSpeed<100>,Int<9000>,Int<14000>>>>,TrInstant,TrFade<100>,SaberBase::LOCKUP_NORMAL>',
+  ...RECIPES.map((r) => r.code),
 ];
 const SHAPES: Exclude<Shape, 'custom'>[] = ['whole', 'spot', 'hilt', 'tip'];
 const WHENS: WhenType[] = ['always', 'effect', 'lockup'];

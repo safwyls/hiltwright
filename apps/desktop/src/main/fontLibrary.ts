@@ -3,10 +3,10 @@
 // folder, untouched; what the owner says about it (display name, maker, notes) lives in one index file beside them,
 // kept by the safe store (jsonStore.ts), so a font folder copied onto a card carries nothing extra.
 
-import { cp, mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, open, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { CORE_SOUNDS_TEXT, OTHER_FILES, checkFontListing, classifyFontFile, type FontReport } from '@hiltwright/core';
+import { CORE_SOUNDS_TEXT, OTHER_FILES, checkFontListing, classifyFontFile, measureFont, soundFilesOf, type FontReport, type SoundFacts } from '@hiltwright/core';
 export { classifyFontFile };
 import { copyFont, inBatches, looksLikeFont, readFontListing, readFontSounds, type CopyOptions, type FontEntry, type FontSounds } from './sd';
 import { extractZip, listZip } from './unzip';
@@ -75,6 +75,14 @@ export interface LibraryFontDetail extends LibraryFont {
 
 /** `reason` and `from` are set when a folder was left out on purpose, so the page can say each kind once. */
 export interface ImportResult { /** Makers whose logo or link came in with an export file. */ makers?: string[]; added: string[]; skipped: { name: string; why: string; reason?: 'other-board' | 'extra' | 'have'; from?: string }[] }
+
+/** The first `most` bytes of a file: a few seconds of a sound tell how it sounds, however long the file is. */
+async function readStart(path: string, most: number): Promise<Uint8Array> {
+  const f = await open(path, 'r');
+  try { const buf = new Uint8Array(Math.min(most, (await f.stat()).size)); const { bytesRead } = await f.read(buf, 0, buf.length, 0); return buf.subarray(0, bytesRead); } finally { await f.close(); }
+}
+/** Enough for three and a half seconds of the largest sound a font has, and for the header alone. */
+const SOUND_BYTES = 1_200_000; const HEADER_BYTES = 65_536;
 
 const BASIC = new Set(['hum', 'ignition', 'retraction', 'swing', 'clash', 'font name', 'boot', 'smoothswing']);
 
@@ -148,6 +156,8 @@ const inside = (outer: string, inner: string) => { const r = relative(resolve(ou
 export class FontLibrary {
   private store!: JsonStore<IndexFile>;
   private cache = new Map<string, LibraryFontDetail>();
+  /** How each font was measured to sound, for the sounds it had then. */
+  private measured = new WeakMap<LibraryFontDetail['sounds'], SoundFacts | null>();
 
   /** `defaultRoot`: the app's own folder, the only one created when missing. */
   constructor(public root: string, private trash: (p: string) => Promise<void>, private defaultRoot: string | null = null) {
@@ -207,6 +217,23 @@ export class FontLibrary {
     const d: LibraryFontDetail = { folder, meta, report: s.report, support: s.support, bytes: s.bytes, sounds: s.sounds, tracks: s.tracks };
     this.cache.set(folder, d);
     return d;
+  }
+
+  /** How each font sounds, by folder, measured from a few of its files (core fontSound.ts). Each is measured once a run. */
+  async measures(): Promise<Record<string, SoundFacts>> {
+    const out: Record<string, SoundFacts> = {};
+    await inBatches(await this.list(), 4, async ({ folder }) => {
+      const { sounds } = await this.detail(folder);
+      if (!this.measured.has(sounds)) {
+        const dir = this.folderPath(folder); const pick = soundFilesOf(sounds.map((s) => s.path));
+        const read = (paths: string[], most = SOUND_BYTES) => Promise.all(paths.map((p) => readStart(join(dir, ...p.split('/')), most)));
+        // One font that cannot be read is left out, and tried again next time.
+        try { this.measured.set(sounds, measureFont({ hum: await read(pick.hum), clash: await read(pick.clash), ignition: await read(pick.ignition, HEADER_BYTES) })); } catch (err) { console.log(`[fontlib] a font could not be measured: ${(err as NodeJS.ErrnoException).code ?? 'unreadable'}`); return; }
+      }
+      const facts = this.measured.get(sounds);
+      if (facts) out[folder] = facts;
+    });
+    return out;
   }
 
   async setMeta(folder: string, patch: Partial<Pick<FontMeta, 'name' | 'maker' | 'notes' | 'bundle'>> & { favourite?: boolean }): Promise<LibraryFont> {

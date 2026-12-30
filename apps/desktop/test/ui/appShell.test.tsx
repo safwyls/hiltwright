@@ -4,7 +4,7 @@
 // and the two pages that live in the shell: the Armory and the Controls console. The pages themselves are stubs
 // (mShellFakes.ts) that show what the shell gives them; they have their own tests.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { defaultStyle, defaultTree } from '@hiltwright/core';
 import * as F from './mShellFakes';
@@ -1255,6 +1255,116 @@ describe('Armory notes', () => {
 });
 
 // ---------------- 21. Controls console ----------------
+
+// ---------------- the assistant ----------------
+
+describe('the assistant', () => {
+  type Event = { type: 'tool'; id: string; name: string; args: unknown };
+  const heard = new Set<(e: Event) => void>();
+  const ai = { reset: vi.fn(async () => undefined), stop: vi.fn(async () => undefined), send: vi.fn(async (_r: { app: string; style: unknown }) => ({ ok: true })), toolResult: vi.fn(async (_id: string, _r: { ok: boolean; text: string }) => undefined) };
+  let n = 0;
+  /** The assistant uses a tool: what the page answers, or null while it has not. */
+  const use = async (name: string, args: unknown) => {
+    const id = `t${++n}`;
+    await act(async () => { for (const l of [...heard]) l({ type: 'tool', id, name, args }); });
+    await settle();
+    return () => ai.toolResult.mock.calls.find((c) => c[0] === id)?.[1] ?? null;
+  };
+  beforeEach(() => {
+    heard.clear(); for (const f of Object.values(ai)) f.mockClear();
+    (window as unknown as { hiltwright: Record<string, unknown> }).hiltwright.ai = {
+      ...ai, status: async () => ({ state: 'ready', account: { email: 'owner@example.com', name: null }, welcome: false, kept: true }), models: async () => ({ models: [], chosen: null }),
+      onEvent: (cb: (e: Event) => void) => { heard.add(cb); return () => { heard.delete(cb); }; },
+    };
+  });
+  const button = () => within(banner()).getByRole('button', { name: 'Assistant' }) as HTMLButtonElement;
+  const panel = () => screen.queryByRole('region', { name: 'Assistant' });
+
+  it('is a button in the top bar on every page, and asks main nothing until it is pressed', async () => {
+    const { user } = await start();
+    for (let i = 0; i < PAGES.length; i++) { await go(user, i); expect(button().getAttribute('aria-expanded'), String(PAGES[i].title)).toBe('false'); }
+    expect(panel()).toBeNull(); expect(ai.reset).not.toHaveBeenCalled();
+  });
+
+  it('stays through every page, with its chat, and suggests what fits the page', async () => {
+    const { user } = await start({ library: [kylo()] });
+    await user.click(button()); await settle();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    expect(panel()!.textContent).toContain('Ask about Armory');
+    const seen = new Set<string>();
+    for (let i = 0; i < PAGES.length; i++) {
+      await go(user, i);
+      expect(heading()).toMatch(PAGES[i].heading);
+      seen.add(within(panel()!).getByRole('log').textContent!);
+    }
+    expect(seen.size).toBe(PAGES.length);
+    expect(ai.reset).toHaveBeenCalledTimes(1); // the panel was not made again
+    // The sidebar can be down to its icons now, so each says its page.
+    expect(links().slice(5, 11).map((l) => l.getAttribute('title'))).toEqual(['Install › Build & Flash · Ctrl+6', 'Live › Presets · Ctrl+7', 'Live › Controls · Ctrl+8', 'Live › Card · Ctrl+9', 'Styles', 'Style editor']);
+    await user.click(within(panel()!).getByRole('button', { name: 'What can you do for me?' })); await settle();
+    expect(ai.send.mock.calls[0][0]).toMatchObject({ app: expect.stringMatching(/on the page About\.[\s\S]*"Kylo"/), style: null });
+    await user.click(button()); expect(panel()).toBeNull();
+    await user.click(button()); expect(within(panel()!).getByText('What can you do for me?', { selector: '.assistyou' })).toBeTruthy();
+  });
+
+  it('starts each page from its beginning, however far the last one was scrolled beside the chat', async () => {
+    const { user } = await start();
+    const main = screen.getByRole('main'); main.scrollLeft = 200; main.scrollTop = 30;
+    await go(user, STYLES);
+    expect([main.scrollLeft, main.scrollTop]).toEqual([0, 0]);
+  });
+
+  it('opens pages, hands the page the one thing to show, and rings a part of a page', async () => {
+    const { user } = await start({ library: [kylo()] });
+    await user.click(button()); await settle();
+    const went = await use('go_to', { page: 'demo' });
+    await waitFor(() => expect(went()).toMatchObject({ ok: true }));
+    expect(heading()).toBe('Demo room'); expect(shown('Demo', 'show')).toBe('null');
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 10, width: 100, height: 20, right: 110, bottom: 30, x: 10, y: 10, toJSON: () => '' });
+    // From a page with no styles on it, their own is opened: it has the thing to show from the start, and nothing once it is left.
+    await go(user, 0); expect(heading()).toBe('Armory');
+    const row = document.createElement('div'); row.dataset.item = 'style:hw_unstable'; screen.getByRole('main').append(row);
+    const style = await use('show', { what: 'style', name: 'crackling unstable blade', play: false, colour: null });
+    await waitFor(() => expect(style()).toMatchObject({ ok: true, text: expect.stringContaining('"Unstable" is in view on Styles') }));
+    expect(heading()).toBe('Styles'); expect(shown('Looks', 'show')).toBe('style:hw_unstable'); expect(screen.getByTestId('point-ring')).toBeTruthy();
+    row.remove(); await go(user, DEMO); expect(shown('Demo', 'show')).toBe('null');
+    const rung = await use('point_at', { part: 'armory-new' });
+    await waitFor(() => expect(rung()).toMatchObject({ ok: true, text: expect.stringContaining('Armory') }));
+    expect(heading()).toBe('Armory'); expect(screen.getByTestId('point-ring')).toBeTruthy();
+    // A saber in the list is ringed where it stands, and stays as it was.
+    const saber = await use('show', { what: 'saber', name: 'Kylo', play: false, colour: null });
+    await waitFor(() => expect(saber()).toMatchObject({ ok: true, text: expect.stringMatching(/"Kylo" is in view on Armory.*It was not chosen/) }));
+    fireEvent.pointerDown(screen.getByRole('heading', { level: 1 }));
+    expect(screen.queryByTestId('point-ring')).toBeNull();
+  });
+
+  it('asks like any other way out before leaving a style that is not saved', async () => {
+    const { user } = await start();
+    await go(user, EDITOR); await user.click(screen.getByRole('button', { name: 'Install leave guard' }));
+    await user.click(button()); await settle();
+    const stayed = await use('go_to', { page: 'looks' });
+    expect(F.guard.calls).toBe(1); expect(stayed()).toBeNull();
+    await act(async () => { F.guard.stay!(); }); await settle();
+    expect(stayed()).toMatchObject({ ok: false, text: expect.stringMatching(/not saved yet/) }); expect(heading()).toBe('Style editor');
+    const left = await use('open_style', { style: null });
+    expect(F.guard.calls).toBe(2); expect(left()).toBeNull();
+    await act(async () => { F.guard.stay!(); }); await settle();
+    expect(left()).toMatchObject({ ok: false });
+  });
+
+  it('is put away while the tour runs, does nothing then, and is back after', async () => {
+    const { user } = await start({ library: [kylo()] });
+    await user.click(button()); await settle();
+    await user.click(screen.getByRole('button', { name: 'Take the tour' })); await settle();
+    expect(screen.getByRole('dialog', { name: 'Tour stub' })).toBeTruthy();
+    expect(button().disabled).toBe(true); expect(panel()).toBeNull(); expect(ai.stop).toHaveBeenCalled();
+    const before = heading();
+    expect((await use('go_to', { page: 'about' }))()).toMatchObject({ ok: false, text: expect.stringMatching(/tour/) });
+    expect(heading()).toBe(before);
+    await user.click(screen.getByRole('button', { name: 'End tour' })); await settle();
+    expect(button().disabled).toBe(false); expect(panel()).toBeTruthy();
+  });
+});
 
 describe('the Controls console', () => {
   const field = () => screen.getByRole('textbox', { name: 'Serial command' }) as HTMLInputElement;

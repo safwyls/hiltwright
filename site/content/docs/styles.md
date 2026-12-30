@@ -12,11 +12,11 @@ A style is what a blade does: its color, its flicker, how it ignites and retract
 
 The grid holds every style you can use. Each card shows a small live blade, the style's name, who made it, and the kind of blade it suits (main blade, crystal, accent or motor).
 
-Hiltwright ships **40 styles of its own**. Thirty-two are for main and side blades, such as Steady, Humming, Fire, Energy flow, Swing flare, Aurora and Downhill, and seven are for a crystal chamber or an accent LED, such as Living crystal, Flash on hits, Battery gauge and Heartbeat. One, Motor on while ignited, is for a motor. Any style you paste or build shows up in the same grid.
+Hiltwright ships **41 styles of its own**. Thirty-three are for main and side blades, such as Steady, Humming, Fire, Energy flow, Swing flare, Aurora and Trimmed tree, and seven are for a crystal chamber or an accent LED, such as Living crystal, Flash on hits, Battery gauge and Heartbeat. One, Motor on while ignited, is for a motor. Any style you paste or build shows up in the same grid.
 
 Above the grid you can narrow the list:
 
-- **Search styles** matches the name or the author.
+- **Search styles** matches the name, the author, or what the style looks like in everyday words. "Campfire" finds Fire, and "knight rider" finds Scanner.
 - **On the saber** shows only styles already in the saber's firmware.
 - **main blade, crystal, accent, motor** show styles for that kind of blade.
 - **Motion** shows styles that react to tilt, swing or twist.
@@ -116,7 +116,7 @@ The workshop runs the app's own Styles page, style editor and [Demo room](demo-r
 
 ## Your saved styles
 
-Styles you paste or build are kept in your Styles, and you can remove them. Built-in styles can't be removed.
+Styles you paste or build are kept in your Styles, and you can remove them. Built-in styles can't be removed. The buttons are right under the style's name:
 
 - A built style shows **Edit the layers**, which opens it in the [Style editor](style-editor.html).
 - **Remove from library** asks first, and the question names any saber that has the style installed or queued. Those sabers keep their own copy for the next build, so removing a style never breaks a saber.

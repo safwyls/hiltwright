@@ -124,9 +124,19 @@ export function rememberSerials(...serials: (string | null | undefined)[]): void
 }
 
 let shared: ((text: string) => string) | null = null;
+let addresses: ((text: string) => string) | null = null;
 
 /** The redactor for this computer. */
 export function redact(text: string): string {
   shared ??= makeRedactor(personal(), () => known);
   return shared(text);
+}
+
+/**
+ * The owner's folder and serial numbers only, for what the assistant is told (assistant.ts). Names are left as they
+ * are: a saber called after its owner is asked for by that name.
+ */
+export function redactAddresses(text: string): string {
+  addresses ??= makeRedactor({ ...personal(), user: '', host: '' }, () => known);
+  return addresses(text);
 }

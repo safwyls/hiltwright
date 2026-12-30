@@ -3,7 +3,7 @@
 // "queued" when it is in the build model but not yet installed, and "new" otherwise.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { LOOK_FX, STARTER_LOOKS, UNKNOWN_AUTHOR, analyzeStyleCode, layoutStyleCode, creditOf, creditWords, pastedAuthor, registerLookSim, argInfo, followerStyles, hexToColorWord, type BladeRole, type LookDef } from '@hiltwright/core';
+import { LOOK_FX, STARTER_LOOKS, UNKNOWN_AUTHOR, analyzeStyleCode, layoutStyleCode, creditOf, creditWords, pastedAuthor, registerLookSim, searchStyles, argInfo, followerStyles, hexToColorWord, type BladeRole, type LookDef } from '@hiltwright/core';
 import type { Board } from './board';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
@@ -12,6 +12,9 @@ import { BladePreview, canSimulate } from './BladePreview';
 import { installedLookIds, queuedLookIds } from './slotModel';
 import { modelAfterPutIn, planPutIn, putInResult, putInWords } from './styleToSaber';
 import { LookPreviewNote } from './PreviewNote';
+import { itemOf } from './pageParts';
+import { ColourSwatch } from './ColourSwatch';
+import { useShowing, type Showing } from './showing';
 import type { Workspace } from './workspace';
 import { Select } from './Select';
 
@@ -28,7 +31,7 @@ type LookState = 'compiled' | 'queued' | 'new';
  */
 export interface LooksInBrowser { handOff: (sel: LookDef, yours: LookDef[]) => ReactNode; /** There is a demo room to send a style to. */ demo?: boolean }
 
-export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, onEdit, onNew, browser }: { ws: Workspace; board: Board; initialCreator?: string | null; onPresets: () => void; onBuild: () => void; onDemo: (lookId: string) => void; onEdit: (look: LookDef) => void; onNew: () => void; browser?: LooksInBrowser }) {
+export function Looks({ ws, board, initialCreator, show, onPresets, onBuild, onDemo, onEdit, onNew, browser }: { ws: Workspace; board: Board; initialCreator?: string | null; /** A style the assistant shows here. */ show?: Showing | null; onPresets: () => void; onBuild: () => void; onDemo: (lookId: string) => void; onEdit: (look: LookDef) => void; onNew: () => void; browser?: LooksInBrowser }) {
   // Looks go into the working saber's presets: written to it when it is plugged in and already carries the look,
   // otherwise queued in its model for the next build. Nothing plugged in is fine.
   const { saber, info, live, model } = ws;
@@ -81,13 +84,16 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
     for (const l of looks) { const k = creatorKey(l.by); const c = m.get(k) ?? { name: k === '' ? 'You' : k === '?unknown' ? 'Unknown' : l.by.trim(), count: 0 }; c.count++; m.set(k, c); }
     return [...m.entries()].sort(([a, x], [b, y]) => y.count - x.count || (a ? 0 : 1) - (b ? 0 : 1) || x.name.localeCompare(y.name));
   }, [looks]);
-  const visible = looks.filter((l) => {
+  const visible = searchStyles(q, looks).filter((l) => {
     if (creator !== null && creatorKey(l.by) !== creator) return false;
-    if (q && !l.name.toLowerCase().includes(q.toLowerCase()) && !l.by.toLowerCase().includes(q.toLowerCase())) return false;
     if (onlyFirmware && stateOf(l.id) !== 'compiled') return false;
     if (roleFilter && !l.roles.includes(roleFilter)) return false;
     if (onlyMotion && !usesMotion(l)) return false;
     return true;
+  });
+  useShowing(show, pastedRead, ({ id }) => {
+    if (!visible.some((l) => l.id === id)) { setQ(''); setOnlyFirmware(false); setRoleFilter(null); setCreator(null); setOnlyMotion(false); }
+    setSelectedId(id); setNote(null);
   });
   const sel = visible.find((l) => l.id === selectedId) ?? visible[0] ?? looks.find((l) => l.id === selectedId) ?? looks[0];
   const selState = stateOf(sel.id);
@@ -226,7 +232,7 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
       <div className="work" style={{ gridTemplateColumns: 'minmax(0,1fr) 420px' }}>
         <div className="col" style={{ gap: 12, minHeight: 0 }}>
           <div className="toolbar">
-            <label className="input sans" style={{ width: 180, height: 32 }}><Icon name="search" /><input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search styles" aria-label="Search styles" style={{ position: 'static', color: 'var(--text)' }} /></label>
+            <label className="input sans" style={{ width: 180, height: 32 }}><Icon name="search" /><input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search styles" title="A name, a maker, or what it should look like: campfire, galaxy, police lights" aria-label="Search styles" style={{ position: 'static', color: 'var(--text)' }} /></label>
             {!browser && <button type="button" className={`chip ${onlyFirmware ? 'sel' : ''}`} aria-pressed={onlyFirmware} disabled={!saber?.firmware} onClick={() => setOnlyFirmware((v) => !v)}><Icon name="check" />On the saber {compiled.size}</button>}
             {(['main', 'crystal', 'accent', 'motor'] as BladeRole[]).map((r) => <button key={r} type="button" className={`chip ${roleFilter === r ? 'sel' : ''}`} aria-pressed={roleFilter === r} onClick={() => setRoleFilter(roleFilter === r ? null : r)}>{ROLE_LABEL[r]}</button>)}
             <button type="button" className={`chip ${onlyMotion ? 'sel' : ''}`} aria-pressed={onlyMotion} title="Styles that respond to tilt, swing or twist" onClick={() => setOnlyMotion((v) => !v)}>Motion</button>
@@ -245,7 +251,7 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
           <div className="scroll" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, alignContent: 'start', paddingRight: 4 }} data-tour="looks-grid">
             {!pastedRead && <div style={{ gridColumn: '1 / -1' }}><LoadingSpace text="Reading your styles…" /></div>}
             {pastedRead && visible.map((l) => (
-              <button key={l.id} type="button" className={`lookcard ${l.id === sel.id ? 'on' : ''}`} aria-pressed={l.id === sel.id} data-tour={stateOf(l.id) === 'queued' ? 'look-card-queued' : 'look-card'} onClick={() => { setSelectedId(l.id); setNote(null); }}>
+              <button key={l.id} type="button" className={`lookcard ${l.id === sel.id ? 'on' : ''}`} aria-pressed={l.id === sel.id} data-item={itemOf('style', l.id)} data-tour={stateOf(l.id) === 'queued' ? 'look-card-queued' : 'look-card'} onClick={() => { setSelectedId(l.id); setNote(null); }}>
                 <div style={{ padding: '8px 14px 0', width: '100%', boxSizing: 'border-box' }}>
                   <BladePreview lookId={l.id} fallbackColor={l.preview} dot={isDot(l)} size="sm" />
                 </div>
@@ -267,6 +273,28 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
             </div>
             <div className="row" style={{ gap: 8 }} data-tour="looks-state">{canSimulate(sel.id) && !isDot(sel) && (!browser || browser.demo) && <button type="button" className="chip" title="Swing it in the demo room" onClick={() => onDemo(sel.id)}><Icon name="play" />Demo room</button>}{!browser && stateChip(selState)}</div>
           </div>
+          {/* What can be done with a style of the owner's own. Above the part that scrolls, so always in sight. */}
+          {(sel.source === 'pasted' || sel.source === 'built') && (
+            <div className="row" style={{ gap: 8, padding: '10px 18px', borderBottom: '1px solid var(--line)', flex: 'none', flexWrap: 'wrap' }}>
+              {confirmRemove === sel.id ? (() => {
+                const users = usersOf(sel.id);
+                return (
+                  <div className="note amber grow" role="alertdialog" aria-label="Remove this style"><Icon name="warn" /><span className="col" style={{ gap: 8 }}>
+                    <span>Remove "{sel.name}" from your Styles?{users.length ? ` ${users.map((u) => `${u.name} has it ${u.queued && u.installed ? 'installed and queued' : u.installed ? 'installed' : 'queued'}`).join('; ')}. ${users.length === 1 ? 'That saber keeps its' : 'Those sabers keep their'} own copy for the next build.` : ' No saber uses it.'}</span>
+                    <span className="row" style={{ gap: 8 }}>
+                      <button type="button" className="btn sm danger" onClick={() => void removePasted(sel.id)}><span className="b"><span className="i">Remove</span></span></button>
+                      <button type="button" className="btn sm ghost" onClick={() => setConfirmRemove(null)}><span className="b"><span className="i">Cancel</span></span></button>
+                    </span>
+                  </span></div>
+                );
+              })() : (
+                <>
+                  {sel.source === 'built' && <button type="button" className="btn sm" onClick={() => onEdit(sel)}><span className="b"><span className="i"><Icon name="gear" />Edit the layers</span></span></button>}
+                  <button type="button" className="btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => setConfirmRemove(sel.id)}><span className="b"><span className="i"><Icon name="trash" />Remove from library</span></span></button>
+                </>
+              )}
+            </div>
+          )}
           <div className="pb col scroll" style={{ gap: 14, overflowX: 'hidden', flex: 1 }} data-tour="looks-detail">
             <BladePreview key={sel.id} lookId={sel.id} args={triedArgs} fallbackColor={tried[1] ?? sel.preview} dot={isDot(sel)} hilt={!isDot(sel)} controls />
             <LookPreviewNote look={sel} />
@@ -280,11 +308,9 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
                     if (a.kind === 'color') {
                       const shown = tried[n] ?? sel.defaults?.[n] ?? (n === 1 ? sel.preview : '#ffffff');
                       return (
-                        <label key={n} className={`swatch ${tried[n] ? '' : 'linked'}`} style={{ height: 32 }} title={`Style argument ${n}`}>
-                          <span className="sq" style={{ width: 14, height: 14, background: shown, boxShadow: `0 0 8px ${shown}` }} />
+                        <ColourSwatch key={n} led={shown} label={`Try a ${a.name.toLowerCase()}`} className={tried[n] ? '' : 'linked'} style={{ height: 32 }} title={`Style argument ${n}`} onMove={(led) => setTried((t) => ({ ...t, [n]: led }))}>
                           <span className="small ellip">{a.name}</span>
-                          <input type="color" value={shown} aria-label={`Try a ${a.name.toLowerCase()}`} onChange={(e) => setTried((t) => ({ ...t, [n]: e.target.value }))} />
-                        </label>
+                        </ColourSwatch>
                       );
                     }
                     return (
@@ -301,7 +327,7 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
               </div>
             )}
             <p className="dim" style={{ fontSize: 13 }}>{sel.description}</p>
-            <CreditCard key={`credit:${sel.id}`} name={sel.by} editedBy={!!sel.editedBy} label={sel.source === 'starter' ? 'Made by' : sel.source === 'built' ? 'Built by' : 'Style by'} readOnly={!!browser} onRename={sel.source === 'starter' || browser ? undefined : (by) => setAuthor(sel, by)} onError={(text) => setNote({ tone: 'red', text })} />
+            <CreditCard key={`credit:${sel.id}`} name={sel.by} editedBy={!!sel.editedBy} madeWith={sel.madeWith} label={sel.source === 'starter' ? 'Made by' : sel.source === 'built' ? 'Built by' : 'Style by'} readOnly={!!browser} onRename={sel.source === 'starter' || browser ? undefined : (by) => setAuthor(sel, by)} onError={(text) => setNote({ tone: 'red', text })} />
             {carry && carry.to.toLowerCase() === sel.by.trim().toLowerCase() && (
               <div className="note" role="dialog" aria-label="Carry the credit over"><Icon name="info" /><span className="col" style={{ gap: 8 }}>
                 <span>Give {carry.to} the logo and link of {carry.from}? {carry.from} keeps its own, in case other fonts or styles still credit it.</span>
@@ -331,20 +357,6 @@ export function Looks({ ws, board, initialCreator, onPresets, onBuild, onDemo, o
                 </div>
               );
             })()}
-            {sel.source === 'built' && <button type="button" className="btn sm" onClick={() => onEdit(sel)}><span className="b"><span className="i"><Icon name="gear" />Edit the layers</span></span></button>}
-            {(sel.source === 'pasted' || sel.source === 'built') && confirmRemove === sel.id && (() => {
-              const users = usersOf(sel.id);
-              return (
-                <div className="note amber" role="alertdialog" aria-label="Remove this style"><Icon name="warn" /><span className="col" style={{ gap: 8 }}>
-                  <span>Remove "{sel.name}" from your Styles?{users.length ? ` ${users.map((u) => `${u.name} has it ${u.queued && u.installed ? 'installed and queued' : u.installed ? 'installed' : 'queued'}`).join('; ')}. ${users.length === 1 ? 'That saber keeps its' : 'Those sabers keep their'} own copy for the next build.` : ' No saber uses it.'}</span>
-                  <span className="row" style={{ gap: 8 }}>
-                    <button type="button" className="btn sm danger" onClick={() => void removePasted(sel.id)}><span className="b"><span className="i">Remove</span></span></button>
-                    <button type="button" className="btn sm ghost" onClick={() => setConfirmRemove(null)}><span className="b"><span className="i">Cancel</span></span></button>
-                  </span>
-                </span></div>
-              );
-            })()}
-            {(sel.source === 'pasted' || sel.source === 'built') && confirmRemove !== sel.id && <button type="button" className="btn sm ghost" onClick={() => setConfirmRemove(sel.id)}><span className="b"><span className="i"><Icon name="trash" />Remove from library</span></span></button>}
           </div>
           <div className="col" style={{ gap: 8, padding: '12px 18px 14px', borderTop: '1px solid var(--line)', background: 'var(--bar)', flex: 'none' }} data-tour="looks-use">
               {browser && browser.handOff(sel, pasted)}

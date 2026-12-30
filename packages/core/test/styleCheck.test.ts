@@ -84,6 +84,19 @@ describe('checking a style before it is saved', () => {
     expect(texts('Layers<Blue,ResponsiveClashL<White,TrInstant,Red>>').join(' ')).toMatch(/needs a transition .* but “Red” is a colour/);
   });
 
+  it('holds a slot with a bare letter for a name to its kind when the OS source states the kind', () => {
+    expect(texts('Layers<AudioFlicker<Red,200>,Blue>').join(' ')).toMatch(/AudioFlicker needs a colour for “b”, but “200” is a number/);
+    expect(texts('Layers<Blue,BrownNoiseFlickerL<TrInstant,Int<50>>>').join(' ')).toMatch(/BrownNoiseFlickerL needs a colour for “b”, but “TrInstant” is a transition/);
+    expect(texts('Layers<Mix<Int<16384>,Red,Blue>,AudioFlicker<Red,Rgb<90,0,0>>>')).toEqual([]);
+  });
+
+  it('catches a number written the wrong way round for its slot, which the compiler would refuse', () => {
+    expect(texts('Layers<Red,AlphaL<Blue,Bump<Saw<60>,Int<6000>>>>')).toEqual(['Saw needs Int<60> for “rpm”, not a bare 60.']);
+    expect(texts('Layers<Red,AlphaL<Blue,Bump<Saw<Int<60>>,Int<6000>>>>')).toEqual([]);
+    expect(texts('Layers<Red,InOutTrL<TrWipe<Int<300>>,TrWipeIn<500>>>')).toEqual(['TrWipe needs a bare 300 for “millis”, not Int<300>.']);
+    expect(texts('Layers<Red,InOutTrL<TrWipeX<Int<300>>,TrWipeInX<Int<500>>>>')).toEqual([]);
+  });
+
   it('catches too many and too few arguments where the catalogue knows them', () => {
     expect(texts('Layers<Blue,BlastL<White,200,100,400,5,6>>').join(' ')).toMatch(/BlastL takes at most 5 values, but has 6/);
     expect(texts('Layers<Blue,AlphaL<White>>').join(' ')).toMatch(/AlphaL needs at least 2 values, but has 1/);

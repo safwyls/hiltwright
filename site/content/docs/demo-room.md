@@ -77,7 +77,15 @@ To pose the blade exactly, open the **Saber** tab and use **Point the blade**. T
 
 The **Scene** panel in the bottom right shapes the room, and **Reset** puts everything back.
 
-- **Light**: **Glow**, **Glow spread**, **Blade heat**, **Blade light**, **Room light** (all the way down, only the blade lights the scene) and **Haze**. There is also a **Floor grid** switch.
+Under **Light** you can choose how a lit blade is drawn. Screens show strong colors differently, so try all three on yours and keep the one that looks right:
+
+- **On film** is what we recommend and where the room starts. The core is nearly white and the color is in a wide, deep glow around it, as a film camera sees a blade. That's a little punchier than a real saber.
+- **Bright core** has a pale core too, with more color at the edges and a tighter glow.
+- **In the hand** keeps the color right across the blade, paler in the middle but with no white core.
+
+The choice only changes the demo room. The small previews elsewhere in the app always use **On film**, and your saber's own colors don't change. The rest of the panel:
+
+- **Light**: **Glow**, **Glow spread**, **Blade heat** (turn this down for more color in the core), **Blade light**, **Room light** (all the way down, only the blade lights the scene) and **Haze**. There is also a **Floor grid** switch.
 - **Blade**: **Length** in inches, **Strip** (LEDs per meter of strip, which sets how many LEDs the style runs on), **Diameter**, **Blade shown when off**, and **Second blade (staff)** for a staff hilt.
 - **Model**: **Hilt model** chooses the built-in hilt, one of yours, or one from a pack. You can load a `.glb`, `.obj` or `.stl` file of your own, and then **Fit and placement** controls let you set the hilt's length, turn, sideways shift, how deep the blade sits, and its lean. If the blade leaves the other end, switch **Blade at the other end**. **Copy fit** copies the numbers as text. Your hilts and the scene settings are kept between visits, and a hilt can carry its maker's credit.
 

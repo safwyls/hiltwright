@@ -8,15 +8,29 @@ The **Tools** part of the sidebar has two pages. **Settings** holds your own cho
 
 ## Settings
 
-Settings has a **Theme** panel, and choosing one of the themes changes how every page looks. The choice is saved, and each theme shows a short description and a row of its colors. The theme used to be on the About page.
+The settings are in tabs by subject: **Appearance**, **Fonts**, **Assistant** and **Updates**. Settings opens on the tab you used last.
+
+### Appearance
+
+**Appearance** has the themes, and choosing one changes how every page looks. The choice is saved, and each theme shows a short description and a row of its colors. The theme used to be on the About page.
 
 > **Note:** While the guided tour runs, nothing is saved, so the themes are shown but can't be chosen. Pick one after the tour.
 
 ![The Settings page with its themes](shots/clean-48.png)
 
-Below the themes are two switches:
+### Fonts
 
 - **Show favourite fonts first** puts the fonts you've hearted in the [Font library](font-library.html) at the top wherever you choose a font: a preset's font picker, the library list on Install › Fonts, and the demo room. The switch is off unless you turn it on.
+
+### Assistant
+
+Versions after 0.3.0 have an **Assistant** tab for the ChatGPT account the [assistant](assistant.html) uses. Signed out, the tab has the **Continue with ChatGPT** button. Signed in, the tab shows the account, with **Manage usage** (which opens the ChatGPT usage page) and **Sign out**. If your computer has no safe place to store the sign-in, a note says that you stay signed in only until Hiltwright closes.
+
+### Update choices
+
+The **Updates** tab has two switches. The updates themselves, with **Check now** and the download, are on the [About page](#updates).
+
+- **Check for updates when Hiltwright starts** is the same switch as the one on About, so changing one changes both.
 - **Get beta updates** chooses which updates you're offered. With the switch on, Hiltwright offers the newest version, beta or full release; with it off, full releases only. Betas are early versions with the newest features, and they can have rough edges. Turning betas off never takes you back to an older version: you get the next full release newer than the one you have. Until you choose, a beta copy gets betas and a full-release copy doesn't.
 
 ## About
@@ -29,7 +43,7 @@ The version is also at the bottom right of the window, in the bar along the bott
 
 ### Updates
 
-Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page. 0.2.0-beta.1 has none, and the one in 0.2.0-beta.2 can't check, so if you're on either, install the latest version by hand once, over the old one. A beta copy is offered the newest release, beta or full; from 0.2.0 on, a copy is offered only full releases, unless you turn on **Get beta updates** on the Settings page (from 0.3.0).
+Versions from 0.2.0-beta.3 on have a working **Updates** panel on the About page. 0.2.0-beta.1 has none, and the one in 0.2.0-beta.2 can't check, so if you're on either, install the latest version by hand once, over the old one. A beta copy is offered the newest release, beta or full; from 0.2.0 on, a copy is offered only full releases, unless you turn on **Get beta updates** on the Updates tab of Settings (from 0.3.0).
 
 - **Check for updates when Hiltwright starts** is on unless you turn it off. With the setting on, Hiltwright asks GitHub for its list of releases a little after it starts, and every few hours while it's open. The check sends nothing about you or your sabers (GitHub sees your internet address, as with any web page). A check that fails by itself says nothing, and being offline isn't an error.
 - **Check now** checks right away, whether the setting is on or off, and says what it found: "You have the latest version", or "Could not check:" and why.

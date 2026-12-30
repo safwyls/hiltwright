@@ -2,8 +2,9 @@
 // not lay out as What / Where / When, and the way into a single slot that holds a whole template of its own.
 
 import { useMemo, useState } from 'react';
-import { CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, cloneNode, defaultFor, kindOf, newNode, numView, numberUnit, paramFor, type Kind, type Node, type NumberUnit } from '@hiltwright/core';
+import { CATALOGUE, EFFECT_VALUES, LOCKUP_VALUES, cloneNode, defaultFor, kindOf, newNode, numView, numberUnit, paramFor, rgbTemplate, type Kind, type Node, type NumberUnit } from '@hiltwright/core';
 import { AngleGauge, NumberBox } from './NumControl';
+import { ColourSwatch, colourSq } from './ColourSwatch';
 import { Icon } from './Icon';
 import { COLOR_ARGS, byColourGroup, choicesFor, describe, friendly, friendlyDefault, friendlyEnum, hexOf, summarise } from './treeWords';
 import { Select } from './Select';
@@ -62,7 +63,7 @@ export function NodeCard({ node, kind, label, hint, index, depth, onChange, onMo
     <>
       {isNumber && <NumberBox value={Number(node.name)} unit={unit} label={label} onChange={(v) => onChange({ name: String(v), args: [] })} />}
       {isInt && <NumberBox value={Number(node.args[0].name)} unit={unit} label={label} onChange={(v) => setArg(0, { name: String(v), args: [] })} />}
-      {hex != null && !isArg && <label className="swatch" style={{ width: 'auto', height: 28, padding: '0 8px', gap: 8 }} title={hint}><span className="sq" style={{ width: 14, height: 14, background: hex, boxShadow: `0 0 8px ${hex}` }} /><span className="mono mute" style={{ fontSize: 11 }}>{hex}</span><input type="color" value={hex} aria-label={label} onChange={(e) => onChange(rgbNode(e.target.value))} /></label>}
+      {hex != null && !isArg && <ColourSwatch led={hex} label={label} style={{ width: 'auto', height: 28, padding: '0 8px', gap: 8 }} title={`${hint ? `${hint}\n` : ''}${rgbTemplate(hex)} in the style code`} onMove={(c) => onChange(rgbNode(c))}>{(shown) => <span className="mono mute" style={{ fontSize: 11 }}>{shown}</span>}</ColourSwatch>}
     </>
   );
 
@@ -108,7 +109,7 @@ export function NodeCard({ node, kind, label, hint, index, depth, onChange, onMo
           <div key={s.i} className="row" style={{ gap: 8, alignItems: 'center' }}>
             <span className="small dim nowrap" style={{ width: 120 }} title={s.doc}>{friendlyParam(s.name)}</span>
             <span className="hint ellip" style={{ flex: 1 }}>Default: {friendlyDefault(s.def)}</span>
-            <button type="button" className="chip" onClick={() => { const c = cloneNode(node); while (c.args.length < s.i) c.args.push(defaultFor(paramFor(entry!, c.args.length)?.kind ?? 'FUNCTION', paramFor(entry!, c.args.length)?.default)); c.args[s.i] = defaultFor(s.kind, s.def); onChange(c); }}>Set</button>
+            <button type="button" className="chip" onClick={() => { const c = cloneNode(node); while (c.args.length < s.i) { const p = paramFor(entry!, c.args.length); c.args.push(defaultFor(p?.kind ?? 'FUNCTION', p?.default, p?.name)); } c.args[s.i] = defaultFor(s.kind, s.def, s.name); onChange(c); }}>Set</button>
           </div>
         );
         const hintText = s.doc || (s.def ? `Default ${friendlyDefault(s.def)}` : undefined);
@@ -143,7 +144,7 @@ export function NodeCard({ node, kind, label, hint, index, depth, onChange, onMo
         <button type="button" className="chip" style={{ padding: '0 4px' }} aria-label={open ? 'Collapse' : 'Expand'} onClick={() => setOpen((o) => !o)}><Icon name={open ? 'down' : 'chev'} /></button>
         <span className="small dim nowrap" style={{ width: 104 }} title={hint}>{label}</span>
         {picker}
-        {isArg && hexOf(node.args[1] ?? { name: '', args: [] }) && <span className="sq" style={{ width: 14, height: 14, background: hexOf(node.args[1]) ?? '#000', boxShadow: `0 0 8px ${hexOf(node.args[1])}` }} />}
+        {isArg && hexOf(node.args[1] ?? { name: '', args: [] }) && <span className="sq" style={colourSq(hexOf(node.args[1]) ?? '#000000')} />}
         {!open && (() => { const words = summarise(node); return <span className="hint ellip" style={{ flex: 1, minWidth: 0 }} title={words}>{words}</span>; })()}
         {onRemove && <button type="button" className="chip" style={{ marginLeft: 'auto' }} aria-label={`Remove ${label}`} onClick={onRemove}><Icon name="x" /></button>}
       </div>

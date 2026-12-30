@@ -231,6 +231,11 @@ describe('what a number means', () => {
     expect(u('StripesX', 'WIDTH', 'FUNCTION')).toBeNull();
     expect(u('Stripes', 'WIDTH', 'INTEGER')).toBeNull();
     expect(u('LockupTrL', 'CONDITION', 'FUNCTION')).toBeNull();
+    expect(u('Saw', 'RPM', 'FUNCTION')).toBe('rpm');
+    expect(u('PulsingL', 'PULSE_MILLIS', 'FUNCTION')).toBe('ms');
+    // Functions, but not a share of anything: how rough the noise is, and flashes a second.
+    expect(u('BrownNoiseFlickerL', 'GRADE', 'FUNCTION')).toBeNull();
+    expect(u('StrobeL', 'STROBE_FREQUENCY', 'FUNCTION')).toBeNull();
     expect(numberUnit('Rgb', 'G', 'INTEGER')).toEqual({ kind: 'channel', min: 0, max: 255 });
   });
 });

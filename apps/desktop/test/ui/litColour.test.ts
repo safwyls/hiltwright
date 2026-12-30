@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // (jsdom, not plain Node: importing bladeRender or demoScene needs a window, as pixi.js and three look for one.)
-// How a blade colour looks lit (litColour, litHex in bladeRender.ts) and how many LEDs a blade holds (ledsFor in
+// How a blade colour looks lit (litColour, litHex in core's bladeColour.ts) and how many LEDs a blade holds (ledsFor in
 // demoScene.ts): small pure helpers behind the Style editor's swatches and the demo room's blade length.
 import { describe, expect, it } from 'vitest';
-import { litColour, litHex } from '../../src/renderer/src/bladeRender';
+import { litColour, litHex } from '@hiltwright/core';
 import { ledsFor } from '../../src/renderer/src/demoScene';
 
 const channels = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];

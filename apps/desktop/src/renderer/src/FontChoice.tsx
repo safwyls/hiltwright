@@ -19,6 +19,8 @@ import type { Board } from './board';
 import { useCardCheck } from './useCardCheck';
 import { voiceNeedText, voiceOnCard, voiceWork } from './voiceChoice';
 import type { Workspace } from './workspace';
+import { itemOf } from './pageParts';
+import { useShowing, type Showing } from './showing';
 
 const api = () => window.hiltwright;
 const cleanErr = (err: unknown) => String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '');
@@ -27,7 +29,7 @@ const NO_FONTS: LibraryFont[] = [];
 const NO_PACKS: PackInfo[] = [];
 const NO_VOICES: VoicePackList = { packs: [], support: null, source: null, credit: null };
 
-export function FontChoice({ ws, board, go }: { ws: Workspace; board: Board; go: (page: 'armory' | 'presets' | 'library' | 'build' | 'card') => void }) {
+export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Board; /** A font the assistant shows here. */ show?: Showing | null; go: (page: 'armory' | 'presets' | 'library' | 'build' | 'card') => void }) {
   const { saber, model, info } = ws;
   // The voice pack, for the Fett263 controls: chosen here, put on the card on Install › Card (voiceChoice.ts).
   const card = useCardCheck(board, saber);
@@ -41,6 +43,7 @@ export function FontChoice({ ws, board, go }: { ws: Workspace; board: Board; go:
   const [note, setNote] = useState<{ tone: 'green' | 'amber' | 'red'; text: string } | null>(null);
   useEffect(() => { if (failed) setNote({ tone: 'red', text: `The font library could not be read: ${failed}` }); }, [failed]);
   const [filter, setFilter] = useState('');
+  useShowing(show, read, () => setFilter(''));
   // Favourites first (Settings): read when the page opens, as it is changed only on Settings.
   const [favFirst] = useState(() => favouritesFirst());
   /** After adding fonts: every page's library list, and the credits (new fonts can bring their makers). */
@@ -115,7 +118,7 @@ export function FontChoice({ ws, board, go }: { ws: Workspace; board: Board; go:
               const users = presetsUsing(model, f);
               const card = onCard(f);
               return (
-                <div key={f} className="li" style={{ gap: 12, minHeight: 56 }}>
+                <div key={f} className="li" data-item={itemOf('font', f)} style={{ gap: 12, minHeight: 56 }}>
                   <span className="n" aria-hidden="true">{i + 1}</span>
                   <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
                     <b className="ellip" style={{ fontWeight: 600 }}>{f}</b>
@@ -176,7 +179,7 @@ export function FontChoice({ ws, board, go }: { ws: Workspace; board: Board; go:
             {read && library.length === 0 && <div className="li hint" style={{ minHeight: 48 }}>Your font library is empty. Add a font package (.zip) or a font folder.</div>}
             {read && library.length > 0 && offered.length === 0 && <div className="li hint" style={{ minHeight: 48 }}>{filter.trim() ? 'No other font matches.' : 'Every font in the library is chosen.'}</div>}
             {offered.map((f) => (
-              <div key={f.folder} className="li" style={{ gap: 10, minHeight: 52 }}>
+              <div key={f.folder} className="li" data-item={itemOf('font', f.folder)} style={{ gap: 10, minHeight: 52 }}>
                 <span className="col grow" style={{ gap: 2, minWidth: 0 }}><span className="row" style={{ gap: 6, minWidth: 0 }}><b className="ellip" style={{ fontWeight: 600 }}>{f.meta.name || f.folder}</b>{f.meta.favourite && <FavouriteMark />}</span><span className="hint ellip">{f.folder}{f.meta.maker ? ` · ${f.meta.maker}` : ''} · {mb(f.bytes)}</span></span>
                 <button type="button" className="btn sm" disabled={busy} onClick={() => add(f.folder)}><span className="b"><span className="i"><Icon name="plus" />Add</span></span></button>
               </div>

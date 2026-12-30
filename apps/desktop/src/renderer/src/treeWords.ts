@@ -1,7 +1,7 @@
 // Plain words for the full style editor: template names, catalogue docs and whole sub-trees, said without C++.
 // Pure, so the tests can pin the wording down.
 
-import { CATALOGUE, parseStyle, type CatEntry, type Kind, type Node } from '@hiltwright/core';
+import { CATALOGUE, parseStyle, swatchHex, templatesMeant, type CatEntry, type Kind, type Node } from '@hiltwright/core';
 
 export const COLOR_ARGS: [string, string][] = [['BASE_COLOR_ARG', 'Base colour'], ['ALT_COLOR_ARG', 'Alt colour'], ['IGNITION_COLOR_ARG', 'Ignition colour'], ['BLAST_COLOR_ARG', 'Blast colour'], ['CLASH_COLOR_ARG', 'Clash colour'], ['LOCKUP_COLOR_ARG', 'Lockup colour'], ['DRAG_COLOR_ARG', 'Drag colour'], ['LB_COLOR_ARG', 'Lightning block colour'], ['STAB_COLOR_ARG', 'Stab colour'], ['SWING_COLOR_ARG', 'Swing colour'], ['EMITTER_COLOR_ARG', 'Emitter colour'], ['PREON_COLOR_ARG', 'Pre-on colour'], ['RETRACTION_COLOR_ARG', 'Retraction colour'], ['POSTOFF_COLOR_ARG', 'Post-off colour'], ['OFF_COLOR_ARG', 'Off colour'], ['ALT_COLOR2_ARG', '2nd alt colour'], ['ALT_COLOR3_ARG', '3rd alt colour']];
 
@@ -74,14 +74,14 @@ export const describe = (e: CatEntry | undefined): string => (e ? PLAIN[e.name] 
 
 // Hex -> a colour name from the catalogue (White, DeepSkyBlue -> Deep sky blue), shortest name first.
 let NAMED: Map<string, string> | null = null;
-/** A plain-language name for a colour: the catalogue's name for it, or its hex. */
+/** A plain-language name for a colour in LED values: the catalogue's name for it, or the colour it looks lit, as its swatch shows it. */
 export function colourName(hex: string): string {
   if (!NAMED) {
     NAMED = new Map();
     const named = Object.values(CATALOGUE).filter((e) => e.kind === 'COLOR' && !e.params.length && /^rgb\(/.test(e.doc) && /[a-z]/.test(e.name)).sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name));
     for (const e of named) { const h = hexOf({ name: e.name, args: [] }); if (h && !NAMED.has(h)) NAMED.set(h, friendly(e.name)); }
   }
-  return NAMED.get(hex.toLowerCase()) ?? hex;
+  return NAMED.get(hex.toLowerCase()) ?? swatchHex(hex);
 }
 
 export const hexOf = (n: Node): string | null => {
@@ -97,7 +97,7 @@ const isNum = (n: Node): boolean => /^-?\d+$/.test(n.name) || (n.name === 'Int' 
 export function summarise(n: Node): string {
   if (/^-?\d+$/.test(n.name)) return n.name;
   if (n.name === 'Int' && n.args.length === 1) return summarise(n.args[0]);
-  if (n.name === 'Rgb' && n.args.length === 3) return hexOf(n)!;
+  if (n.name === 'Rgb' && n.args.length === 3) return swatchHex(hexOf(n)!);
   if (/^(SaberBase::)?(EFFECT_|LOCKUP_)/.test(n.name)) return friendlyEnum(n.name);
   if (n.name === 'RgbArg' && n.args.length) { const label = COLOR_ARGS.find(([a]) => a === n.args[0].name)?.[1] ?? friendly(n.args[0].name); return n.args[1] ? `${label} (${summarise(n.args[1])})` : label; }
   const name = friendly(n.name);
@@ -165,13 +165,18 @@ export function layerGroup(name: string): (typeof LAYER_GROUPS)[number] {
 
 /**
  * What the add-a-layer picker lists. With no search: layer templates in labelled groups, without the helpers. A search
- * looks through every colour template. Either way a plain template is dropped when its ...L layer twin exists.
+ * looks through every colour template, those whose everyday words fit (core's lookup.ts) before those that only have the
+ * letters somewhere. Either way a plain template is dropped when its ...L layer twin exists.
  */
 export function layerPickList(query: string): { group: string; entries: CatEntry[] }[] {
   const q = query.trim().toLowerCase();
   const colours = choicesFor('COLOR', '').filter((e) => !(CATALOGUE[e.name + 'L']?.kind === 'COLOR' && !CATALOGUE[e.name + 'L'].internal));
   const byName = (a: CatEntry, b: CatEntry) => friendly(a.name).localeCompare(friendly(b.name));
-  if (q) return [{ group: '', entries: colours.filter((e) => e.name.toLowerCase().includes(q) || friendly(e.name).toLowerCase().includes(q) || e.doc.toLowerCase().includes(q)).sort(byName) }];
+  if (q) {
+    const meant = templatesMeant(q).flatMap((n) => colours.find((e) => e.name === n) ?? []);
+    const has = colours.filter((e) => !meant.includes(e) && (e.name.toLowerCase().includes(q) || friendly(e.name).toLowerCase().includes(q) || e.doc.toLowerCase().includes(q)));
+    return [{ group: '', entries: [...meant, ...has.sort(byName)] }];
+  }
   const layers = colours.filter((e) => (/L$/.test(e.name) || /LAYER/i.test(e.doc)) && !HIDDEN_LAYERS.has(e.name));
   return LAYER_GROUPS.map((group) => ({ group, entries: layers.filter((e) => layerGroup(e.name) === group).sort(byName) })).filter((g) => g.entries.length);
 }

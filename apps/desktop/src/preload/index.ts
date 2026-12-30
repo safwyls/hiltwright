@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { HiltwrightApi, JobEvent } from '../shared/api';
 import type { UpdateState } from '../shared/updates';
+import type { AssistantEvent } from '../shared/assistant';
 
 /** The package's version, set at build time (electron.vite.config.ts). */
 declare const __APP_VERSION__: string;
@@ -80,6 +81,7 @@ const api: HiltwrightApi = {
     detail: (folder) => ipcRenderer.invoke('fontlib:detail', folder),
     setMeta: (folder, patch) => ipcRenderer.invoke('fontlib:setMeta', folder, patch),
     remove: (folder) => ipcRenderer.invoke('fontlib:remove', folder),
+    measures: () => ipcRenderer.invoke('fontlib:measures'),
     readSound: (folder, path) => ipcRenderer.invoke('fontlib:readSound', folder, path),
     readFont: (folder) => ipcRenderer.invoke('fontlib:readFont', folder),
     copyToCard: (folder, root, replace, volumeId) => ipcRenderer.invoke('fontlib:copyToCard', folder, root, replace, volumeId),
@@ -189,6 +191,25 @@ const api: HiltwrightApi = {
       const listener = (_e: Electron.IpcRendererEvent, s: UpdateState) => cb(s);
       ipcRenderer.on('updates:changed', listener);
       return () => { ipcRenderer.removeListener('updates:changed', listener); };
+    },
+  },
+  ai: {
+    status: () => ipcRenderer.invoke('ai:status'),
+    signIn: (other) => ipcRenderer.invoke('ai:signIn', other),
+    cancelSignIn: () => ipcRenderer.invoke('ai:cancelSignIn'),
+    signOut: () => ipcRenderer.invoke('ai:signOut'),
+    welcomed: () => ipcRenderer.invoke('ai:welcomed'),
+    models: () => ipcRenderer.invoke('ai:models'),
+    setModel: (id) => ipcRenderer.invoke('ai:setModel', id),
+    send: (request) => ipcRenderer.invoke('ai:send', request),
+    toolResult: (id, result) => ipcRenderer.invoke('ai:toolResult', id, result),
+    stop: () => ipcRenderer.invoke('ai:stop'),
+    reset: () => ipcRenderer.invoke('ai:reset'),
+    openUsage: () => ipcRenderer.invoke('ai:openUsage'),
+    onEvent: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent, event: AssistantEvent) => cb(event);
+      ipcRenderer.on('ai:event', listener);
+      return () => { ipcRenderer.removeListener('ai:event', listener); };
     },
   },
 };

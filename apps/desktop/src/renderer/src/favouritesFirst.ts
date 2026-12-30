@@ -1,4 +1,4 @@
-// Favourites first: a setting (Settings › Font pickers) that puts the fonts the owner has hearted in the Font library
+// Favourites first: a setting (Settings › Fonts) that puts the fonts the owner has hearted in the Font library
 // at the top wherever a font is chosen: the Presets font picker, the library list on Install › Fonts, and the demo
 // room's font list. Kept in localStorage with the page's other small settings, so the guided tour puts it back as it
 // was. Off unless the owner turns it on, so a list keeps the order it had before.

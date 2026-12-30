@@ -143,7 +143,7 @@ export function numberUnit(template: string, param: string, kind: Kind): NumberU
   if (/PERCENT/i.test(param)) return { kind: 'percent', min: 0, max: 100 };
   if (/rpm/i.test(param)) return { kind: 'rpm', min: 0 };
   if (/^(N|I|INCREMENT|bits)$/.test(param)) return { kind: 'count', min: 0 };
-  if (/^(CONDITION|SPEED|PULSE|RESET_PULSE|WAVNUM|SELECTION|ALLOW_DISABLE)$/i.test(param)) return null;
+  if (/^(CONDITION|SPEED|PULSE|RESET_PULSE|WAVNUM|SELECTION|ALLOW_DISABLE|GRADE|STROBE_FREQUENCY)$/i.test(param)) return null;
   if (kind === 'FUNCTION' || /^POSITION$/.test(param)) return { kind: 'fraction' };
   return null;
 }
@@ -400,7 +400,7 @@ export function pairEnds(n: Node, p: Pair): { from: number; to: number } {
 export function setParam(n: Node, i: number, v: Node): Node {
   const e = CATALOGUE[n.name];
   const c = cloneNode(n);
-  while (c.args.length < i) { const p = e && paramFor(e, c.args.length); c.args.push(defaultFor(p?.kind ?? 'FUNCTION', p?.default)); }
+  while (c.args.length < i) { const p = e && paramFor(e, c.args.length); c.args.push(defaultFor(p?.kind ?? 'FUNCTION', p?.default, p?.name)); }
   c.args[i] = v;
   return c;
 }
@@ -612,11 +612,8 @@ export function newLayer(name: string): Node {
 }
 
 
-/** Layers to start from in the add-a-layer picker, each one a composed card. */
+/** Layers for any effect the owner picks, which no part of ours can be (styleParts.ts), each one a composed card. */
 export const RECIPES: { name: string; description: string; code: string }[] = [
-  { name: 'Lockup spot', description: 'A spot while you hold a lockup, running to the lower end and growing with swing.', code: 'LockupTrL<AlphaL<White,Bump<Scale<BladeAngle<>,Int<26000>,Int<6000>>,Scale<SwingSpeed<100>,Int<9000>,Int<14000>>>>,TrInstant,TrFade<100>,SaberBase::LOCKUP_NORMAL>' },
   { name: 'Flash on an effect', description: 'The whole blade flashes a colour and fades back, on any effect you pick.', code: 'TransitionEffectL<TrConcat<TrInstant,White,TrFade<300>>,EFFECT_FORCE>' },
   { name: 'Spot on an effect', description: 'A spot that lights on an effect and fades out.', code: 'TransitionEffectL<TrConcat<TrInstant,AlphaL<White,Bump<Int<16384>,Int<8000>>>,TrFade<300>>,EFFECT_CLASH>' },
-  { name: 'Glowing tip', description: 'A colour at the tip, always on.', code: 'AlphaL<Orange,SmoothStep<Int<29000>,Int<2000>>>' },
-  { name: 'Swing glow', description: 'The blade shifts toward a colour the faster you swing.', code: 'AlphaL<White,Scale<SwingSpeed<400>,Int<0>,Int<20000>>>' },
 ];

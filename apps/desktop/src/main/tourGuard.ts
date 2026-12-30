@@ -10,7 +10,7 @@ export const TOUR_ALLOWED: ReadonlySet<string> = new Set([
   'library:list', 'banks:list', 'looks:list', 'snapshots:list', 'snapshots:read',
   'usb:proffieSerials', 'usb:proffieBoards', 'usb:portHolders',
   'sd:locate', 'sd:mounted', 'sd:listFonts', 'sd:hasFolder', 'sd:readFont', 'sd:listTracks', 'sd:voicePack', 'voicePack:list', 'voicePack:openLink', 'sd:configFiles', 'config:pick',
-  'fontlib:status', 'fontlib:list', 'fontlib:detail', 'fontlib:readSound', 'fontlib:readFont', 'fontlib:open',
+  'fontlib:status', 'fontlib:list', 'fontlib:detail', 'fontlib:measures', 'fontlib:readSound', 'fontlib:readFont', 'fontlib:open',
   'contributors:list', 'contributors:open',
   'hilts:list', 'hilts:model', 'hilts:packFits', 'hilts:room',
   'packs:list', 'packs:dir', 'packs:mesh', 'packs:font',
@@ -20,6 +20,9 @@ export const TOUR_ALLOWED: ReadonlySet<string> = new Set([
   'tour:set',
   // The update state only: what the page shows. A check during the tour is answered with it, and nothing is asked of GitHub.
   'updates:state', 'updates:beta',
+  // The assistant: whether the owner is signed in, their usage page in the browser, and ending what is under way.
+  // Ending a message or a sign-in saves nothing and sends nothing.
+  'ai:status', 'ai:openUsage', 'ai:stop', 'ai:reset', 'ai:cancelSignIn',
 ]);
 
 /** Requests that write, copy, build, flash or change a setting. Refused during the tour. Listed so tests can check every request is placed. */
@@ -47,6 +50,8 @@ export const TOUR_BLOCKED: ReadonlySet<string> = new Set([
   'updates:setBeta',
   // The theme is a saved setting.
   'theme:set',
+  // The assistant talks to OpenAI, and a sign-in and a chosen model are saved.
+  'ai:signIn', 'ai:signOut', 'ai:welcomed', 'ai:models', 'ai:setModel', 'ai:send', 'ai:toolResult',
 ]);
 
 /** Whether the tour is running, as the page last said. Main starts with it off; the page turns it off again when it loads. */

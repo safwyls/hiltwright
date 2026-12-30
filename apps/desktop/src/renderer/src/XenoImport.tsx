@@ -7,6 +7,7 @@ import type { CardInfo, XenoFontInfo } from '../../shared/api';
 import { NO_XENO_FONTS } from '../../shared/importWords';
 import type { Board } from './board';
 import { Icon } from './Icon';
+import { colourSq } from './ColourSwatch';
 import { duringWork } from './work';
 
 const api = () => window.hiltwright;
@@ -86,7 +87,7 @@ export function XenoImport({ card, board, onChanged }: { card: CardInfo | null; 
                 return (
                   <label key={f.path} className="li" style={{ minHeight: 40, gap: 10, cursor: 'pointer' }}>
                     <input type="checkbox" checked={on} disabled={busy || st === 'copied'} onChange={() => setChosen((c) => { const n = new Set(c); if (on) n.delete(f.path); else n.add(f.path); return n; })} aria-label={`Import ${f.name}`} />
-                    <span style={{ width: 14, height: 14, flex: 'none', background: f.hex, boxShadow: `0 0 8px ${f.hex}` }} />
+                    <span style={{ flex: 'none', ...colourSq(f.hex) }} />
                     <span className="col grow" style={{ gap: 0, minWidth: 0 }}><span className="small ellip">{f.name}</span><span className="hint mono ellip" style={{ fontSize: 11 }}>slot {f.slot} → {f.folder} · {f.sounds} sounds{f.tracks ? ` · ${f.tracks} track${f.tracks === 1 ? '' : 's'}` : ''} · {mb(f.bytes)}{f.effect ? ` · ${f.effect}` : ''}</span></span>
                     {st === 'copied' && <span className="chip ok"><Icon name="check" />On the card</span>}
                     {st === 'exists' && <span className="chip warn">Already there</span>}

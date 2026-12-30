@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // The style editor (StyleEditor): opening a new or saved style, editing the Simple block stack, undo and redo, which
-// half is saved and how, the check on a Full style with problems, pasting a style in, the code and colour notes,
+// half is saved and how, the check on a Full style with problems, pasting a style in, the code and the colours,
 // drafts kept against a crash, and asking before leaving with unsaved work. The preview is a stand-in.
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   BASES, EFFECTS, aliasFor, analyzeStyleCode, checkStyle, defaultStyle, defaultTree, newBlock, parseStyle, printStyle, sharedSettings,
-  styleToCpp, styleToLook, treeFromCpp, treeToLook, type LookDef, type StyleDoc,
+  styleToCpp, styleToLook, swatchHex, swatchToLed, treeFromCpp, treeToLook, type LookDef, type StyleDoc,
 } from '@hiltwright/core';
-import { litHex } from '../../src/renderer/src/bladeRender';
 import { DRAFT_DELAY_MS, STYLE_DRAFT_KEY, type StyleDraft } from '../../src/renderer/src/styleDraftModel';
 import { deferred, fakeLooksApi, installDomStubs, remoteError, type FakeLooksApi } from './L1.fakes';
 
@@ -42,12 +42,12 @@ afterEach(() => {
 type Props = Partial<Parameters<typeof StyleEditor>[0]>;
 /** `timers: 'exact'`: fake timers that move only when a test moves them, for checks a few ms either side of a delay
  *  (with `true` they also follow the clock, and a busy machine fires them early). */
-function open(p: Props = {}, o: { timers?: boolean | 'exact' } = {}) {
+function open(p: Props = {}, o: { timers?: boolean | 'exact'; /** As the app runs it (main.tsx). */ strict?: boolean } = {}) {
   if (o.timers) vi.useFakeTimers(o.timers === 'exact' ? {} : { shouldAdvanceTime: true });
   const props = { editing: null as LookDef | null, onSaved: vi.fn(), onDemo: vi.fn(), ...p };
   const user = userEvent.setup({ delay: null, ...(o.timers ? { advanceTimers: vi.advanceTimersByTime } : {}) });
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: clip.writeText }, configurable: true });
-  const utils = render(<StyleEditor {...(props as Parameters<typeof StyleEditor>[0])} />);
+  const utils = render(<StyleEditor {...(props as Parameters<typeof StyleEditor>[0])} />, o.strict ? { wrapper: StrictMode } : {});
   return { props, user, ...utils };
 }
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -197,6 +197,17 @@ describe('editing the Simple stack', () => {
     await user.click(saveBtn());
     await waitFor(() => expect(api.looks.add).toHaveBeenCalledTimes(1));
     expect((lastAdded().style as StyleDoc).base).toEqual(newBlock(pulse));
+  });
+
+  it('keeps a saved older Unstable as it was, and offers the new one in its place', async () => {
+    const older = { ...defaultStyle('Ember'), base: newBlock(BASES.find((b) => b.kind === 'unstable')!) };
+    const { user } = open({ editing: styleToLook(older, 'look_ember_1') });
+    const blade = screen.getByRole('combobox', { name: 'Blade' });
+    expect(said(blade.parentElement!)).toContain('Unstable (older)');
+    await choose(user, 'Blade', 'Unstable');
+    expect(screen.getByRole('slider', { name: 'Crack depth' })).toBeTruthy();
+    await user.click(screen.getByRole('combobox', { name: 'Blade' }));
+    expect(within(screen.getByRole('listbox')).queryByRole('option', { name: 'Unstable (older)' })).toBeNull();
   });
 
   it('says when two effects share one live setting, and stops once one is removed', async () => {
@@ -561,7 +572,7 @@ describe('pasting a style in', () => {
 
 // ---------------- code and notes ----------------
 
-describe('the code and the colour note', () => {
+describe('the code and the colours', () => {
   it('shows the C++ and copies it in Simple', async () => {
     const { user } = open();
     await user.click(btn('Show the code'));
@@ -584,22 +595,32 @@ describe('the code and the colour note', () => {
     expect(clip.writeText).toHaveBeenLastCalledWith(printStyle(defaultTree().tree));
   });
 
-  it('opens and closes the note on lit colours', async () => {
+  const colours = (name: string) => screen.getAllByLabelText<HTMLInputElement>(name, { selector: 'input[type=color]' });
+
+  it('shows each colour as it looks lit, and writes the LED values that look like the one picked', async () => {
     const { user } = open();
-    await user.click(btn('Why the blade looks different from the colour swatches'));
-    expect(said()).toContain('A lit LED is brighter and paler');
-    await user.click(btn('Hide the note on colours'));
-    expect(said()).not.toContain('A lit LED is brighter and paler');
+    const stab = defaultStyle().effects.at(-1)!; expect(stab.kind).toBe('stab');
+    // The top card is the last effect, the stab.
+    const input = colours('Colour')[0];
+    expect(input.value).toBe(swatchHex(String(stab.params.color)));
+    fireEvent.change(input, { target: { value: '#ff7800' } });
+    expect(colours('Colour')[0].value).toBe('#ff7800');
+    await user.click(saveBtn());
+    await waitFor(() => expect(api.looks.add).toHaveBeenCalledTimes(1));
+    expect((lastAdded().style as StyleDoc).effects.at(-1)!.params.color).toBe(swatchToLed('#ff7800'));
+    expect(lastAdded().define).toContain('RgbArg<STAB_COLOR_ARG, Rgb<255,48,0>>');
+    expect(screen.queryByText('On the blade', { selector: 'span' })).toBeNull();
   });
 
-  it('gives each Simple colour an "On the blade" chip, the blade colour as litHex', async () => {
-    open();
-    const base = defaultStyle().base.params.base as string;
-    await waitFor(() => expect(screen.getAllByLabelText(/: on the blade #[0-9a-f]{6}/i).length).toBeGreaterThan(0), { timeout: 2000 });
-    const chips = screen.getAllByLabelText(/: on the blade #[0-9a-f]{6}/i).map((c) => c.getAttribute('aria-label') ?? '');
-    const colourKnobs = defaultStyle().effects.reduce((n, b) => n + EFFECTS.find((e) => e.kind === b.kind)!.knobs.filter((k) => k.kind === 'color').length, 1);
-    expect(chips).toHaveLength(colourKnobs);
-    expect(chips.some((c) => c.startsWith(`Colour: on the blade ${litHex(base)}`))).toBe(true);
+  it('opens an older style with the whole of its colours, and leaves the saved one alone until it is saved', async () => {
+    const was = defaultStyle('Ember'); was.effects.forEach((b) => { if ('glow' in b.params) { delete b.params.glow; b.params.reach = 2; } });
+    const { user } = open({ editing: simpleLook({ style: was }) });
+    expect(screen.getAllByLabelText('Reach', { selector: 'input' }).map((i) => (i as HTMLInputElement).value)).toEqual(['12', '5']);
+    expect(btn('Undo').disabled).toBe(true); expect(was.effects.at(-1)!.params).toEqual({ color: '#ff7800', reach: 2 });
+    put(nameBox(), 'Ember Two');
+    await user.click(saveBtn());
+    await waitFor(() => expect(api.looks.update).toHaveBeenCalledTimes(1));
+    expect((lastUpdated()[1].style as StyleDoc).effects.at(-1)!.params).toEqual({ color: '#ff7800', glow: 12 });
   });
 });
 
@@ -697,10 +718,10 @@ describe('a restored draft', () => {
 const leaveDialog = () => screen.queryByRole('alertdialog', { name: 'Save your style first?' }) ?? screen.queryByRole('dialog', { name: 'Save your style first?' });
 
 describe('leaving', () => {
-  function guarded(p: Props = {}) {
+  function guarded(p: Props = {}, o: Parameters<typeof open>[1] = {}) {
     let guard: ((proceed: () => void) => void) | null = null;
     const onLeaveGuard = vi.fn((g: ((proceed: () => void) => void) | null) => { guard = g; });
-    const r = open({ ...p, onLeaveGuard });
+    const r = open({ ...p, onLeaveGuard }, o);
     return { ...r, onLeaveGuard, leave: (proceed: () => void) => act(() => { guard!(proceed); }), get guard() { return guard; } };
   }
 
@@ -717,6 +738,56 @@ describe('leaving', () => {
     g.leave(proceed);
     expect(proceed).toHaveBeenCalledTimes(1);
     expect(leaveDialog()).toBeNull();
+  });
+
+  describe('without a question when there is nothing to lose', () => {
+    const asks = (g: ReturnType<typeof guarded>) => { const proceed = vi.fn(); g.leave(proceed); return !proceed.mock.calls.length; };
+
+    it.each([['a new style', null], ['a saved Simple style', simpleLook()], ['a saved Full style', fullLook()]])('%s left alone, as the app runs it', async (_what, editing) => {
+      const g = guarded({ editing }, { strict: true, timers: true });
+      await wait(DRAFT_DELAY_MS * 3);
+      expect(api.drafts.put).not.toHaveBeenCalled();
+      expect(said()).not.toContain('are not kept');
+      expect(asks(g)).toBe(false);
+      put(nameBox(), 'Ember Two');
+      expect(asks(g)).toBe(true);
+    });
+
+    it('a change that was put back, in either editor', async () => {
+      const g = guarded({ editing: fullLook() });
+      put(nameBox(), 'Ember Two'); expect(status()).toBe('Unsaved changes'); expect(asks(g)).toBe(true);
+      await g.user.click(btn('Stay'));
+      put(nameBox(), 'Ember'); expect(status()).toBe('Saved'); expect(asks(g)).toBe(false);
+      const handle = () => screen.getAllByTitle(/Drag to move it/)[0];
+      fireEvent.keyDown(handle(), { key: 'ArrowDown', altKey: true }); expect(status()).toBe('Unsaved changes');
+      fireEvent.keyDown(screen.getAllByTitle(/Drag to move it/)[1], { key: 'ArrowUp', altKey: true }); expect(status()).toBe('Saved');
+      expect(asks(g)).toBe(false);
+      g.unmount();
+      const s = guarded();
+      const top = stack()[0];
+      await s.user.click(btn(`Remove ${top}`)); expect(asks(s)).toBe(true); await s.user.click(btn('Stay'));
+      await addEffect(s.user, top); expect(stack()).toEqual(DEFAULT_TOP_FIRST);
+      expect(asks(s)).toBe(false);
+    });
+
+    it.each([['a new style', null], ['a saved one', simpleLook()]])('%s that was only opened in the full editor', async (_what, editing) => {
+      const g = guarded({ editing });
+      await g.user.click(btn('open this style in the full editor'));
+      expect(tab('Full').getAttribute('aria-selected')).toBe('true');
+      expect(asks(g)).toBe(false);
+      put(nameBox(), 'Ember Two');
+      expect(asks(g)).toBe(true);
+    });
+
+    it('but asks about a style that was changed first and then opened in the full editor, and saves what is showing', async () => {
+      const g = guarded();
+      await g.user.click(btn(`Remove ${stack()[0]}`));
+      await g.user.click(btn('open this style in the full editor'));
+      expect(asks(g)).toBe(true);
+      await g.user.click(btn('Save and leave'));
+      await waitFor(() => expect(api.looks.add).toHaveBeenCalledTimes(1));
+      expect((lastAdded().style as { version: number }).version).toBe(2);
+    });
   });
 
   it('lets a saved style with no changes go at once', () => {

@@ -15,11 +15,14 @@ import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colo
 import { BladePreview, canSimulate } from './BladePreview';
 import { LookPreviewNote } from './PreviewNote';
 import { SaberControls } from './Controls';
+import { ColourSwatch } from './ColourSwatch';
 import type { Board } from './board';
 import { Icon } from './Icon';
 import { LoadingSpace } from './Loader';
 import { ROLE_META } from './hardwareModel';
 import type { Workspace } from './workspace';
+import { itemOf } from './pageParts';
+import { useShowing, type Showing } from './showing';
 import type { LibraryFont, SnapshotMeta } from '../../shared/api';
 import { FontPicker } from './FontPicker';
 import { TrackPicker } from './TrackPicker';
@@ -37,7 +40,7 @@ const clean = (name: string) => name.replace(/\s*\n\s*/g, ' ');
 
 type PresetsGo = (page: 'looks' | 'build' | 'wiring' | 'armory' | 'fonts' | 'library' | 'presets' | 'live-presets' | 'live-card') => void;
 
-export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; go: PresetsGo; mode: 'install' | 'live' }) {
+export function Presets({ ws, board, go, mode, show }: { ws: Workspace; board: Board; go: PresetsGo; mode: 'install' | 'live'; /** A preset the assistant shows here. */ show?: Showing | null }) {
   const { saber, info, live } = ws;
   const inLive = mode === 'live';
   // A list for the next install is waiting (staged): Install shows and edits it; Live leaves it alone.
@@ -91,6 +94,8 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
   // Live: the row the saber has selected is the one being edited.
   useEffect(() => { if (isLive && info?.currentPreset != null) setIx(info.currentPreset); }, [isLive, info?.currentPreset]);
   useEffect(() => { setConfirmDelete(false); }, [ix, saber?.id]);
+  // In Live, choosing a row switches the saber to that preset, so there the assistant only rings it.
+  useShowing(show, !!model, ({ id }) => { if (!isLive) setIx(Number(id)); });
 
   // Styles the saber's plan still carries after they were removed from the style library: they stay on this saber and
   // stay choosable here, or a preset using one would read as "Saber's default" while the plan installs the style (hote2, 2026-11-18).
@@ -348,7 +353,7 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
           <div className="list" role="listbox" aria-label="Presets" style={{ overflow: 'auto' }}>
             {presets.length === 0 && <div className="li hint" style={{ minHeight: 44 }}>No presets yet. Add one, or load a set.</div>}
             {presets.map((p, i) => (
-              <button key={i} type="button" role="option" aria-selected={i === curIx} className={`li click ${i === curIx ? 'on' : ''}`} disabled={busy} onClick={() => select(i)}>
+              <button key={i} type="button" role="option" data-item={itemOf('preset', i)} aria-selected={i === curIx} className={`li click ${i === curIx ? 'on' : ''}`} disabled={busy} onClick={() => select(i)}>
                 <span className="n">{i + 1}</span>
                 <span className="col grow" style={{ gap: 0 }}><span className="ellip" style={{ fontWeight: 600, fontSize: 13.5 }}>{clean(p.name) || 'Unnamed'}</span><span className="hint ellip">{splitFont(p.font).folder || 'no font'}</span></span>
               </button>
@@ -459,11 +464,10 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
                             const word = args.get(n);
                             const shown = pending[key] ?? (word ? colorWordToHex(word) : null) ?? shownLook.defaults?.[n] ?? (n === 1 ? shownLook.preview : '#ffffff');
                             return (
-                              <label key={n} className={`swatch ${word || pending[key] ? '' : 'linked'}`} style={{ width: 'auto', height: 28, padding: '0 8px', gap: 6 }} title={`${argInfo(n).name}${word ? '' : ' (the look’s own)'}`}>
-                                <span className="sq" style={{ width: 12, height: 12, background: shown, boxShadow: `0 0 8px ${shown}` }} />
+                              <ColourSwatch key={n} led={shown} size={12} disabled={busy} label={`${argInfo(n).name} for blade ${k + 1}`} className={word || pending[key] ? '' : 'linked'} style={{ width: 'auto', height: 28, padding: '0 8px', gap: 6 }} title={`${argInfo(n).name}${word ? '' : ' (the look’s own)'}`}
+                                onMove={(hex) => colourMoved(key, hex)} onChosen={(hex) => colourChosen(key, k + 1, shownLook, args, n, hex)} onLeave={(hex) => colourLeft(key, k + 1, shownLook, args, n, hex)}>
                                 <span className="small nowrap">{argInfo(n).name.replace(/ colour$/i, '')}</span>
-                                <ColourInput value={shown} disabled={busy} label={`${argInfo(n).name} for blade ${k + 1}`} onMove={(hex) => colourMoved(key, hex)} onChosen={(hex) => colourChosen(key, k + 1, shownLook, args, n, hex)} onLeave={(hex) => colourLeft(key, k + 1, shownLook, args, n, hex)} />
-                              </label>
+                              </ColourSwatch>
                             );
                           })}
                           {parseStyleArgs(ownArgs).size > 0 && (isLive || !!cur.lookArgs?.[k]) && <button type="button" className="holo small" disabled={busy} onClick={() => void setLook(k + 1, shownLook, null)}>{builtIn ? 'Colours from the last build' : "Style's own colours"}</button>}
@@ -544,25 +548,6 @@ export function Presets({ ws, board, go, mode }: { ws: Workspace; board: Board; 
       </div>
     </>
   );
-}
-
-/**
- * A colour swatch. `onMove` follows the picker while it is dragged (React's onChange runs on every input event);
- * `onChosen` runs when the picker is let go of (the input's own change event, which React does not pass on separately);
- * `onLeave` runs when the swatch loses focus.
- */
-function ColourInput({ value, disabled, label, onMove, onChosen, onLeave }: { value: string; disabled?: boolean; label: string; onMove: (hex: string) => void; onChosen: (hex: string) => void; onLeave: (hex: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const chosen = useRef(onChosen);
-  chosen.current = onChosen;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const h = () => chosen.current(el.value);
-    el.addEventListener('change', h);
-    return () => el.removeEventListener('change', h);
-  }, []);
-  return <input ref={ref} type="color" value={value} disabled={disabled} aria-label={label} onChange={(e) => onMove(e.target.value)} onBlur={(e) => onLeave(e.target.value)} />;
 }
 
 /**

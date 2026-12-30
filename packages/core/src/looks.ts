@@ -54,6 +54,8 @@ export interface LookDef {
   by: string;
   /** Set when the owner changed someone else's style in the style editor ("you"): shown as "edited by". */
   editedBy?: string;
+  /** Set when an AI assistant wrote or changed the style ("ChatGPT"): the credit says so. */
+  madeWith?: string;
   /** The `StylePtr<...>()` expression (or any expression yielding a StyleFactory*) placed in the preset slot. */
   code: string;
   /** Copyright / library header kept verbatim above the style, as the library's licence asks. */
@@ -102,12 +104,13 @@ export function pastedAuthor(typed: string, markedUnknown: boolean): string | nu
   return t ? t : null;
 }
 
-/** A style's credit in the owner's words: "Fett263", "Fett263, edited by you", "Yours", "Unknown author". */
-export function creditWords(look: Pick<LookDef, 'by' | 'editedBy'>): string {
+/** A style's credit in the owner's words: "Fett263", "Fett263, edited by you", "Yours, made with ChatGPT", "Unknown author". */
+export function creditWords(look: Pick<LookDef, 'by' | 'editedBy' | 'madeWith'>): string {
   const c = creditOf(look.by);
-  if (c.kind === 'own') return 'Yours';
-  if (c.kind === 'unknown') return look.editedBy ? 'Unknown author, edited by you' : 'Unknown author';
-  return look.editedBy ? `${c.name}, edited by you` : c.name;
+  if (c.kind === 'own') return look.madeWith ? `Yours, made with ${look.madeWith}` : 'Yours';
+  const name = c.kind === 'unknown' ? 'Unknown author' : c.name;
+  if (look.editedBy) return `${name}, edited by you${look.madeWith ? ` with ${look.madeWith}` : ''}`;
+  return look.madeWith ? `${name}, made with ${look.madeWith}` : name;
 }
 
 /** Where a style opened in the editor came from, so saving keeps its credit and header. */
