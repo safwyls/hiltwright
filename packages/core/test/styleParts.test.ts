@@ -59,20 +59,19 @@ describe('every part', () => {
     for (const g of Object.keys(PART_GROUPS)) expect(STYLE_PARTS.filter((p) => p.group === g).length, g).toBeGreaterThan(3);
   });
 
-  it('is sound code that the preview runs in full, on any length of blade, at both ends of every dial', () => {
-    for (const p of STYLE_PARTS) {
-      const least = Object.fromEntries(p.dials.map((d) => [d, DIAL_RANGE[d][0]])); const most = Object.fromEntries(p.dials.map((d) => [d, DIAL_RANGE[d][1]]));
-      for (const pick of [{}, least, most]) {
-        const tree = alone(p, pick);
-        expect(checkStyle(tree).map((x) => x.text), `${p.id} ${JSON.stringify(pick)}`).toEqual([]);
-        const { report } = evaluateStyle(tree);
-        expect(report.unsupported, p.id).toEqual([]);
-        expect(report.approximate.filter((a) => a !== 'SoundLevel' && !(offPart(p) && a === 'WavLen')), p.id).toEqual([]);
-        const run = draw(tree, sceneOf(p), pick === most ? 144 : 20);
-        expect(run.dark, p.id).toBe(false); expect(run.stoppedAt, p.id).toBeNull();
-      }
+  // A test for each part: as one test, they took 37 s together on a slow GitHub runner (pause.ts says why that matters).
+  it.each(STYLE_PARTS)('is sound code that the preview runs in full, on any length of blade, at both ends of every dial: $id', (p) => {
+    const least = Object.fromEntries(p.dials.map((d) => [d, DIAL_RANGE[d][0]])); const most = Object.fromEntries(p.dials.map((d) => [d, DIAL_RANGE[d][1]]));
+    for (const pick of [{}, least, most]) {
+      const tree = alone(p, pick);
+      expect(checkStyle(tree).map((x) => x.text), JSON.stringify(pick)).toEqual([]);
+      const { report } = evaluateStyle(tree);
+      expect(report.unsupported).toEqual([]);
+      expect(report.approximate.filter((a) => a !== 'SoundLevel' && !(offPart(p) && a === 'WavLen'))).toEqual([]);
+      const run = draw(tree, sceneOf(p), pick === most ? 144 : 20);
+      expect(run.dark).toBe(false); expect(run.stoppedAt).toBeNull();
     }
-  }, 60_000);
+  });
 
   it('shows, at the moment its group is for', () => {
     // These two are the plain blade it is compared with, or as good as.
