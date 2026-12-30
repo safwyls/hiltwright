@@ -567,6 +567,14 @@ const OLD = '.hiltwright-old-';
 const GONE = '.hiltwright-gone-';
 const mbText = (b: number) => `${Math.max(1, Math.round(b / 1e6))} MB`;
 
+/** Every file copied without an error, yet some are not on the card whole. */
+class ShortCopy extends Error {}
+
+/** System clutter that is no part of a font, in the library or on a card: hidden files, macOS resource forks, Windows thumbnails. */
+export function isJunk(rel: string): boolean {
+  return rel.split(/[\\/]+/).some((p) => p.startsWith('.') || p === '__MACOSX' || /^(thumbs\.db|desktop\.ini)$/i.test(p));
+}
+
 /** Every file under `dir`, with its size, relative to `dir`. */
 export async function filesUnder(dir: string): Promise<{ rel: string; size: number }[]> {
   const out: { rel: string; size: number }[] = [];
@@ -622,7 +630,7 @@ export async function copyFont(src: string, root: string, options: CopyOptions |
   noteCardWritten(root);
   const dst = join(root, name);
   if (!o.replace && await exists(dst)) throw new Error(`${name} is already on the card`);
-  const files = await filesUnder(src);
+  const files = (await filesUnder(src)).filter((f) => !isJunk(f.rel));
   const bytes = files.reduce((a, f) => a + f.size, 0);
   const free = o.freeBytes !== undefined ? o.freeBytes : await cardFree(root);
   if (free != null && bytes + Math.max(1e6, bytes * 0.02) > free) throw new Error(`${name} needs ${mbText(bytes)} and the card has ${mbText(free)} free.`);
@@ -647,9 +655,11 @@ export async function copyFont(src: string, root: string, options: CopyOptions |
       await copyOne(join(src, f.rel), to);
       o.onProgress?.(++done, files.length);
     }
-    // Every file the font has must be in the copy before it takes the font's name (issue #6).
-    const landed = (await filesUnder(tmp)).length;
-    if (landed !== files.length) throw Object.assign(new Error(`only ${landed} of ${files.length} files arrived`), { code: 'INCOMPLETE' });
+    // Every file the font has must be in the copy, whole, before it takes the font's name (issue #6). Each is looked up
+    // by name, never counted: on a FAT or exFAT card macOS puts a hidden ._ file of its own beside every file written.
+    const there = await inBatches(files, 24, async (f) => (await stat(join(tmp, f.rel)).catch(() => null))?.size === f.size);
+    const short = files.filter((_f, i) => !there[i]);
+    if (short.length) throw new ShortCopy(`${short.length} of its ${files.length} files did not reach the card whole (${short[0].rel.replace(/\\/g, '/')}${short.length > 1 ? ' was the first' : ''})`);
   } catch (err) {
     await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
     // In plain words, with the system's own code kept for the log (card-safety 4.1: a card pulled mid-copy read
@@ -663,6 +673,7 @@ export async function copyFont(src: string, root: string, options: CopyOptions |
       const unreadable = await open(join(src, f.rel), 'r').then((h) => h.close().then(() => null), (e: unknown) => (e as { code?: string }).code ?? 'unreadable');
       if (unreadable) throw new Error(`The copy of ${name} stopped part way: ${f.rel.replace(/\\/g, '/')} could not be read from the library or pack (${unreadable}). Nothing was left on the card under ${name}. Check the font is still there, then copy it again.`);
     }
+    if (err instanceof ShortCopy) throw new Error(`The copy of ${name} did not finish: ${err.message}. Nothing was left on the card under ${name}. Copy it again, and if the same happens, try another card or card reader.`);
     throw new Error(`The copy of ${name} stopped part way: the card could not be written to (${code}). Nothing was left on the card under ${name}. Check the card is in, then copy it again.`);
   }
   if (!o.replace) {
