@@ -42,9 +42,27 @@ const device = (name: string, vid: number, pid: number, serial: string | null, d
   `${depth}  | `,
 ].join('\n');
 
+/** One of a device's interfaces, printed below it: a node of its own that repeats the device's ids and serial. */
+const usbInterface = (n: number, vid: number, pid: number, serial: string | null, depth = '') => [
+  `${depth}  +-o IOUSBHostInterface@${n}  <class IOUSBHostInterface, id 0x100000b0${n}, registered, matched, active, busy 0 (3 ms), retain 7>`,
+  `${depth}  | {`,
+  `${depth}  |   "bInterfaceNumber" = ${n}`,
+  `${depth}  |   "idProduct" = ${pid}`,
+  ...(serial ? [`${depth}  |   "USB Serial Number" = "${serial}"`] : []),
+  `${depth}  |   "idVendor" = ${vid}`,
+  `${depth}  | }`,
+  `${depth}  | `,
+].join('\n');
+
+/** A whole board as macOS lists it: the device, then each of its interfaces (the bootloader has one, ProffieOS several). */
+const board = (name: string, vid: number, pid: number, serial: string | null, interfaces: number, depth = '') => [
+  device(name, vid, pid, serial, depth),
+  ...Array.from({ length: interfaces }, (_, n) => usbInterface(n, vid, pid, serial, depth)),
+].join('\n');
+
 const HUB = device('USB3.0 Hub', 0x05e3, 0x0612, null);
-const RUNNING = device('Proffieboard', 0x1209, 0x6668, '357A38753532');
-const BOOT = device('STM32  BOOTLOADER', 0x0483, 0xdf11, '357A38753532', '  ');
+const RUNNING = board('Proffieboard', 0x1209, 0x6668, '357A38753532', 3);
+const BOOT = board('STM32  BOOTLOADER', 0x0483, 0xdf11, '357A38753532', 1, '  ');
 
 describe('USB state on macOS', () => {
   it('sees nothing in an empty listing or one with only other devices', () => {
@@ -66,8 +84,21 @@ describe('USB state on macOS', () => {
   });
 
   it('counts a running board that gave no serial, as Windows does', () => {
-    const s = usbStateFromIoreg(device('Proffieboard', 0x1209, 0x6668, null));
+    const s = usbStateFromIoreg(board('Proffieboard', 0x1209, 0x6668, null, 3));
     expect(s).toMatchObject({ runtimePresent: true, runtimeSerials: [], runtimeNoSerial: 1 });
+  });
+
+  // Every install on a Mac stopped with "More than one board is in bootloader mode" (issue #52): the bootloader's one
+  // interface was counted as a second board with the same serial.
+  it('counts a board once, not once more for each of its interfaces', () => {
+    expect(usbStateFromIoreg(BOOT).bootloaders.map((b) => b.serial)).toEqual(['357A38753532']);
+    expect(newBootloaders(usbStateFromIoreg(BOOT), [])).toHaveLength(1);
+    expect(usbStateFromIoreg(RUNNING).runtimeSerials).toEqual(['357A38753532']);
+  });
+
+  it('still sees two boards when two are in their bootloaders', () => {
+    const other = board('STM32  BOOTLOADER', 0x0483, 0xdf11, '209133815232', 1);
+    expect(usbStateFromIoreg(`${BOOT}\n${other}`).bootloaders.map((b) => b.serial)).toEqual(['357A38753532', '209133815232']);
   });
 
   it('follows one saber through a reboot into the bootloader and back', () => {
