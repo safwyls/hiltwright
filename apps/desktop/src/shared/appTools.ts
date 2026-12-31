@@ -20,7 +20,7 @@ export const isAppPage = (v: unknown): v is AppPage => typeof v === 'string' && 
 export const APP_PARTS = {
   'top-status': null, 'nav-install': null, 'nav-live': null,
   'armory-sabers': 'armory', 'armory-new': 'armory', 'armory-progress': 'armory',
-  'wiring-basics': 'wiring', 'wiring-blades': 'wiring', 'wiring-pins': 'wiring', 'wiring-confirm': 'wiring',
+  'wiring-basics': 'wiring', 'wiring-blades': 'wiring', 'wiring-pins': 'wiring', 'wiring-confirm': 'wiring', 'wiring-pads': 'wiring',
   'fontchoice-chosen': 'fonts', 'fontchoice-library': 'fonts',
   'presets-list': 'presets', 'presets-fields': 'presets', 'presets-styles': 'presets', 'presets-sets': 'presets',
   'card-trip': 'card',
@@ -88,12 +88,12 @@ export const APP_TOOLS: readonly AppTool[] = [
   },
   {
     name: 'read_page',
-    description: 'Read the words, buttons and fields on the page as the owner sees it now. Use it when they ask about something in front of them, such as a warning, an error or a setting.',
+    description: 'Read the words, buttons and fields on the page as the owner sees it now, and what its drawings show, such as the pads of the board on Wiring. Use it when they ask about something in front of them, such as a warning, an error or a setting.',
     parameters: object({}),
   },
   {
     name: 'look_up',
-    description: 'Read what the app holds. "setup": the saber\'s setup for the next install, with every preset\'s font and styles. "saber": the presets on the saber itself, as last read. "sabers": every saber the app knows. "fonts": the sound fonts on this computer, with how each was measured to sound. "styles": the styles that can go on a preset, with their ids and live settings. "check": what would stop a build, or is worth fixing first.',
+    description: 'Read what the app holds. "setup": the saber\'s setup for the next install, with its wiring, the pads marked as soldered, and every preset\'s font and styles. "saber": the presets on the saber itself, as last read. "sabers": every saber the app knows. "fonts": the sound fonts on this computer, with how each was measured to sound. "styles": the styles that can go on a preset, with their ids and live settings. "check": what would stop a build, or is worth fixing first.',
     parameters: object({ what: { type: 'string', enum: [...LOOK_UPS] }, search: maybe('string', 'For fonts and styles: a word to narrow the list, and for fonts also words for a sound, such as "deep crackling". Null for all.') }),
   },
   {

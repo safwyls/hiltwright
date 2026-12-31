@@ -122,6 +122,8 @@ export function draftModel(info: BoardInfo, saber: SaberRecord, overrides: { bla
     ...(saved?.buttonPins?.length ? { buttonPins: saved.buttonPins } : {}),
     // What kind of switch each button is, when any is not momentary (Wiring).
     ...(saved?.buttonKinds?.length ? { buttonKinds: saved.buttonKinds } : {}),
+    // The pads the owner marked as soldered, to compare the wiring with (Wiring).
+    ...(saved?.solderedPads ? { solderedPads: saved.solderedPads } : {}),
     prop: overrides.prop ?? saved?.prop ?? 'fett263',
     // A custom prop file chosen before is kept, also while a stock prop is chosen, so choosing Custom again reuses it.
     ...(saved?.customProp ? { customProp: saved.customProp } : {}),

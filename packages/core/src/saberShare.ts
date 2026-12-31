@@ -2,8 +2,8 @@
 // import it as a planned saber and flash their own hilt from it. It carries the plan (board, buttons, prop, blades,
 // presets with their styles and colours, the pasted or built styles those use, the fonts and voice pack chosen) and a
 // custom prop file's text. It leaves out what belongs to the sender's hilt or computer: serial numbers, cards, the
-// firmware record, the sender's "I checked the wiring", and the path of the installer's config file they compared
-// against. Sound fonts are named, not carried: they are large, and many may not be passed on.
+// firmware record, the pads soldered on the sender's board, the sender's "I checked the wiring", and the path of the
+// installer's config file they compared against. Sound fonts are named, not carried: they are large, and many may not be passed on.
 
 import type { LookDef } from './looks';
 import type { SaberConfigModel } from './config/generate';
@@ -33,7 +33,7 @@ export interface SaberShare {
 export function shareableModel(model: SaberConfigModel): SaberConfigModel {
   const {
     wiringConfirmation: _confirmed, wiringConfirmedAt: _confirmedOld, wiringReference: _reference, boardFrom: _boardFrom,
-    presetsFrom: _from, extraDefines: _defines, customProp, ...rest
+    solderedPads: _soldered, presetsFrom: _from, extraDefines: _defines, customProp, ...rest
   } = model;
   return {
     ...rest,

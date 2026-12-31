@@ -2,9 +2,10 @@
 // functions, tested without a page or a saber. assistantActions.ts makes the changes. A request that names something
 // the app does not have is refused whole, with what there is instead, so the assistant can put it right.
 
-import { STARTER_LOOKS, argInfo, assistantColour, colorWordToHex, hexToColorWord, lookAtSlot, parseBuiltin, rgbTemplate, swatchHex, type FirmwareManifest, type LookDef, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, argInfo, assistantColour, buttonPins, colorWordToHex, hexToColorWord, lookAtSlot, parseBuiltin, rgbTemplate, swatchHex, wiringConfirmed, type FirmwareManifest, type LookDef, type PresetRecord, type SaberConfigModel } from '@hiltwright/core';
 import { PRESET_CHANGES } from '../../shared/appTools';
-import { ROLE_WORDS, quoted } from './assistantContext';
+import { ROLE_WORDS, padWords, quoted } from './assistantContext';
+import { bladeSummary, padLabel } from './hardwareModel';
 import { joinFont, splitFont } from './presetFields';
 import { presetForFont } from './saberFonts';
 import { slotArgs } from './styleToSaber';
@@ -164,6 +165,8 @@ export function setupWords(saber: string, model: SaberConfigModel, styles: reado
   return [
     `${quoted(saber)}, its setup for the next install${model.presetsFrom ? ', with a preset list of its own that has not been installed yet' : ', with the presets that are on the saber'}.`,
     `Controls: ${model.prop}, ${plural(model.buttons, 'button')}.`,
+    `Wiring, ${wiringConfirmed(model) ? 'confirmed by the owner' : 'not confirmed by the owner yet'}, on ${model.boardFrom ? `a Proffieboard ${model.board}` : 'a board not chosen yet'}: ${model.blades.map((b, i) => `blade ${i + 1} ${ROLE_WORDS[b.role]}, ${bladeSummary(model.blades, b, model.board, (pin) => padLabel(model.board, pin))}`).join('; ')}. Buttons on ${buttonPins(model).map((pin) => padLabel(model.board, pin)).join(', ')}.`,
+    ...padWords(model),
     `Fonts chosen: ${fonts.map((f) => quoted(f)).join(', ') || 'none'}.${voice ? ` Voice pack: ${quoted(voice)}.` : ''}`,
     `Presets: ${model.presets.length || 'none'}`,
     ...model.presets.map((_p, i) => presetWords(model, i, styles, there, firmware)),

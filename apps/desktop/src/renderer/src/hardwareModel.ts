@@ -1,7 +1,7 @@
 // Pure model behind the hardware editor: pins per board, blade kinds, the pin table and its conflicts.
 // No React and no DOM here, so it is unit-tested directly (apps/desktop/test/hardware.test.ts).
 
-import { BOARD_PINS, bladeKind, bladePowerPins, chainRanges, chainRoots, sharedPowerPins, wiringProblems, type BladeKind, type BladeRole, type BoardModel, type ModelBlade, type PowerOption } from '@hiltwright/core';
+import { BOARD_PADS, BOARD_PINS, BUTTON_NAMES, DEFAULT_BUTTON_PINS, bladeKind, bladePowerPins, buttonPinProblems, buttonPins, chainRanges, chainRoots, sharedPowerPins, wiringProblems, type BladeKind, type BladeRole, type BoardModel, type ButtonModel, type ModelBlade, type PowerOption } from '@hiltwright/core';
 
 export type Kind = BladeKind;
 
@@ -132,12 +132,60 @@ export function pinTable(blades: ModelBlade[], board: BoardModel): PinReport {
   return { data, power, problems, shared: shared.map((p) => pinLabel(board, p)) };
 }
 
-export function bladeSummary(blades: ModelBlade[], b: ModelBlade, board: BoardModel): string {
-  // A brightness limit from the installer's config (issue #16) is part of what the blade is.
-  return b.dim !== undefined ? `${plainSummary(blades, b, board)} · ${b.dim}% brightness` : plainSummary(blades, b, board);
+/**
+ * What a saber has on one pad, the blades among it, and whether that is a fault. `short` is what fits beside the pad's
+ * name in the margin of the drawing (87 units: "Blades 1, 2 Data 1" is about the longest).
+ */
+export interface PadUse { words: string; short: string; blades: string[]; bad: boolean }
+
+/** A pad's name as printed on the board, by its pin. */
+export function padLabel(board: BoardModel, pin: string): string {
+  const p = BOARD_PADS[board];
+  return [...p.left, ...p.top, ...p.right].find((x) => x.pin === pin)?.label ?? pinLabel(board, pin);
 }
 
-function plainSummary(blades: ModelBlade[], b: ModelBlade, board: BoardModel): string {
+/** The pads the installer's own settings take (boardDefines): a blade-detect switch, a serial module, a display. */
+export function settingPads(m: Pick<ButtonModel, 'board' | 'boardDefines'>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of m.boardDefines ?? []) {
+    const [name, value] = d.split(' ');
+    if (name === 'BLADE_DETECT_PIN' && value) out.set(value, 'Blade detect');
+    if (name === 'ENABLE_SERIAL') for (const pin of m.board === 'V3' ? ['blade8Pin', 'blade9Pin'] : ['blade5Pin', 'blade6Pin']) out.set(pin, 'Serial');
+    if (name === 'ENABLE_SSD1306' || name === 'INCLUDE_SSD1306') for (const pin of ['i2cDataPin', 'i2cClockPin']) out.set(pin, 'Display');
+  }
+  return out;
+}
+
+/**
+ * What this saber has on each pad, by pin: its blades, its buttons, and the installer's settings that take a pad (a
+ * blade-detect switch, a serial module, a display). Pins nothing uses are left out. The faults are the ones the build
+ * refuses, as in the pin table.
+ */
+export function padUses(m: ButtonModel): Map<string, PadUse> {
+  const on = new Map<string, { words: string; short: string }[]>();
+  const add = (pin: string, words: string, short = words) => on.set(pin, [...(on.get(pin) ?? []), { words, short }]);
+  const table = pinTable(m.blades, m.board);
+  // A V3's Free pads are in both lists, so each pin's blades are gathered before they are put in words.
+  const blades = new Map<string, Set<string>>();
+  for (const r of [...table.data, ...table.power]) for (const id of r.users) blades.set(r.pin, (blades.get(r.pin) ?? new Set()).add(id));
+  for (const [pin, ids] of blades) { const n = m.blades.flatMap((b, i) => (ids.has(b.id) ? [i + 1] : [])); add(pin, n.length > 2 ? `${n.length} blades` : `Blade${n.length > 1 ? 's' : ''} ${n.join(', ')}`); }
+  // On a button pad the pad's own name already says it is a button.
+  buttonPins(m).forEach((pin, i) => (isButtonPad(pin) ? add(pin, BUTTON_NAMES[i]) : add(pin, `${BUTTON_NAMES[i]} button`, `${BUTTON_NAMES[i]} btn`)));
+  for (const [pin, words] of settingPads(m)) add(pin, words, words === 'Blade detect' ? 'Detect' : words);
+  const bad = new Set([...wiringProblems(m.blades, m.board), ...buttonPinProblems(m)].flatMap((p) => p.pins));
+  return new Map([...on].map(([pin, u]) => [pin, { words: u.map((x) => x.words).join(' + '), short: u.length > 1 ? `${u.length} uses` : u[0].short, blades: [...(blades.get(pin) ?? [])], bad: bad.has(pin) }]));
+}
+/** One of the three pads made for buttons, rather than a data or Free pad a button was moved to. */
+export const isButtonPad = (pin: string): boolean => (DEFAULT_BUTTON_PINS as readonly string[]).includes(pin);
+
+/** `dataName` names the data pin: by its name in a config unless told otherwise (the pad dialog uses the board's print). */
+export function bladeSummary(blades: ModelBlade[], b: ModelBlade, board: BoardModel, dataName = (pin: string) => pin): string {
+  // A brightness limit from the installer's config (issue #16) is part of what the blade is.
+  const plain = plainSummary(blades, b, board, dataName);
+  return b.dim !== undefined ? `${plain} · ${b.dim}% brightness` : plain;
+}
+
+function plainSummary(blades: ModelBlade[], b: ModelBlade, board: BoardModel, dataName: (pin: string) => string): string {
   const kind = kindOf(b);
   if (kind === 'pixel') {
     if (b.wiring.kind === 'chain') {
@@ -146,7 +194,7 @@ function plainSummary(blades: ModelBlade[], b: ModelBlade, board: BoardModel): s
       return `${b.pixels} px · continues Blade ${after}'s wire${r ? ` · pixels ${r.first}–${r.last}` : ''}`;
     }
     const w = b.wiring as { dataPin: string; powerPins: string[] };
-    return `${b.pixels} px${b.parallel > 1 ? ` × ${b.parallel} strips` : ''} · ${w.dataPin} · ${w.powerPins.map((p) => pinLabel(board, p)).join(' + ')}`;
+    return `${b.pixels} px${b.parallel > 1 ? ` × ${b.parallel} strips` : ''} · ${dataName(w.dataPin)} · ${w.powerPins.map((p) => pinLabel(board, p)).join(' + ')}`;
   }
   const pins = powerPinsOf(b).map((p) => pinLabel(board, p)).join(' + ');
   return `${KIND_LABEL[kind]} · ${pins}`;

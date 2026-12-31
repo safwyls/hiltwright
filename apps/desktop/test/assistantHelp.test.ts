@@ -42,6 +42,13 @@ describe('the help', () => {
       ['Can I put my saber back the way it was?', 'build', /› Backups and "Put back"/],
       ['restore my old firmware', 'armory', /› Backups and "Put back"/],
       ['Windows asks for a driver', 'build', /› "Windows needs a driver"/],
+      ['Why do some pads have a question mark?', 'wiring', /› Mark the soldered pads\n[\s\S]*question mark/],
+      ['There is old solder on a pad nothing uses', 'wiring', /› Mark the soldered pads\n[\s\S]*leftover solder/],
+      ['Can Hiltwright guess my wiring?', 'wiring', /^## Wiring › Let Hiltwright guess the wiring/],
+      ['Is the guessed wiring right?', 'wiring', /› Let Hiltwright guess the wiring\n[\s\S]*check every pin with your installer/],
+      ['What does Use this guess do?', 'wiring', /› Let Hiltwright guess the wiring\n[\s\S]*fills the wiring in/],
+      ['Which LED pads usually power the main blade?', 'wiring', /LED 2 and LED 3, or LED 4 and LED 5/],
+      ['The strips are chained on one data wire', 'wiring', /› Let Hiltwright guess the wiring/],
     ] as [string, AppPage, RegExp][]) {
       const r = readHelp(question, page);
       expect(r.ok, question).toBe(true); expect(r.text, question).toMatch(says);
@@ -109,5 +116,10 @@ describe('what the assistant is told', () => {
   it('has the pages of the app, and leaves how styles are made to the guide for that', () => {
     expect(APP_GUIDE).not.toContain(styleGuide());
     for (const name of ['Armory', 'Install', 'Live', 'Workshop']) expect(APP_GUIDE).toContain(name);
+  });
+
+  it('leaves the soldered pads and a guessed wiring to the owner', () => {
+    expect(APP_GUIDE).toMatch(/no way to confirm the wiring, set pins, mark a soldered pad, use a guessed wiring/);
+    expect(APP_GUIDE).toMatch(/never call a guess right, and never work out a wiring from the marks yourself/);
   });
 });

@@ -10,7 +10,7 @@ import { appNote, ideaState, quoted, type AppState } from '../../src/renderer/sr
 import { IDEA_COUNT, ideasFor } from '../../src/renderer/src/assistantIdeas';
 import { PAGE_TEXT_MAX, pageText } from '../../src/renderer/src/pageText';
 import { tabHolding } from '../../src/renderer/src/pageParts';
-import { onPresets, summed } from '../../src/renderer/src/assistantEdits';
+import { onPresets, setupWords, summed } from '../../src/renderer/src/assistantEdits';
 import { reveal } from '../../src/renderer/src/pageParts';
 import { PointRing } from '../../src/renderer/src/PointRing';
 import { infoFromRecord } from '../../src/renderer/src/saberModel';
@@ -53,6 +53,33 @@ describe('the note with a message', () => {
     expect(appNote(state({ other: 'Obi' }))).toContain('Live works on that one: "Obi"');
   });
 
+  it('says on Wiring which pads are marked as soldered and where they disagree, and on every page that the wiring is a guess', () => {
+    const blades = [{ ...model.blades[0], role: 'main' as const, type: 'pixel' as const, wiring: { kind: 'own' as const, dataPin: 'bladePin', powerPins: ['bladePowerPin2', 'bladePowerPin3'] } }];
+    const marks = (pads: string[], guessed?: boolean) => ({ ...model, board: 'V3' as const, boardFrom: 'owner' as const, buttons: 1 as const, blades, solderedPads: { board: 'V3' as const, pads, ...(guessed ? { guessed } : {}) } });
+    const off = marks(['bladePin', 'bladePowerPin1', 'bladePowerPin2', 'powerButtonPin', 'BATT +', 'BATT − by LED 1'], true);
+    const at = (page: AppPage, m: typeof off) => appNote(state({ page }, { model: m }));
+    const note = at('wiring', off);
+    expect(note).toMatch(/Pads the owner marked as soldered: .*LED 1.*BATT − next to LED 1.*BATT \+.*\. Not in the wiring entered here: LED 1\. In the wiring entered here, with no solder marked: LED 3\./);
+    expect(note).toContain('The wiring is a guess Hiltwright made from the pads marked as soldered, and the owner has not checked it yet.');
+    expect(note.length).toBeLessThan(1500);
+    expect(at('build', off)).toContain('The wiring is a guess');
+    expect(at('build', off)).not.toContain('Pads the owner marked');
+    // Confirmed, the guess is the owner's own wiring; and marks that fit say so.
+    const fits = marks(['bladePin', 'bladePowerPin2', 'bladePowerPin3', 'powerButtonPin'], true);
+    expect(at('wiring', withWiringConfirmation(fits, true) as typeof off)).toMatch(/They fit the wiring entered here\.\n(?!The wiring is a guess)/);
+    expect(at('wiring', { ...off, board: 'V2' } as never)).not.toContain('Pads the owner marked');
+    expect(appNote(state({ page: 'wiring' }))).not.toMatch(/soldered|a guess/);
+    // Looked up from any page, with where each blade is.
+    const setup = setupWords('Kylo', off, [], [], null, [], null);
+    expect(setup).toMatch(/Wiring, not confirmed by the owner yet, on a Proffieboard V3: blade 1 main blade, .*Data 1 · LED 2 \+ LED 3\. Buttons on Button 1\./);
+    expect(setup).toContain('Not in the wiring entered here: LED 1.');
+    // The question mark is what they may well ask about.
+    expect(ideaState(state({}, { model: off })).padsOff).toBe(true);
+    expect(ideaState(state({}, { model: fits })).padsOff).toBe(false);
+    expect(ideasFor('wiring', ideaState(state({}, { model: off })))[0]).toBe('Why do some pads have a question mark?');
+    expect(ideasFor('wiring', ideaState(state({}, { model: fits })))).toContain('Can Hiltwright guess my wiring?');
+  });
+
   it('has something to say with no saber at all', () => {
     const none = { saber: null, info: null, live: false, model: null } as Partial<AppState['ws']>;
     expect(appNote(state({ board: { ...state().board, status: 'idle', library: [] } as never }, none))).toContain('knows no saber yet');
@@ -69,7 +96,7 @@ describe('the note with a message', () => {
 describe('the suggestions', () => {
   it('are there on every page, however the saber stands, short and all different', () => {
     for (const page of PAGES) for (const saber of [true, false]) for (const live of [true, false]) for (const n of [0, 2]) for (const error of [true, false]) {
-      const ideas = ideasFor(page, { saber, live: live && saber, confirmed: n > 0, fonts: n, presets: n, error });
+      const ideas = ideasFor(page, { saber, live: live && saber, confirmed: n > 0, padsOff: n > 0, fonts: n, presets: n, error });
       expect(ideas.length, page).toBeGreaterThan(1); expect(ideas.length).toBeLessThanOrEqual(IDEA_COUNT);
       expect(new Set(ideas).size).toBe(ideas.length);
       for (const i of ideas) expect(i.length, i).toBeLessThan(70);
@@ -78,7 +105,7 @@ describe('the suggestions', () => {
 
   it('fit what the owner has', () => {
     const s = ideaState(state());
-    expect(s).toEqual({ saber: true, live: true, confirmed: false, fonts: 2, presets: 2, error: false });
+    expect(s).toEqual({ saber: true, live: true, confirmed: false, padsOff: false, fonts: 2, presets: 2, error: false });
     expect(ideaState(state({}, { model: withWiringConfirmation(model, true) })).confirmed).toBe(true);
     expect(ideasFor('armory', { ...s, saber: false, live: false })).toContain('How do I get started?');
     expect(ideasFor('armory', { ...s, error: true })[0]).toBe('Why does my saber not connect?');
@@ -119,6 +146,17 @@ describe('a page read as words', () => {
       <input type="password" aria-label="Key" value="secret five"><p>Signed in as owner@example.com.</p><p>On COM12</p><p>Saved to C:\\Users\\Some One\\Fonts</p><p>and /Users/someone/Fonts today</p>`);
     expect(t).not.toMatch(/secret|owner@|COM12|Some One|someone/);
     expect(t).toContain('[Field "Key": not read]'); expect(t).toContain('Signed in as (an e-mail address)');
+  });
+
+  it('reads a drawing by its label, with what is marked in it, and leaves out one that has none', () => {
+    expect(read('<svg role="img" aria-label="Pads. In use: Data 1: Blade 1."><text>Data 1</text></svg>')).toBe('[Drawing "Pads. In use: Data 1: Blade 1."]');
+    expect(read('<svg role="group" aria-label="Pads"><g role="checkbox" aria-checked="true" aria-label="LED 1"></g><g role="checkbox" aria-checked="false" aria-label="LED 2"></g></svg>')).toBe('[Drawing "Pads", marked: LED 1]');
+    expect(read('<button>Close <svg aria-hidden="true" aria-label="x"></svg></button><svg aria-hidden="true" aria-label="An icon"></svg><svg><text>no label</text></svg>')).toBe('[Button "Close"]');
+  });
+
+  it('keeps every note when several stand together', () => {
+    expect(read('<label>I checked</label><span class="note amber"><span>The wiring is a guess.</span></span><span class="note amber"><span><span>LED 1 has solder.</span><span>LED 3 has none.</span></span></span><span>After</span>').split('\n'))
+      .toEqual(['I checked', 'Warning: The wiring is a guess.', 'Warning: LED 1 has solder. LED 3 has none.', 'After']);
   });
 
   it('is cut short, and says so', () => {

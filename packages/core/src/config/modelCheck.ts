@@ -5,9 +5,11 @@
 // "2\n#define bladePowerPin2 bladePowerPin6" changes what compiles without changing what the Wiring page shows.
 // The rules are about form, not about wiring: whether the wiring is right is wiringProblems' job.
 
+import type { BoardModel } from './generate';
 import { BOARD_PINS, BUTTON_KINDS, BUTTON_PIN_OPTIONS, TOUCH_MAX_THRESHOLD } from './pinRules';
 import { defineName, isCarriedDefine } from './boardDefines';
 import { isGestureSettings } from './gestures';
+import { boardPads } from './boardPads';
 
 const BOARDS = ['V2', 'V3'];
 const BOARD_FROM = ['bootloader', 'firmware', 'owner'];
@@ -98,6 +100,13 @@ export function modelFormProblems(raw: unknown): string[] {
     && BUTTON_KINDS.some((k) => k.kind === s.kind)
     && (s.threshold === undefined || (s.kind === 'touch' && isInt(s.threshold, 1, TOUCH_MAX_THRESHOLD)))
     && Object.keys(s).every((k) => k === 'kind' || k === 'threshold'))))) out.push('A button’s switch kind is not one Hiltwright knows.');
+  // Never printed, but shown and compared with the wiring: only pads that board has, each once.
+  if (m.solderedPads !== undefined) {
+    const s = m.solderedPads;
+    const ids = isObj(s) && BOARDS.includes(s.board as string) ? new Set(boardPads(s.board as BoardModel).map((p) => p.id)) : null;
+    if (!isObj(s) || !ids || !Array.isArray(s.pads) || !s.pads.every((p) => ids.has(p as string)) || new Set(s.pads).size !== s.pads.length
+      || (s.guessed !== undefined && typeof s.guessed !== 'boolean')) out.push('The soldered pads are not in the expected form.');
+  }
   if (!PROPS.includes(m.prop as string)) out.push('The prop is not one Hiltwright knows.');
   if (m.customProp !== undefined) {
     const cp = m.customProp;

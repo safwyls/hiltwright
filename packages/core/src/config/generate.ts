@@ -97,6 +97,12 @@ export interface SaberConfigModel {
    * Like `buttonPins`, entries past `buttons` are kept and not built.
    */
   buttonKinds?: (ButtonSwitch | null)[];
+  /**
+   * The pads with solder on them, as the owner saw them on the board (boardPads.ts BoardPad.id), for the Wiring page to
+   * point out where the wiring disagrees. They are for one board model and say nothing about the other. `guessed`: the
+   * blades were filled in from these pads and nobody has confirmed them since. The generator ignores it.
+   */
+  solderedPads?: { board: BoardModel; pads: string[]; guessed?: boolean };
   prop: Prop;
   /** The prop file loaded by the owner, when `prop` is 'custom'. */
   customProp?: CustomProp;

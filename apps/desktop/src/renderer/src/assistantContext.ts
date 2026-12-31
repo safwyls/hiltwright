@@ -3,10 +3,11 @@
 // more than an answer needs, since every word counts towards the owner's plan: the rest is there to be looked up
 // (assistantActions.ts look_up).
 
-import { wiringConfirmed, type BladeRole } from '@hiltwright/core';
+import { wiringConfirmed, type BladeRole, type SaberConfigModel } from '@hiltwright/core';
 import { APP_PAGES, type AppPage } from '../../shared/appTools';
 import type { Board } from './board';
 import { noBattery } from './battery';
+import { gapShort, padGaps, padNames, solderedOn } from './padGuess';
 import { chosenFonts } from './saberFonts';
 import { queuedLookIds } from './slotModel';
 import { flowStatus, nextStep, type FlowStep, type Workspace } from './workspace';
@@ -36,6 +37,15 @@ function cardWords(s: AppState): string | null {
   return null;
 }
 
+/** The wiring is Hiltwright's guess from the soldered pads, until the owner confirms it. Said on every page: installing waits for it. */
+const guessWords = (m: SaberConfigModel): string[] => (m.solderedPads?.guessed && !wiringConfirmed(m) ? ['The wiring is a guess Hiltwright made from the pads marked as soldered, and the owner has not checked it yet.'] : []);
+/** The pads the owner marked as having solder, and where they and the wiring disagree. Nothing when none are marked. */
+export function padWords(m: SaberConfigModel): string[] {
+  const marked = solderedOn(m);
+  const gaps = m.boardFrom ? padGaps(m, marked) : null;
+  return gaps ? [`Pads the owner marked as soldered: ${padNames(m.board, marked).join(', ')}. ${gapShort(gaps).join(' ') || 'They fit the wiring entered here.'}`, ...guessWords(m)] : [];
+}
+
 /** The note on the app that goes with a message. */
 export function appNote(s: AppState): string {
   const { saber, info, live, model, loading } = s.ws;
@@ -50,6 +60,7 @@ export function appNote(s: AppState): string {
     if (card) out.push(card);
     if (model) {
       out.push(`Blades: ${model.blades.map((b, i) => `${i + 1} ${ROLE_WORDS[b.role]}${b.type === 'pixel' ? `, ${b.pixels} pixels` : ''}`).join('; ')}.`);
+      out.push(...(s.page === 'wiring' ? padWords(model) : guessWords(model)));
       const next = nextStep(s.ws as Workspace);
       out.push(`Its setup for the next install: ${flowStatus(s.ws as Workspace).map((x, i) => `${i + 1} ${STEP_WORDS[x.step]}: ${x.label}`).join('; ')}. The next step is ${STEP_WORDS[next]}.`);
       const queued = queuedLookIds(model, saber.firmware).length;
@@ -65,7 +76,9 @@ export function appNote(s: AppState): string {
 }
 
 /** The things about the saber that change what is worth suggesting (assistantIdeas.ts). */
-export interface IdeaState { saber: boolean; live: boolean; confirmed: boolean; fonts: number; presets: number; error: boolean }
+export interface IdeaState { saber: boolean; live: boolean; confirmed: boolean; padsOff: boolean; fonts: number; presets: number; error: boolean }
+/** Some pad has a question mark on Wiring: its solder and the wiring disagree. */
+const padsOff = (m: SaberConfigModel | null): boolean => { const g = m?.boardFrom ? padGaps(m, solderedOn(m)) : null; return !!g && g.unused.length + g.bare.length > 0; };
 export const ideaState = (s: AppState): IdeaState => ({
-  saber: !!s.ws.saber, live: s.ws.live, confirmed: wiringConfirmed(s.ws.model), fonts: chosenFonts(s.ws.model).length, presets: s.ws.model?.presets.length ?? 0, error: s.board.status === 'error',
+  saber: !!s.ws.saber, live: s.ws.live, confirmed: wiringConfirmed(s.ws.model), padsOff: padsOff(s.ws.model), fonts: chosenFonts(s.ws.model).length, presets: s.ws.model?.presets.length ?? 0, error: s.board.status === 'error',
 });

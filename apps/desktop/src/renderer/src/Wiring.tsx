@@ -7,9 +7,12 @@ import { BUNDLED_PROPS, buttonPins, carriedDefines, compareWiring, differenceTex
 import { saberCardIn } from './cardOwner';
 import { sharedLook } from './cardCache';
 import { bladeWords, buttonWords, boardDefinesDiffer, configGestures, gesturesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, importedGestures, referenceFrom } from './wiringImport';
+import { BoardPads } from './BoardPads';
 import { ButtonPins } from './ButtonPins';
 import { Gestures } from './Gestures';
 import { HardwareEditor } from './Hardware';
+import { PadPicker } from './PadPicker';
+import { gapWords, padGaps, solderedOn } from './padGuess';
 import { FEATURES } from './features';
 import type { Board } from './board';
 import { Icon } from './Icon';
@@ -40,7 +43,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
   const [draft, setDraft] = useState<SaberConfigModel | null>(model);
   const pending = useRef<{ t: ReturnType<typeof setTimeout>; next: SaberConfigModel } | null>(null);
   // What this page edits, as last loaded or saved here: a model that differs from it was changed elsewhere.
-  const wiringOf = (m: SaberConfigModel) => JSON.stringify({ board: m.board, boardFrom: m.boardFrom ?? null, buttons: m.buttons, buttonPins: m.buttonPins ?? null, buttonKinds: m.buttonKinds ?? null, prop: m.prop, customProp: m.customProp ?? null, gestures: m.gestures ?? null, blades: m.blades, bladeId: m.bladeId ?? null, boardDefines: m.boardDefines ?? null });
+  const wiringOf = (m: SaberConfigModel) => JSON.stringify({ board: m.board, boardFrom: m.boardFrom ?? null, buttons: m.buttons, buttonPins: m.buttonPins ?? null, buttonKinds: m.buttonKinds ?? null, solderedPads: m.solderedPads ?? null, prop: m.prop, customProp: m.customProp ?? null, gestures: m.gestures ?? null, blades: m.blades, bladeId: m.bladeId ?? null, boardDefines: m.boardDefines ?? null });
   const known = useRef<string | null>(model ? wiringOf(model) : null);
   const [outside, setOutside] = useState<string | null>(null);
   // Checking the board: the saber visits its bootloader for its flash size and comes straight back (design D8).
@@ -142,6 +145,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
     const w = config.wiring;
     const keepBoard = draft.boardFrom === 'bootloader' || !w.board;
     change({
+      ...(draft.solderedPads ? { solderedPads: settled(draft).solderedPads } : {}),
       blades: importedBlades(w, draft.blades),
       ...(keepBoard ? {} : { board: w.board!, boardFrom: 'owner' as const }),
       ...(w.buttons === 1 || w.buttons === 2 || w.buttons === 3 ? { buttons: w.buttons } : {}),
@@ -158,12 +162,36 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
   const useConfigSettings = () => { if (config && draft) change({ ...importedBoardDefines(config.wiring), ...importedGestures(draft, config.wiring), wiringReference: referenceFrom(config.name, config.from, config.wiring) }); };
   const checkAgainstConfig = () => { if (config) change({ wiringReference: referenceFrom(config.name, config.from, config.wiring) }); };
 
+  // The board drawing: the blade whose card is open stands out in it. The pads marked as soldered in the larger one
+  // (PadPicker) are the saber's, saved like everything else here; what the owner answered about them is only a help to
+  // the guess, so it lasts as long as the page.
+  const [openBlade, setOpenBlade] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  useEffect(() => { setPicking(false); setAnswers({}); }, [saber?.id, draft?.board]);
+  /** The marks after `fn`, from the draft as it is then: two pads marked before the next draw both count. Marking changes no blade, so a guess stays one. */
+  const markPads = (fn: (was: ReadonlySet<string>) => string[]) => update((d) => {
+    const { solderedPads: was, ...rest } = d;
+    const pads = fn(solderedOn(d));
+    return pads.length ? { ...rest, solderedPads: { board: d.board, pads, ...(was?.guessed && was.board === d.board ? { guessed: true } : {}) } } : rest;
+  });
+  /** The draft with its blades no longer called a guess: confirmed, or filled in from the installer's config. */
+  const settled = (d: SaberConfigModel): SaberConfigModel => {
+    if (!d.solderedPads?.guessed) return d;
+    const { guessed: _was, ...solderedPads } = d.solderedPads;
+    return { ...d, solderedPads };
+  };
+
   if (!saber && ws.loading) return <section className="panel fill"><LoadingSpace text="Reading your sabers…" /></section>;
   if (!saber || !info || !draft) {
     return <section className="panel"><div className="pb col" style={{ gap: 6 }}><h3>No saber to wire yet</h3><span className="dim small">Plug a saber in, or start one in the Armory, and describe its wiring here.</span> <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => go('armory')}><span className="b"><span className="i">Go to the Armory</span></span></button></div></section>;
   }
 
   const confirmed = wiringConfirmed(draft);
+  const guessed = !!draft.solderedPads?.guessed && draft.solderedPads.board === draft.board;
+  // Only for a board that is known: the marks and the pads are one model's.
+  const gaps = draft.boardFrom ? padGaps(draft, solderedOn(draft)) : null;
+  const gapLines = gaps ? gapWords(gaps) : [];
   // Confirmed or installed before confirmations recorded what they checked: ask once, and say why.
   const confirmOnce = !confirmed && !draft.wiringConfirmation && (!!saber.model?.wiringConfirmedAt || !!saber.firmware);
   const detected = info.pixelBlades;
@@ -277,7 +305,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           {checked && <div className={`note ${checked.tone}`}><Icon name={checked.tone === 'green' ? 'check' : checked.tone === 'red' ? 'x' : 'warn'} /><span>{checked.text}</span></div>}
           {corrected && fromBootloader && <div className="note amber"><Icon name="warn" /><span>The saber's bootloader showed a Proffieboard {corrected.actual} at its last install, so the board was corrected from {corrected.saved}. Check the pins and confirm the wiring again.</span></div>}
           {outside && <div className="note amber"><Icon name="warn" /><span>{outside}</span></div>}
-          <HardwareEditor blades={draft.blades} board={draft.board} detected={detected} locked={board.busy} buttonPins={buttonPins(draft)} onChange={(b: ModelBlade[]) => change({ blades: b })}
+          <HardwareEditor blades={draft.blades} board={draft.board} detected={detected} locked={board.busy} buttonPins={buttonPins(draft)} onOpen={setOpenBlade} onChange={(b: ModelBlade[]) => change({ blades: b })}
             swap={FEATURES.bladeId ? {
               variants: draft.bladeId?.variants ?? [],
               onVariants: (v: BladeVariant[]) => change(v.length ? { bladeId: { variants: v } } : { bladeId: undefined }),
@@ -291,10 +319,12 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
         <div className={`stepc ${confirmed ? 'done' : 'now'}`} data-tour="wiring-confirm">
           <div className="head"><span className="nbox">{confirmed ? <Icon name="check" /> : 1}</span><b>Check it</b><span className="what">{draft.blades.length} blade{draft.blades.length === 1 ? '' : 's'}</span></div>
           <label className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-            <button type="button" className={`tog ${confirmed ? 'on' : ''}`} role="switch" aria-checked={confirmed} aria-label="I checked the wiring" onClick={() => update((d) => withWiringConfirmation(d, !confirmed))}><i /></button>
+            <button type="button" className={`tog ${confirmed ? 'on' : ''}`} role="switch" aria-checked={confirmed} aria-label="I checked the wiring" onClick={() => update((d) => withWiringConfirmation(confirmed ? d : settled(d), !confirmed))}><i /></button>
             <span className="small dim">I checked every data pin and power pin against the installer's wiring.</span>
           </label>
           {confirmOnce && <span className="note amber" style={{ padding: '6px 8px' }}><Icon name="warn" /><span>Hiltwright now records which wiring you checked. Check it once more to go on.</span></span>}
+          {guessed && !confirmed && <span className="note amber" style={{ padding: '6px 8px' }}><Icon name="warn" /><span>The wiring here is a guess from the pads you marked. Open each blade and set what the pads could not show, then check every pin with your installer if you can.</span></span>}
+          {gapLines.length > 0 && <span className="note amber" style={{ padding: '6px 8px' }} data-testid="pad-gaps"><Icon name="warn" /><span className="col" style={{ gap: 4 }}>{gapLines.map((l) => <span key={l}>{l}</span>)}{!!gaps?.unused.length && <span>Is the solder left from an earlier build? Then take the mark off under Pads on the board.</span>}</span></span>}
           <span className="hint">A wrong pin can leave a blade dark or drive one that is not there. This stays checked until the board or a blade changes.</span>
         </div>
         <div className="stepc">
@@ -302,7 +332,18 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           <button type="button" className="btn pri full" disabled={!confirmed} onClick={() => go('fonts')}><span className="b"><span className="i"><Icon name="fonts" />Fonts</span></span></button>
           <span className="hint">{confirmed ? 'The saber’s presets: fonts, tracks and a style for each blade.' : 'Confirm the wiring first.'}</span>
         </div>
+        {/* The pads differ from board to board, so nothing is drawn until the board is known: the wrong drawing is worse than none. */}
+        <div className="stepc" data-testid="board-pads" data-tour="wiring-pads">
+          <div className="head"><b>Pads on the board</b>{boardChosen && <span className="what">Proffieboard {draft.board}</span>}</div>
+          {boardChosen ? <>
+            <BoardPads model={draft} focus={openBlade} />
+            <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setPicking(true)}><span className="b"><span className="i">{solderedOn(draft).size ? 'Change the soldered pads…' : 'Mark the soldered pads…'}</span></span></button>
+          </> : <span className="hint">Choose the board, and its pads are drawn here.</span>}
+        </div>
       </aside>
+      {picking && <PadPicker model={draft} onMark={markPads} answers={answers} onAnswer={(id, value) => setAnswers((a) => ({ ...a, [id]: value }))} busy={board.busy} onClose={() => setPicking(false)}
+        // Never confirms anything: a changed layout withdraws the confirmation by itself (see `update`).
+        onUse={(patch) => { update((d) => ({ ...d, ...patch, ...(d.solderedPads ? { solderedPads: { ...d.solderedPads, guessed: true } } : {}) })); setPicking(false); }} />}
     </div>
   );
 }

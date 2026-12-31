@@ -35,7 +35,7 @@ export function helpSections(page: string, markdown: string): HelpSection[] {
 
 const COMMON = new Set('a an and are as at be but by can do does for from get how i if in is it its like me my no not of on one or so that the then there this to up use what when where which who why will with you your hiltwright saber'.split(' '));
 /** Words an owner may use for what the help calls something else, each group read as one word. Without their endings, as `words` leaves them. */
-const ALIKE = ['connect connection detect plug plugg recognis recogniz unplugg', 'backup restore restor undo revert putback', 'volume loud loudnes quiet', 'delete delet remove remov erase eras', 'color colour', 'favourite favorite', 'price free cost pay'];
+const ALIKE = ['connect connection detect plug plugg recognis recogniz unplugg', 'backup restore restor undo revert putback', 'volume loud loudnes quiet', 'delete delet remove remov erase eras', 'color colour', 'favourite favorite', 'price free cost pay', 'guess gues suggest'];
 const SAME = new Map(ALIKE.flatMap((g) => { const ws = g.split(' '); return ws.map((w) => [w, ws[0]] as const); }));
 /** The words that say what a text is about, each once, without plural endings. */
 function words(text: string): Set<string> {
