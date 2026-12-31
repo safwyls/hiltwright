@@ -8,13 +8,15 @@
 //   tag         v<version>
 //   prerelease  true for a beta
 //   skip        true when this commit is already a release (a re-run of a finished beta): nothing is made
-//   checked_as  for a full release of a commit that is already a beta: that beta's tag, so the builds only package the
-//               app and do not run the checks it passed again; empty otherwise, and every check runs
+//   checked     where these files already passed every check, so they do not run again: "on <the pull request's run>",
+//               or "as v0.4.0-beta.3" for a full release of a commit that is already a beta. Empty when nothing
+//               proves it, and the release then runs the checks before it publishes
 // Run it locally to see what the next release would be; it changes nothing.
 
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkedRunFor } from './checked.mjs';
 import { checkedAs, fullTagProblem, nextBeta, parseTag } from './lib.mjs';
 import { betaNotes, fullNotes, git, tagsIn } from './git.mjs';
 
@@ -25,6 +27,8 @@ if (!notesFile) { console.error('Usage: node scripts/release/plan.mjs --notes <f
 const tag = arg('--tag') ?? (process.env.GITHUB_REF_TYPE === 'tag' ? process.env.GITHUB_REF_NAME : undefined);
 
 const out = {};
+/** The pull request's checks of exactly these files: the same git tree, whatever the commit. */
+const checkedBefore = async (commit) => { const run = await checkedRunFor(git(repo, ['rev-parse', `${commit}^{tree}`])); return run ? `on ${run}` : ''; };
 const tags = tagsIn(repo);
 if (tag) {
   const problem = fullTagProblem(tag, tags);
@@ -39,7 +43,8 @@ if (tag) {
   out.prerelease = 'false';
   out.skip = 'false';
   // ^{commit}: an annotated tag is an object of its own, and no other tag points at that.
-  out.checked_as = checkedAs(git(repo, ['tag', '--points-at', `${tag}^{commit}`]).split('\n')) ?? '';
+  const beta = checkedAs(git(repo, ['tag', '--points-at', `${tag}^{commit}`]).split('\n'));
+  out.checked = beta ? `as ${beta}` : await checkedBefore(tag);
   writeFileSync(notesFile, fullNotes(repo, out.version, tags));
 } else {
   const sha = process.env.GITHUB_SHA || git(repo, ['rev-parse', 'HEAD']);
@@ -49,13 +54,13 @@ if (tag) {
   out.version = nextBeta(tags, planned);
   out.prerelease = 'true';
   out.skip = already.length ? 'true' : 'false';
-  out.checked_as = '';
+  out.checked = already.length ? '' : await checkedBefore(sha);
   if (already.length) console.log(`This commit is already ${already.join(', ')}: no new beta.`);
   writeFileSync(notesFile, betaNotes(repo, out.version, sha, tags));
 }
 out.tag = `v${out.version}`;
 
-const checks = out.checked_as ? `This commit passed every check as ${out.checked_as}, so the builds only package it.` : '';
+const checks = out.skip === 'true' ? '' : out.checked ? `These files passed every check ${out.checked}, so they are only packaged.` : 'Nothing shows that these files were checked before, so the checks run now.';
 console.log(`Release: ${out.tag} (${out.prerelease === 'true' ? 'beta' : 'full release'})${out.skip === 'true' ? ', skipped' : ''}. Notes in ${notesFile}.${checks ? ` ${checks}` : ''}`);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(out).map(([k, v]) => `${k}=${v}\n`).join(''));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${out.tag}${out.skip === 'true' ? ' (already released, skipped)' : ''}\n\n${checks ? `${checks}\n\n` : ''}${readFileSync(notesFile, 'utf8')}\n`);

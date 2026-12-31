@@ -2,8 +2,11 @@
 #
 #   A push to main (a merge)   a beta: the next 0.3.1-beta.N after the newest full release, published as a pre-release.
 #   A pushed vX.Y.Z tag        a full release: published as the repository's Latest release, and the website rebuilt
-#                              so its Download page offers it. Tag a commit that is on main. If that commit is
-#                              already a beta, the checks it passed are not run again and the app is only packaged.
+#                              so its Download page offers it. Tag a commit that is on main.
+#
+# The checks run on the pull request, before the merge (checks.yml), and a release only packages what passed them. When
+# nothing shows that exactly these files passed, such as after a commit pushed straight to main, the release runs the
+# checks itself, and publishes only if they pass.
 #
 # Versions and notes come from the tags and commit messages (scripts/release/). The version is set in the build only:
 # nothing is committed back to main. Pushes that change only the website or docs make no beta (paths-ignore below).
@@ -45,12 +48,15 @@ jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # to find the pull request's checks of the same files
     outputs:
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
       skip: ${{ steps.plan.outputs.skip }}
-      checked_as: ${{ steps.plan.outputs.checked_as }}
+      checked: ${{ steps.plan.outputs.checked }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,7 +70,9 @@ jobs:
       - name: Release rules tests
         run: node --test "scripts/release/*.test.mjs"
       - id: plan
-        name: Work out the version and the notes
+        name: Work out the version, the notes and whether the checks have passed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/release/plan.mjs --notes notes.md
       - uses: actions/upload-artifact@v7
         with:
@@ -73,6 +81,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Only when nothing shows that these files passed before.
+  checks:
+    name: Check
+    needs: plan
+    if: needs.plan.outputs.skip != 'true' && needs.plan.outputs.checked == ''
+    uses: ./.github/workflows/checks.yml
+
   builds:
     name: Build
     needs: plan
@@ -80,13 +95,16 @@ jobs:
     uses: ./.github/workflows/builds.yml
     with:
       version: ${{ needs.plan.outputs.version }}
-      # A full release of a commit that is already a beta: its checks passed then, so the app is only packaged.
-      package_only: ${{ needs.plan.outputs.checked_as != '' }}
 
   publish:
     name: Publish ${{ needs.plan.outputs.tag }}
-    needs: [plan, builds]
-    if: needs.plan.outputs.skip != 'true' && (github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main'))
+    needs: [plan, checks, builds]
+    # Never without the checks: passed here, or before the merge. The first line is for the second case, where the checks
+    # job is skipped: without it GitHub would skip this one too.
+    if: >-
+      !cancelled() && needs.builds.result == 'success'
+      && (needs.checks.result == 'success' || (needs.checks.result == 'skipped' && needs.plan.outputs.checked != ''))
+      && (github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -125,7 +143,7 @@ jobs:
   website:
     name: Website
     needs: [plan, publish]
-    if: needs.plan.outputs.prerelease == 'false'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.plan.outputs.prerelease == 'false' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

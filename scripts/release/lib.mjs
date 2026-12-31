@@ -82,6 +82,20 @@ export function checkedAs(tagsOnCommit) {
   return betas.length ? betas[betas.length - 1].tag : null;
 }
 
+/** What the Checks workflow calls its record that the files of a git tree passed (checks.yml, the record job). */
+export const recordName = (tree) => `checked-${tree}`;
+
+/**
+ * The run that checked a tree, from GitHub's list of artifacts, or null. Only a record that is still there and was made
+ * in this repository counts: a pull request from a fork runs the workflow as the fork wrote it, so its record proves
+ * nothing, and the release checks those files itself.
+ */
+export function recordedRun(artifacts, tree) {
+  const mine = (artifacts ?? []).filter((a) => a.name === recordName(tree) && a.expired === false
+    && a.workflow_run?.id && a.workflow_run.repository_id && a.workflow_run.head_repository_id === a.workflow_run.repository_id);
+  return mine.length ? Math.max(...mine.map((a) => a.workflow_run.id)) : null;
+}
+
 // Commits that say nothing about the app: the hand-made releases' version bumps, and commits whose subject starts
 // with CI:, Site: or Docs: (the release machinery, the website, the docs).
 const NOT_THE_APP = /^(Release \d|(CI|Site|Docs):)/i;
