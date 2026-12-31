@@ -90,7 +90,7 @@ const STATES = {
   // A latching power switch and a touch aux switch: the kind lists and the touch threshold field.
   'wiring-switch-kinds': { page: 'wiring', js: run("click('button[aria-label=\"Power switch kind\"]'); await sleep(300); click('[role=option]', 'Latching'); await sleep(500); click('button[aria-label=\"Aux switch kind\"]'); await sleep(300); click('[role=option]', 'Touch'); await sleep(600);") },
   // The Shadowfoil prop chosen, with its gestures open: SA22C's choices, and no preon.
-  'wiring-sf24': { page: 'wiring', js: run("click('[role=combobox][aria-label=\"Prop file\"]'); await sleep(300); click('[role=option]', 'Shadowfoil SF24'); await sleep(500); click('[data-testid=gestures] > button'); await sleep(500);") },
+  'wiring-sf24': { page: 'wiring', js: run("click('[role=combobox][aria-label=\"Prop file\"]'); await sleep(300); click('[role=option]', 'Shadowfoil SF24'); await sleep(500); click('.gopen'); await sleep(500);") },
   // Fonts already on the card: the list under the chosen ones, a used font's X, and backing up and removing, asked and done
   // (the fixture card loses its last font each time).
   'fonts-also-on-card': { page: 'fonts', js: run(OWN_CARD + "[...document.querySelectorAll('.listsec')].find((e) => e.textContent.includes('Also on the card')).scrollIntoView({ block: 'center' }); await sleep(300);") },
@@ -101,8 +101,8 @@ const STATES = {
   'card-font-picked': { page: 'live-card', js: run("await sleep(1500); click('tbody tr:not(.grp)'); await sleep(400);") },
   // Gestures opened, with a swing and a twist turned on: every choice the Fett263 prop has. The saber is kept between
   // window sizes, so a switch the last one turned on is left alone.
-  'wiring-gestures-off': { page: 'wiring', js: run("click('[data-testid=gestures] > button'); await sleep(300); document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
-  'wiring-gestures': { page: 'wiring', js: run("click('[data-testid=gestures] > button'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
+  'wiring-gestures-off': { page: 'wiring', js: run("click('.gopen'); await sleep(300); document.querySelector('.gcard').scrollIntoView(); await sleep(500);") },
+  'wiring-gestures': { page: 'wiring', js: run("click('.gopen'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('.gcard').scrollIntoView(); await sleep(500);") },
   'diag-reboot': { page: 'diag', js: run("const i = document.querySelector('input[placeholder=\"Type a command\"]'); i.focus(); typeInto(i, 'reboot'); await sleep(200); i.form.requestSubmit(); await sleep(600);") },
 };
 // The guided tour: its steps are counted from its words (src/renderer/src/tourSteps.ts: one `title:` per step; a test
@@ -302,7 +302,7 @@ SERIES['assistant-themes'] = { page: 'presets', shots: [
 ] };
 // Wiring's Gestures open, in every theme.
 SERIES['wiring-gestures-themes'] = { page: 'wiring', shots: [
-  { name: 'wiring-gestures-open', js: run("click('[data-testid=gestures] > button'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
+  { name: 'wiring-gestures-open', js: run("click('.gopen'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('.gcard').scrollIntoView(); await sleep(500);") },
   ...themeIds.map((id) => ({ name: `wiring-gestures-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(500);`) })),
 ] };
 // The board drawing on Wiring: following the page as it changes, then the soldered pads marked in its dialog, the wiring
@@ -332,12 +332,12 @@ const pads = (body) => run(`const mark = (...pins) => { for (const p of pins) { 
   ${body}`);
 SERIES['wiring-pads'] = { page: 'wiring', shots: [
   { name: 'wiring-pads-start', js: pads("await sleep(500); for (let b; (b = document.querySelector('[aria-label=\"Fewer blades\"]')) && !b.disabled;) { b.click(); await sleep(150); } drawn('start');") },
-  { name: 'wiring-pads-v2', js: pads("click('[role=radio]', 'proffieboard v2'); await sleep(600); drawn('V2');") },
+  { name: 'wiring-pads-v2', js: pads("click('[role=radio][aria-label=\"Proffieboard V2\"]'); await sleep(600); drawn('V2');") },
   // A saber with most of its pads soldered, all of them in the guess.
   { name: 'wiring-pads-many', js: pads("click('button', 'the soldered pads'); await sleep(400); await still('bladePin', 'blade2Pin', 'blade3Pin', 'bladePowerPin1', 'bladePowerPin2', 'bladePowerPin3', 'bladePowerPin4', 'powerButtonPin', 'auxPin', 'BATT +', 'GND by BATT +', 'Speaker +', 'Speaker −'); await sleep(300); suggested('many');") },
   { name: 'wiring-pads-blade', js: pads("click('[role=dialog] button', 'clear'); await sleep(200); click('[role=dialog] button', 'done'); await sleep(300); click('button.bcard.sum'); await sleep(600); drawn('blade 1 open');") },
   { name: 'wiring-pads-clash', js: pads("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(600); drawn('aux on Data 1');") },
-  { name: 'wiring-pads-v3', js: pads("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Button 2'); await sleep(300); click('[role=radio]', 'proffieboard v3'); await sleep(600); drawn('V3');") },
+  { name: 'wiring-pads-v3', js: pads("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Button 2'); await sleep(300); click('[role=radio][aria-label=\"Proffieboard V3\"]'); await sleep(600); drawn('V3');") },
   { name: 'wiring-pads-pick-empty', js: pads("click('button', 'the soldered pads'); await sleep(400); const c = [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent === 'Clear'); if (!c.disabled) c.click(); await sleep(300); suggested('nothing marked');") },
   { name: 'wiring-pads-pick', js: pads("await still('bladePin', 'bladePowerPin1', 'bladePowerPin2', 'bladePowerPin3', 'bladePowerPin6', 'powerButtonPin', 'auxPin', 'blade5Pin', 'BATT +', 'GND by BATT +', 'Speaker +', 'Speaker −'); await sleep(300); if (!document.querySelector('[role=dialog] .chip.warn')) mark('blade2Pin'); await sleep(300); suggested('marked');") },
   { name: 'wiring-pads-pick-back', js: pads("click('[role=dialog] [role=radio]', 'sd card side'); await sleep(500);") },
@@ -346,7 +346,7 @@ SERIES['wiring-pads'] = { page: 'wiring', shots: [
 ] };
 // The drawing with a pad two things are on and pads the solder disagrees about, then the dialog, both in every theme.
 SERIES['wiring-pads-themes'] = { page: 'wiring', shots: [
-  { name: 'wiring-pads-themes-start', js: pads("click('[role=radio]', 'proffieboard v2'); await sleep(400); click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(400); click('button', 'the soldered pads'); await sleep(400); mark('bladePin', 'blade2Pin', 'bladePowerPin1', 'bladePowerPin2', 'powerButtonPin', 'BATT +'); await sleep(300); click('[role=dialog] button', 'keep my wiring'); await sleep(500);") },
+  { name: 'wiring-pads-themes-start', js: pads("click('[role=radio][aria-label=\"Proffieboard V2\"]'); await sleep(400); click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(400); click('button', 'the soldered pads'); await sleep(400); mark('bladePin', 'blade2Pin', 'bladePowerPin1', 'bladePowerPin2', 'powerButtonPin', 'BATT +'); await sleep(300); click('[role=dialog] button', 'keep my wiring'); await sleep(500);") },
   ...themeIds.map((id) => ({ name: `wiring-pads-${id}`, js: pads(`document.documentElement.dataset.theme = '${id}'; await sleep(400); drawn('${id}');`) })),
   { name: 'wiring-pads-themes-dialog', js: pads("click('button', 'the soldered pads'); await sleep(400); mark('bladePowerPin3'); await sleep(500);") },
   ...themeIds.map((id) => ({ name: `wiring-pads-pick-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(400);`) })),

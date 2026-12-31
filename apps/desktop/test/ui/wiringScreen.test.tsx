@@ -58,7 +58,7 @@ async function setup(r: SaberRecord, o: BoardOpts & ApiOpts & { noSaber?: boolea
 
 /**
  * A choice in a radio group. Found by its text, not its accessible name: the first choice of each group is named after
- * the group's label instead (see 'names each choice after its own text', which checks the names).
+ * the group's label instead (see 'names each choice in full', which checks the names).
  */
 const radio = (group: string, name: string) => within(screen.getByRole('radiogroup', { name: group })).getAllByRole('radio').find((r) => r.textContent?.trim() === name) as HTMLInputElement;
 const checked = (el: HTMLElement) => (el as HTMLInputElement).checked || el.getAttribute('aria-checked') === 'true';
@@ -93,9 +93,11 @@ describe('the heading', () => {
     expect(screen.getByRole('heading', { name: /Wiring of Nihilus/ })).toBeTruthy();
   });
 
-  it('says a planned saber has not been connected yet', async () => {
-    await setup(rec({ planned: true }));
-    expect(pageText()).toContain('planned ahead; the hilt has not been connected yet');
+  it('has the board and the config file button beside the name', async () => {
+    await setup(rec());
+    const head = within(screen.getByRole('heading', { name: /Wiring of Nihilus/ }).parentElement!);
+    expect(head.getByRole('radiogroup', { name: 'Proffieboard model' })).toBeTruthy();
+    expect(head.getByRole('button', { name: 'Compare with a config file…' })).toBeTruthy();
   });
 });
 
@@ -157,7 +159,7 @@ describe('saving', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 
 describe('the board', () => {
-  it('names each choice after its own text', async () => {
+  it('names each choice in full, though the button says only V2 or V3', async () => {
     await setup(rec());
     expect(within(screen.getByRole('radiogroup', { name: 'Proffieboard model' })).getByRole('radio', { name: 'Proffieboard V2' })).toBeTruthy();
     expect(within(screen.getByRole('radiogroup', { name: 'How many buttons' })).getByRole('radio', { name: '1' })).toBeTruthy();
@@ -165,8 +167,8 @@ describe('the board', () => {
 
   it('checks neither board while it is not known, and asks which it is', async () => {
     await setup(rec({}, { boardFrom: undefined }));
-    expect(checked(radio('Proffieboard model', 'Proffieboard V2'))).toBe(false);
-    expect(checked(radio('Proffieboard model', 'Proffieboard V3'))).toBe(false);
+    expect(checked(radio('Proffieboard model', 'V2'))).toBe(false);
+    expect(checked(radio('Proffieboard model', 'V3'))).toBe(false);
     expect(pageText()).toContain('Which Proffieboard is this?');
     expect(pageText()).not.toContain('Its config name suggests');
   });
@@ -179,20 +181,20 @@ describe('the board', () => {
 
   it('saves the board the owner chooses, as the owner\'s choice', async () => {
     const s = await setup(rec({}, { boardFrom: undefined }));
-    await s.user.click(radio('Proffieboard model', 'Proffieboard V3'));
+    await s.user.click(radio('Proffieboard model', 'V3'));
     await settle();
     expect(s.lastSave()).toMatchObject({ board: 'V3', boardFrom: 'owner' });
-    expect(checked(radio('Proffieboard model', 'Proffieboard V3'))).toBe(true);
+    expect(checked(radio('Proffieboard model', 'V3'))).toBe(true);
     expect(pageText()).not.toContain('Which Proffieboard is this?');
   });
 
   it('fixes a board read from the bootloader', async () => {
     await setup(rec({ bootloader: { serial: 'B1', flashBytes: 262144, board: 'V2', at: '2026-11-10T10:00:00.000Z' } }, { boardFrom: undefined }));
-    expect(checked(radio('Proffieboard model', 'Proffieboard V2'))).toBe(true);
-    const v3 = radio('Proffieboard model', 'Proffieboard V3');
+    expect(checked(radio('Proffieboard model', 'V2'))).toBe(true);
+    const v3 = radio('Proffieboard model', 'V3');
     expect(isDisabled(v3)).toBe(true);
     expect((v3.getAttribute('title') ?? '') + (v3.closest('label')?.getAttribute('title') ?? '') + pageText()).toMatch(new RegExp(`The saber${ap}s bootloader showed a Proffieboard V2`));
-    expect(pageText()).toContain('Read from the saber at its last install.');
+    expect(pageText()).toMatch(new RegExp(`Hiltwright read which board this is from the saber at its last install, so the other one can${ap}t be chosen\\.`));
   });
 
   it('offers Check the board while the board is unknown and the saber is plugged in', async () => {
@@ -302,22 +304,40 @@ describe('buttons and prop file', () => {
 
 describe('gestures', () => {
   const section = () => screen.getByRole('region', { name: 'Gestures' });
-  const open = (user: ReturnType<typeof userEvent.setup>) => user.click(within(section()).getByRole('button', { name: /Gestures/ }));
+  const opener = () => within(section()).getByRole('button', { name: /^Force push and more/ });
+  const open = (user: ReturnType<typeof userEvent.setup>) => user.click(opener());
   const sw = (name: string) => screen.getByRole('switch', { name });
 
-  it('is one line that says what is on, until it is opened', async () => {
+  it('shows the movements at once, and the rest when opened', async () => {
     const s = await setup(rec({}, { gestures: { on: ['swing', 'twist'], twistOff: true } }));
-    expect(section().textContent).toBe('GesturesSwing or twist to turn on, twist to turn off');
-    expect(screen.queryByRole('switch', { name: 'Swing to turn on' })).toBeNull();
-    await open(s.user);
     expect(checked(sw('Swing to turn on'))).toBe(true);
     expect(checked(sw('Stab to turn on'))).toBe(false);
     expect(checked(sw('Twist to turn off'))).toBe(true);
+    // What a movement is shows on hover until the rest is open.
+    expect(sw('Stab to turn on').title).toBe('Jab forward until the tip taps something.');
+    expect(section().textContent).not.toContain('Jab forward');
+    expect(screen.queryByRole('switch', { name: 'Force push any time' })).toBeNull();
+    expect(opener().getAttribute('aria-expanded')).toBe('false');
+    await open(s.user);
+    expect(opener().getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(opener().getAttribute('aria-controls')!)!.textContent).toContain('Jab forward until the tip taps something.');
+    expect(checked(sw('Force push any time'))).toBe(false);
+    await open(s.user);
+    expect(screen.queryByRole('switch', { name: 'Force push any time' })).toBeNull();
+  });
+
+  it('says how much is on under the closed button', async () => {
+    const s = await setup(rec({}, { gestures: { on: ['swing'], push: true, battleMode: true } }));
+    expect(opener().textContent).toBe('Force push and more2 on');
+    // With no gesture to turn the blade on, Battle Mode has nothing to start with, so it does not count.
+    await s.user.click(sw('Swing to turn on'));
+    expect(opener().textContent).toBe('Force push and more1 on');
+    await open(s.user);
+    expect(opener().textContent).toBe('Force push and more');
   });
 
   it('saves each gesture turned on, and leaves nothing behind when all are off again', async () => {
     const s = await setup(rec());
-    expect(section().textContent).toContain('None. Turn the blade on or off by moving the saber.');
     await open(s.user);
     // What belongs to turning on by gesture is offered once there is one.
     expect(screen.queryByRole('switch', { name: 'Start Battle Mode too' })).toBeNull();
@@ -335,7 +355,7 @@ describe('gestures', () => {
     for (const name of ['Thrust to turn on', 'Swing to turn on', 'Twist to turn off', 'Force push any time']) await s.user.click(sw(name));
     await s.user.click(radio('How long to push', 'Normal'));
     await settle();
-    expect(section().textContent).toContain('None.');
+    expect(within(section()).getAllByRole('switch').some(checked)).toBe(false);
     expect(s.lastSave().gestures?.on).toBeUndefined();
   });
 
@@ -350,14 +370,13 @@ describe('gestures', () => {
     expect(push.getByText(/A light shove is enough/)).toBeTruthy();
     // Both of Twist's switches are on its one line; the words of a line with a single switch press that switch.
     expect(line('Twist to turn on')).toBe(line('Twist to turn off'));
-    await s.user.click(screen.getByText('Stab')); expect(checked(sw('Stab to turn on'))).toBe(true);
-    await s.user.click(screen.getByText('Twist')); expect(checked(sw('Twist to turn on')) || checked(sw('Twist to turn off'))).toBe(false);
+    await s.user.click(within(line('Stab to turn on')).getByText('Stab')); expect(checked(sw('Stab to turn on'))).toBe(true);
+    await s.user.click(within(line('Twist to turn on')).getByText('Twist')); expect(checked(sw('Twist to turn on')) || checked(sw('Twist to turn off'))).toBe(false);
   });
 
   it('keeps the wiring confirmed', async () => {
     const s = await setup(rec({}, withWiringConfirmation(model({ blades: [MAIN], boardFrom: 'owner' }), true)));
     expect(checked(confirmSwitch())).toBe(true);
-    await open(s.user);
     await s.user.click(sw('Twist to turn on'));
     await settle();
     expect(checked(confirmSwitch())).toBe(true);
@@ -367,24 +386,22 @@ describe('gestures', () => {
   it('offers what the prop file has, keeps the rest for another prop, and says when there is none', async () => {
     const g = { on: ['swing', 'stab'] as ('swing' | 'stab')[], push: true };
     const bc = await setup(rec({}, { prop: 'bc', gestures: g }));
-    expect(section().textContent).toContain('Swing to turn on, force push');
     await open(bc.user);
+    expect(checked(sw('Swing to turn on'))).toBe(true);
     expect(screen.queryByRole('switch', { name: 'Stab to turn on' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Play the preon first' })).toBeNull();
     await bc.user.click(sw('Twist to turn on'));
     await settle();
     expect(bc.lastSave().gestures).toEqual({ on: ['swing', 'twist', 'stab'], push: true });
     cleanup();
-    const plain = await setup(rec({}, { prop: 'default', gestures: g }));
-    expect(section().textContent).toContain('Not with this prop file');
-    await open(plain.user);
+    await setup(rec({}, { prop: 'default', gestures: g }));
     expect(section().textContent).toContain('Choose Fett263, SA22C, BC or Shadowfoil SF24 as the prop file to use them.');
     expect(within(section()).queryAllByRole('switch')).toHaveLength(0);
+    expect(within(section()).queryAllByRole('button')).toHaveLength(0);
   });
 
   it('shows a number from a config file that is none of the choices', async () => {
-    const s = await setup(rec({}, { gestures: { on: ['swing'], swingSpeed: 300 } }));
-    await open(s.user);
+    await setup(rec({}, { gestures: { on: ['swing'], swingSpeed: 300 } }));
     expect(section().textContent).toContain('Set to 300 degrees a second by the config file.');
   });
 });
@@ -539,10 +556,10 @@ describe('confirming the wiring', () => {
   it('withdraws the confirmation when the board changes, and brings it back when it changes back', async () => {
     const s = await setup(rec({}, withWiringConfirmation(model({ blades: [MAIN] }), true)));
     expect(checked(confirmSwitch())).toBe(true);
-    await s.user.click(radio('Proffieboard model', 'Proffieboard V3'));
+    await s.user.click(radio('Proffieboard model', 'V3'));
     expect(checked(confirmSwitch())).toBe(false);
     expect(isDisabled(fontsNext())).toBe(true);
-    await s.user.click(radio('Proffieboard model', 'Proffieboard V2'));
+    await s.user.click(radio('Proffieboard model', 'V2'));
     expect(checked(confirmSwitch())).toBe(true);
     expect(isDisabled(fontsNext())).toBe(false);
   });

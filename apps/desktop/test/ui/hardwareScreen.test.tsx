@@ -23,7 +23,7 @@ const ACCENT = withKind({ ...px('b3', 'accent', 'blade3Pin', ['bladePowerPin4'])
 
 interface Swap { variants: BladeVariant[]; onVariants: (v: BladeVariant[]) => void; measure: () => Promise<number | null>; measureBlocked: string | null }
 /** `detected`: the pixel counts the board reported, as the saber's info has them (empty: none). */
-interface Opts { blades?: ModelBlade[]; board?: BoardModel; detected?: number[]; locked?: boolean; swap?: Partial<Swap> }
+interface Opts { blades?: ModelBlade[]; board?: BoardModel; detected?: number[]; locked?: boolean; swap?: Partial<Swap>; boardKnown?: boolean; buttonPins?: string[]; settings?: Map<string, string> }
 
 function setup(o: Opts = {}) {
   const onChange = vi.fn();
@@ -33,7 +33,7 @@ function setup(o: Opts = {}) {
     const [blades, setBlades] = useState<ModelBlade[]>(o.blades ?? [MAIN]);
     const [variants, setVariants] = useState<BladeVariant[]>(variantsNow);
     const swap = o.swap ? { measure: vi.fn(async () => null), measureBlocked: null, ...o.swap, variants, onVariants: (v: BladeVariant[]) => { onVariants(v); variantsNow = v; setVariants(v); } } : undefined;
-    return <HardwareEditor blades={blades} board={o.board ?? 'V2'} detected={o.detected ?? []} locked={o.locked ?? false} onChange={(b: ModelBlade[]) => { onChange(b); setBlades(b); }} {...(swap ? { swap } : {})} />;
+    return <HardwareEditor blades={blades} board={o.board ?? 'V2'} boardKnown={o.boardKnown} buttonPins={o.buttonPins} settings={o.settings} detected={o.detected ?? []} locked={o.locked ?? false} onChange={(b: ModelBlade[]) => { onChange(b); setBlades(b); }} {...(swap ? { swap } : {})} />;
   }
   render(<Wrapper />);
   const last = (): ModelBlade[] => onChange.mock.calls[onChange.mock.calls.length - 1][0];
@@ -299,16 +299,32 @@ describe('what a blade is and is built from', () => {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-describe('the pin table', () => {
-  it('names the board and says No conflicts for valid wiring', () => {
+describe('the blade pins', () => {
+  const pins = () => screen.getByRole('complementary', { name: 'Blade pins' });
+
+  it('has a line for each pin in use, the rest named together, and says No conflicts for valid wiring', () => {
     setup({ blades: [MAIN, CRYSTAL] });
-    expect(text()).toContain('Pins · Proffieboard V2');
-    expect(text()).toContain('No conflicts');
+    expect(pins().textContent).toContain('No conflicts');
+    expect([...pins().querySelectorAll('.pin')].map((e) => e.textContent)).toEqual(['bladePinBlade 1', 'blade2PinBlade 2', 'LED 1Blade 2', 'LED 2Blade 1', 'LED 3Blade 1']);
+    expect(pins().textContent).toContain('Not in use: blade3Pin, blade4Pin, LED 4 to 6.');
   });
 
   it('follows the board it is given', () => {
     setup({ board: 'V3' });
-    expect(text()).toContain('Pins · Proffieboard V3');
+    expect(pins().textContent).toContain('Not in use: blade2Pin, blade3Pin, blade4Pin, LED 1, LED 4 to 6, Free 1 to 3.');
+  });
+
+  it('says nothing of unused pins until the board is chosen', () => {
+    setup({ boardKnown: false });
+    expect(pins().textContent).toContain('bladePin');
+    expect(pins().textContent).not.toContain('Not in use');
+  });
+
+  it('counts a pin a button or an installer’s setting holds as in use, and a button on a blade’s pin as a problem', () => {
+    setup({ board: 'V3', buttonPins: ['blade6Pin', 'bladePin'], settings: new Map([['blade7Pin', 'Blade detect']]) });
+    expect([...pins().querySelectorAll('.pin')].map((e) => e.textContent)).toEqual(['bladePinBlade 1 + Aux button', 'blade6PinPower button', 'blade7PinBlade detect', 'LED 2Blade 1', 'LED 3Blade 1']);
+    expect(pins().textContent).toContain('1 problem');
+    expect(pins().textContent).toContain('LED 4 to 6, Free 1.');
   });
 
   it('says Shared power when two blades share a power pin', () => {

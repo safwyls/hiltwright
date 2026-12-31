@@ -13,6 +13,8 @@ import { Gestures } from './Gestures';
 import { HardwareEditor } from './Hardware';
 import { PadPicker } from './PadPicker';
 import { gapWords, padGaps, solderedOn } from './padGuess';
+import { reveal } from './pageParts';
+import { settingPads } from './hardwareModel';
 import { FEATURES } from './features';
 import type { Board } from './board';
 import { Icon } from './Icon';
@@ -129,15 +131,20 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
     })().finally(() => { if (live) setConfigLooking(false); });
     return () => { live = false; };
   }, [saber?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The button is in the page's header and what the file says stands further down, which can be out of sight.
+  const configAt = useRef<HTMLDivElement>(null);
+  const [picks, setPicks] = useState(0);
+  useEffect(() => { if (picks && configAt.current) reveal(configAt.current); }, [picks]);
   const pickConfig = async () => {
     setConfigNote(null);
     try {
       const f = await window.hiltwright.sd.pickConfig();
       if (!f) return;
       const wiring = wiringFromConfig(f.text);
-      if (!wiring) { setConfigNote(`${f.name} has no BladeConfig table, so it says nothing about the wiring.`); return; }
-      setConfig({ name: f.name, from: 'file', where: null, wiring });
+      if (wiring) setConfig({ name: f.name, from: 'file', where: null, wiring });
+      else setConfigNote(`${f.name} has no BladeConfig table, so it says nothing about the wiring.`);
     } catch (err) { setConfigNote(String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')); }
+    setPicks((n) => n + 1);
   };
   /** Fill in the wiring from the config, and check builds against it. A board read from the saber itself stays. */
   const useConfigWiring = () => {
@@ -205,50 +212,68 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
   return (
     <div className="work" style={{ gridTemplateColumns: 'minmax(0,1fr) 340px' }}>
       <section className="panel fill" aria-label="Wiring">
-        <div className="ph"><h2>Wiring of {saber.name}</h2>{saber.planned && <span className="hint">planned ahead; the hilt has not been connected yet</span>}</div>
-        <div className="pb col scroll" style={{ gap: 14 }}>
-          {!saber.planned && detected.length > 0 && !confirmed && (
-            <div className="note"><Icon name="info" /><span>The saber reported {detected.length} pixel blade{detected.length === 1 ? '' : 's'} ({detected.join(', ')} px). That is a starting point, not the wiring: check each blade's data pin and power pins against what the installer wrote down.</span></div>
-          )}
-          {/* Top-aligned: the board's hint under its control must not lift it above the others. */}
-          <div className="row wrap" style={{ gap: 14, alignItems: 'flex-start' }} data-tour="wiring-basics">
+        {/* The board stands apart from the rest: which pads there are, and so everything below, follows from it. */}
+        <div className="ph whead" style={{ paddingBlock: 7 }}><h2 className="ellip" style={{ minWidth: 0 }} title={saber.name}>Wiring of {saber.name}</h2>
+          <div className="row" style={{ gap: 14, flex: 'none' }}>
+            {!config && <button type="button" className="btn sm ghost" aria-label="Compare with a config file…" title="Compare the wiring with an installer’s config file" onClick={() => void pickConfig()}><span className="b"><span className="i"><span>Compare<span className="wide"> with a config file</span>…</span></span></span></button>}
             {/* Not a <label>: one would name, and pass its clicks to, the first choice inside it. */}
-            <div className="field"><span className="label">Board</span>
+            <div className="row" style={{ gap: 10 }} data-tour="wiring-board"><span className="label">Proffieboard</span>
               <div className="seg" role="radiogroup" aria-label="Proffieboard model" style={{ height: 32 }}>
-                {(['V2', 'V3'] as BoardModel[]).map((b) => <button key={b} type="button" role="radio" aria-checked={boardChosen && draft.board === b} className={boardChosen && draft.board === b ? 'on' : ''} style={{ height: 30 }} disabled={fromBootloader && draft.board !== b} title={fromBootloader && draft.board !== b ? `The saber's bootloader showed a Proffieboard ${draft.board}` : undefined} onClick={() => { if (!fromBootloader) change({ board: b, boardFrom: 'owner' }); }}>Proffieboard {b}</button>)}
-              </div>
-              {fromBootloader && <span className="hint">Read from the saber at its last install.</span>}
-            </div>
-            <div className="field"><span className="label">Buttons</span>
-              <div className="seg" role="radiogroup" aria-label="How many buttons" style={{ height: 32 }}>
-                {([1, 2, 3] as const).map((n) => <button key={n} type="button" role="radio" aria-checked={draft.buttons === n} className={draft.buttons === n ? 'on' : ''} style={{ height: 30 }} onClick={() => change({ buttons: n })}>{n}</button>)}
+                {(['V2', 'V3'] as BoardModel[]).map((b) => <button key={b} type="button" role="radio" aria-label={`Proffieboard ${b}`} aria-checked={boardChosen && draft.board === b} className={boardChosen && draft.board === b ? 'on' : ''} style={{ height: 30 }} disabled={fromBootloader && draft.board !== b} title={fromBootloader && draft.board !== b ? `The saber's bootloader showed a Proffieboard ${draft.board}` : undefined} onClick={() => { if (!fromBootloader) change({ board: b, boardFrom: 'owner' }); }}>{b}</button>)}
               </div>
             </div>
-            <label className="field grow" style={{ minWidth: 260 }}><span className="label">Prop file (how the buttons behave)</span>
-              <span className="input sans" style={{ height: 32 }}><span className="ellip">{propLabel(draft)}</span><span className="caret"><Icon name="down" /></span>
-                <Select value={draft.prop} aria-label="Prop file" onChange={(e) => chooseProp(e.target.value as Prop)}>{PROPS.map((p) => <option key={p.value} value={p.value}>{p.value === 'custom' && draft.customProp ? `Custom · ${draft.customProp.file}` : p.label}</option>)}</Select></span>
-            </label>
           </div>
-          <ButtonPins model={draft} onChange={(patch) => change(patch)} />
-          {draft.prop === 'custom' && (
-            <div className={`note${draft.customProp ? '' : ' amber'}`}><Icon name={draft.customProp ? 'info' : 'warn'} /><span className="col" style={{ gap: 8 }}>
-              {draft.customProp
-                ? <span>Building with the prop file <b style={{ fontWeight: 600 }}>{draft.customProp.file}</b> ({draft.customProp.propType ?? 'no PROP_TYPE'}). {draft.customProp.like
-                    ? `The file is a version of the ${PROPS.find((p) => p.value === draft.customProp?.like)?.label ?? draft.customProp.like} prop, so Hiltwright adds that prop's options and checks, as it would for the one that comes with ${BUNDLED_PROPS[draft.customProp.like] ? 'Hiltwright' : 'ProffieOS'}.`
-                    : 'Hiltwright does not know this prop, so it adds none of its options and checks nothing about it: options it needs go in the prop file itself. The compiler still checks it.'} Hiltwright keeps its own copy: change the file, then choose it again to build with the new version.</span>
-                : <span>Choose the prop file (a .h file) to build with. Hiltwright puts the file beside the props that come with ProffieOS, so it can include them.</span>}
-              <span className="row"><button type="button" className="btn sm" onClick={() => void pickProp()}><span className="b"><span className="i">{draft.customProp ? 'Choose another file…' : 'Choose the prop file…'}</span></span></button></span>
+        </div>
+        <div className="pb col scroll wbody" style={{ gap: 18 }}>
+          {!boardChosen && (
+            <div className="note amber"><Icon name="warn" /><span className="col" style={{ gap: 8 }}>
+              <span>Which Proffieboard is this? Check the label on the board (V2.2 or V3.x) and choose it above. Nothing is built until you do.{suggestion ? ` Its config name suggests a ${suggestion}.` : ''}</span>
+              {live && !saber.planned && <>
+                <span>Or let Hiltwright check: the saber restarts into bootloader mode for a few seconds, its flash size is read, and it comes straight back. Nothing is written.</span>
+                <span className="row"><button type="button" className="btn sm" disabled={checking || board.busy} onClick={() => void runCheck()}><span className="b"><span className="i">{checking ? <Loader size="sm" /> : <Icon name="usb" />}{checking ? 'Checking the board…' : 'Check the board'}</span></span></button></span>
+              </>}
             </span></div>
           )}
-          {propNote && <div className="note red"><Icon name="x" /><span>{propNote}</span></div>}
-          <Gestures model={draft} onChange={(patch) => change(patch)} />
+          {checked && <div className={`note ${checked.tone}`}><Icon name={checked.tone === 'green' ? 'check' : checked.tone === 'red' ? 'x' : 'warn'} /><span>{checked.text}</span></div>}
+          {corrected && fromBootloader && <div className="note amber"><Icon name="warn" /><span>The saber's bootloader showed a Proffieboard {corrected.actual} at its last install, so the board was corrected from {corrected.saved}. Check the pins and confirm the wiring again.</span></div>}
+          {outside && <div className="note amber"><Icon name="warn" /><span>{outside}</span></div>}
+          <div className="wcols">
+            <div className="col" style={{ gap: 14, minWidth: 0 }}>
+              <div className="col" style={{ gap: 14 }} data-tour="wiring-basics">
+                <div className="row" style={{ gap: 14 }}>
+                  <div className="field" style={{ flex: 'none' }}><span className="label">Buttons</span>
+                    <div className="seg" role="radiogroup" aria-label="How many buttons" style={{ height: 32 }}>
+                      {([1, 2, 3] as const).map((n) => <button key={n} type="button" role="radio" aria-checked={draft.buttons === n} className={draft.buttons === n ? 'on' : ''} style={{ height: 30 }} onClick={() => change({ buttons: n })}>{n}</button>)}
+                    </div>
+                  </div>
+                  <label className="field grow"><span className="label ellip">Prop file (how the buttons behave)</span>
+                    <span className="input sans" style={{ height: 32 }}><span className="ellip">{propLabel(draft)}</span><span className="caret"><Icon name="down" /></span>
+                      <Select value={draft.prop} aria-label="Prop file" onChange={(e) => chooseProp(e.target.value as Prop)}>{PROPS.map((p) => <option key={p.value} value={p.value}>{p.value === 'custom' && draft.customProp ? `Custom · ${draft.customProp.file}` : p.label}</option>)}</Select></span>
+                  </label>
+                </div>
+                <ButtonPins model={draft} onChange={(patch) => change(patch)} />
+              </div>
+              {draft.prop === 'custom' && (
+                <div className={`note${draft.customProp ? '' : ' amber'}`}><Icon name={draft.customProp ? 'info' : 'warn'} /><span className="col" style={{ gap: 8 }}>
+                  {draft.customProp
+                    ? <span>Building with the prop file <b style={{ fontWeight: 600 }}>{draft.customProp.file}</b> ({draft.customProp.propType ?? 'no PROP_TYPE'}). {draft.customProp.like
+                        ? `The file is a version of the ${PROPS.find((p) => p.value === draft.customProp?.like)?.label ?? draft.customProp.like} prop, so Hiltwright adds that prop's options and checks, as it would for the one that comes with ${BUNDLED_PROPS[draft.customProp.like] ? 'Hiltwright' : 'ProffieOS'}.`
+                        : 'Hiltwright does not know this prop, so it adds none of its options and checks nothing about it: options it needs go in the prop file itself. The compiler still checks it.'} Hiltwright keeps its own copy: change the file, then choose it again to build with the new version.</span>
+                    : <span>Choose the prop file (a .h file) to build with. Hiltwright puts the file beside the props that come with ProffieOS, so it can include them.</span>}
+                  <span className="row"><button type="button" className="btn sm" onClick={() => void pickProp()}><span className="b"><span className="i">{draft.customProp ? 'Choose another file…' : 'Choose the prop file…'}</span></span></button></span>
+                </span></div>
+              )}
+              {propNote && <div className="note red"><Icon name="x" /><span>{propNote}</span></div>}
+            </div>
+            <Gestures model={draft} onChange={(patch) => change(patch)} />
+          </div>
           {config ? (() => {
             const w = config.wiring;
             const diffs = compareWiring(draft, w);
             const danger = diffs.some((d) => d.danger);
             const kept = draft.wiringReference?.file === config.name;
             return (
-              <div className={`note${danger ? ' red' : diffs.length || w.unreadable.length ? ' amber' : ' green'}`}><Icon name={diffs.length || w.unreadable.length ? 'warn' : 'check'} /><span className="col" style={{ gap: 6 }}>
+              <div ref={configAt} className={`note${danger ? ' red' : diffs.length || w.unreadable.length ? ' amber' : ' green'}`}><Icon name={diffs.length || w.unreadable.length ? 'warn' : 'check'} /><span className="col" style={{ gap: 6 }}>
                 <span><b style={{ fontWeight: 600 }}>{config.name}</b> {config.from === 'card' ? `on ${saber.name}’s card in the card reader (${config.where})` : 'from this computer'} describes {w.board ? `a Proffieboard ${w.board}, ` : ''}{w.buttons != null ? `${w.buttons} button${w.buttons === 1 ? '' : 's'}, ` : ''}{w.blades.length} blade{w.blades.length === 1 ? '' : 's'}:</span>
                 <span className="col" style={{ gap: 2 }}>{w.blades.map((b, i) => <span key={b.id} className="small mono">Blade {i + 1}: {w.unreadable.some((u) => u.blade === i + 1) ? 'not readable here' : bladeWords(b)}</span>)}{w.buttonPins.length > 0 && <span className="small mono">Buttons: {buttonWords(w)}</span>}</span>
                 {w.unreadable.length > 0 && <span className="small">Hiltwright cannot read {w.unreadable.map((u) => `blade ${u.blade}`).join(', ')} ({w.unreadable[0].text}). Check {w.unreadable.length === 1 ? 'its' : 'their'} pins against the config by hand.</span>}
@@ -279,11 +304,10 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
                 {configNote && <span className="small">{configNote}</span>}
               </span></div>
             );
-          })() : (
-            <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+          })() : (configLooking || draft.wiringReference || configNote) && (
+            <div ref={configAt} className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
               {configLooking && <span className="row hint small" style={{ gap: 8 }}><Loader size="sm" />Looking for the installer{'’'}s config on the card…</span>}
               {draft.wiringReference && (() => { const d = compareWiring(draft, draft.wiringReference); return <span className={`small${d.some((x) => x.danger) ? '' : ' hint'}`}>{d.length ? `Differs from ${draft.wiringReference.file}: ${d.map(differenceText).join('; ')}.` : `Matches ${draft.wiringReference.file}, the config builds are checked against.`}</span>; })()}
-              <button type="button" className="btn sm ghost" onClick={() => void pickConfig()}><span className="b"><span className="i">Compare with a config file…</span></span></button>
               {configNote && <span className="small">{configNote}</span>}
             </div>
           )}
@@ -293,19 +317,11 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
               <span className="row"><button type="button" className="btn sm ghost" onClick={() => change({ boardDefines: undefined })}><span className="b"><span className="i">Leave them out</span></span></button></span>
             </span></div>
           )}
-          {!boardChosen && (
-            <div className="note amber"><Icon name="warn" /><span className="col" style={{ gap: 8 }}>
-              <span>Which Proffieboard is this? Check the label on the board (V2.2 or V3.x) and choose it above. Nothing is built until you do.{suggestion ? ` Its config name suggests a ${suggestion}.` : ''}</span>
-              {live && !saber.planned && <>
-                <span>Or let Hiltwright check: the saber restarts into bootloader mode for a few seconds, its flash size is read, and it comes straight back. Nothing is written.</span>
-                <span className="row"><button type="button" className="btn sm" disabled={checking || board.busy} onClick={() => void runCheck()}><span className="b"><span className="i">{checking ? <Loader size="sm" /> : <Icon name="usb" />}{checking ? 'Checking the board…' : 'Check the board'}</span></span></button></span>
-              </>}
-            </span></div>
+          <div className="wrule" />
+          {!saber.planned && detected.length > 0 && !confirmed && (
+            <div className="note"><Icon name="info" /><span>The saber reported {detected.length} pixel blade{detected.length === 1 ? '' : 's'} ({detected.join(', ')} px). That is a starting point, not the wiring: check each blade's data pin and power pins against what the installer wrote down.</span></div>
           )}
-          {checked && <div className={`note ${checked.tone}`}><Icon name={checked.tone === 'green' ? 'check' : checked.tone === 'red' ? 'x' : 'warn'} /><span>{checked.text}</span></div>}
-          {corrected && fromBootloader && <div className="note amber"><Icon name="warn" /><span>The saber's bootloader showed a Proffieboard {corrected.actual} at its last install, so the board was corrected from {corrected.saved}. Check the pins and confirm the wiring again.</span></div>}
-          {outside && <div className="note amber"><Icon name="warn" /><span>{outside}</span></div>}
-          <HardwareEditor blades={draft.blades} board={draft.board} detected={detected} locked={board.busy} buttonPins={buttonPins(draft)} onOpen={setOpenBlade} onChange={(b: ModelBlade[]) => change({ blades: b })}
+          <HardwareEditor blades={draft.blades} board={draft.board} boardKnown={boardChosen} detected={detected} locked={board.busy} buttonPins={buttonPins(draft)} settings={settingPads(draft)} onOpen={setOpenBlade} onChange={(b: ModelBlade[]) => change({ blades: b })}
             swap={FEATURES.bladeId ? {
               variants: draft.bladeId?.variants ?? [],
               onVariants: (v: BladeVariant[]) => change(v.length ? { bladeId: { variants: v } } : { bladeId: undefined }),
@@ -337,6 +353,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           <div className="head"><b>Pads on the board</b>{boardChosen && <span className="what">Proffieboard {draft.board}</span>}</div>
           {boardChosen ? <>
             <BoardPads model={draft} focus={openBlade} />
+            {fromBootloader && <span className="hint">Hiltwright read which board this is from the saber at its last install, so the other one can{'’'}t be chosen.</span>}
             <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setPicking(true)}><span className="b"><span className="i">{solderedOn(draft).size ? 'Change the soldered pads…' : 'Mark the soldered pads…'}</span></span></button>
           </> : <span className="hint">Choose the board, and its pads are drawn here.</span>}
         </div>

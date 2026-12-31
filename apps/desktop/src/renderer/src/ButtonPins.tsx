@@ -16,6 +16,7 @@ const KIND_TITLE: Record<ButtonKind, string> = {
   'latching-inverted': 'A latching switch wired the other way round: the saber is on while it is up (open).',
   touch: 'A bare metal contact that reacts to a touch. Only the three button pads can read touch.',
 };
+const THRESHOLD_TITLE = "How far the touch reading must change to count as a touch. ProffieOS's own touch configs use 1700; raise it if the switch triggers by itself, lower it if a touch is missed.";
 
 export function ButtonPins({ model, onChange }: { model: SaberConfigModel; onChange: (patch: Partial<Pick<SaberConfigModel, 'buttonPins' | 'buttonKinds'>>) => void }) {
   const pins = buttonPins(model);
@@ -32,36 +33,31 @@ export function ButtonPins({ model, onChange }: { model: SaberConfigModel; onCha
   };
   const kindLabel = (k: ButtonKind) => BUTTON_KINDS.find((x) => x.kind === k)?.label ?? k;
   const custom = pins.some((p, i) => p !== DEFAULT_BUTTON_PINS[i]) || switches.some((s) => s.kind !== 'momentary');
+  // Only a touch switch has a threshold, so that column is there once a button is one.
+  const touch = switches.some((s) => s.kind === 'touch');
   return (
-    <div className="col" style={{ gap: 8 }}>
-      <div className="row wrap" style={{ gap: 14, alignItems: 'flex-start' }}>
+    <div className="col" style={{ gap: 10 }}>
+      <div className={`btnpins${touch ? ' touch' : ''}`}>
+        <div><span className="label">Button</span><span className="label">Soldered to</span><span className="label">Switch</span>{touch && <span className="label" title={THRESHOLD_TITLE}>Threshold</span>}</div>
         {pins.map((pin, i) => {
           const s = switches[i];
           return (
-            <div key={i} className="col" style={{ gap: 8, minWidth: 220 }} role="group" aria-label={`${BUTTON_NAMES[i]} button`}>
-              <label className="field"><span className="label">{BUTTON_NAMES[i]} button pin</span>
-                <span className={`input sans${bad.has(pin) ? ' bad' : ''}`} style={{ height: 32 }}><span className="ellip">{optionText(pin)}</span><span className="caret"><Icon name="down" /></span>
-                  <Select value={pin} aria-label={`${BUTTON_NAMES[i]} button pin`} onChange={(e) => onChange({ buttonPins: withButtonPin(model.buttonPins, i, e.target.value) })}>
-                    {/* A pin this board lacks (after a board change) stays listed, so the field shows what is chosen. */}
-                    {!options.some((o) => o.pin === pin) && <option value={pin}>{optionText(pin)}</option>}
-                    {options.map((o) => <option key={o.pin} value={o.pin}>{optionText(o.pin)}</option>)}
-                  </Select></span>
-              </label>
-              <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
-                <label className="field grow"><span className="label">{BUTTON_NAMES[i]} switch</span>
-                  <span className="input sans" style={{ height: 32 }} title={KIND_TITLE[s.kind]}><span className="ellip">{kindLabel(s.kind)}</span><span className="caret"><Icon name="down" /></span>
-                    <Select value={s.kind} aria-label={`${BUTTON_NAMES[i]} switch kind`} onChange={(e) => { const kind = e.target.value as ButtonKind; onChange({ buttonKinds: withButtonKind(model.buttonKinds, i, kind === 'touch' ? { kind, threshold: TOUCH_DEFAULT_THRESHOLD } : { kind }) }); }}>
-                      {BUTTON_KINDS.map((k) => <option key={k.kind} value={k.kind} title={KIND_TITLE[k.kind]}>{k.label}</option>)}
-                    </Select></span>
-                </label>
-                {s.kind === 'touch' && (
-                  <label className="field" title="How far the touch reading must change to count as a touch. ProffieOS's own touch configs use 1700; raise it if the switch triggers by itself, lower it if a touch is missed.">
-                    <span className="label">Threshold</span>
-                    <span className="input" style={{ width: 96, height: 32 }}><input type="number" min={1} max={TOUCH_MAX_THRESHOLD} value={s.threshold} aria-label={`${BUTTON_NAMES[i]} touch threshold`}
-                      onChange={(e) => onChange({ buttonKinds: withButtonKind(model.buttonKinds, i, { kind: 'touch', threshold: Math.min(TOUCH_MAX_THRESHOLD, Math.max(1, Math.round(Number(e.target.value) || 1))) }) })} /></span>
-                  </label>
-                )}
-              </div>
+            <div key={i} role="group" aria-label={`${BUTTON_NAMES[i]} button`}>
+              <span className="nm">{BUTTON_NAMES[i]}</span>
+              <span className={`input sans${bad.has(pin) ? ' bad' : ''}`} title={optionText(pin)}><span className="ellip">{optionText(pin)}</span><span className="caret"><Icon name="down" /></span>
+                <Select value={pin} aria-label={`${BUTTON_NAMES[i]} button pin`} onChange={(e) => onChange({ buttonPins: withButtonPin(model.buttonPins, i, e.target.value) })}>
+                  {/* A pin this board lacks (after a board change) stays listed, so the field shows what is chosen. */}
+                  {!options.some((o) => o.pin === pin) && <option value={pin}>{optionText(pin)}</option>}
+                  {options.map((o) => <option key={o.pin} value={o.pin}>{optionText(o.pin)}</option>)}
+                </Select></span>
+              <span className="input sans" title={KIND_TITLE[s.kind]}><span className="ellip">{kindLabel(s.kind)}</span><span className="caret"><Icon name="down" /></span>
+                <Select value={s.kind} aria-label={`${BUTTON_NAMES[i]} switch kind`} onChange={(e) => { const kind = e.target.value as ButtonKind; onChange({ buttonKinds: withButtonKind(model.buttonKinds, i, kind === 'touch' ? { kind, threshold: TOUCH_DEFAULT_THRESHOLD } : { kind }) }); }}>
+                  {BUTTON_KINDS.map((k) => <option key={k.kind} value={k.kind} title={KIND_TITLE[k.kind]}>{k.label}</option>)}
+                </Select></span>
+              {s.kind === 'touch' && (
+                <span className="input" title={THRESHOLD_TITLE}><input type="number" min={1} max={TOUCH_MAX_THRESHOLD} value={s.threshold} aria-label={`${BUTTON_NAMES[i]} touch threshold`}
+                  onChange={(e) => onChange({ buttonKinds: withButtonKind(model.buttonKinds, i, { kind: 'touch', threshold: Math.min(TOUCH_MAX_THRESHOLD, Math.max(1, Math.round(Number(e.target.value) || 1))) }) })} /></span>
+              )}
             </div>
           );
         })}

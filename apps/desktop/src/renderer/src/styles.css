@@ -318,24 +318,55 @@ td.fit{width:100%;max-width:0}
 .bcard{border:1px solid var(--line);border-radius:var(--r-panel);background:var(--bar)}
 .bcard.open{border-color:var(--sel)}
 .bcard.warn{border-color:var(--amber)}
-/* Wiring's gestures: a line for each movement, its switches in columns at the right, its own setting under it. */
-.glist{border-top:1px solid var(--line);container-type:inline-size}
-.gline{display:grid;grid-template-columns:minmax(0,1fr) 76px 76px;align-items:center;gap:10px 8px;padding:10px 14px;border-top:1px solid var(--line)}
-.glist>div:first-child>.gline:first-child{border-top:0}
+/* Wiring's two columns: the buttons beside the gestures, then the blades beside their pins, with the second column the
+   same width in both. One column where the page is narrow. */
+.wbody,.whead{container-type:inline-size}
+.wcols{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.wrule{height:1px;flex:none;background:var(--line)}
+/* A line for each button: its name, the pad it is soldered to and the kind of switch, under one row of headings. */
+.btnpins{display:grid;grid-template-columns:auto minmax(0,1.7fr) minmax(0,1fr);gap:8px 12px}
+.btnpins.touch{grid-template-columns:auto minmax(0,1.7fr) minmax(0,1fr) 88px}
+.btnpins>div{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center}
+.btnpins .nm{font-size:13.5px;font-weight:600}.btnpins .input{height:32px}
+/* The gestures: a line for each movement, its switches in columns at the right, its own setting under it. */
+.gest{display:contents}
+.gline{display:grid;grid-template-columns:minmax(0,1fr) 62px;align-items:center;gap:10px 8px;padding:10px 14px;border-top:1px solid var(--line)}
 .gline .what{display:flex;flex-direction:column;gap:2px;min-width:0}.gline label.what{cursor:pointer}
 .gline .nm{font-size:13.5px;font-weight:600}
 .gline .cell{display:flex;justify-content:center;text-align:center}
-.gline.head{padding:9px 14px 7px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);background:color-mix(in srgb,var(--text) 3%,transparent)}
-.gline .gset{grid-column:1/-1;display:grid;grid-template-columns:108px max-content minmax(0,1fr);align-items:center;gap:8px 14px;padding:2px 0 4px 14px;border-left:2px solid var(--line2)}
-.gline .gset .nm{font-size:13px}
-@container (max-width:640px){.gline .gset .hint{grid-column:1/-1}}
-.glist>.foot{display:block;padding:11px 14px 13px;border-top:1px solid var(--line)}
+.gline .cell:empty{display:none}
+.gline.head{padding:9px 14px 7px;border-top:0;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);background:color-mix(in srgb,var(--text) 3%,transparent)}
+.gline.head>span:only-child{grid-column:1/-1}
+.gline.head b{font-size:13.5px;font-weight:600;letter-spacing:normal;text-transform:none;color:var(--text)}
+.gline .gset{grid-column:1/-1;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;justify-items:start;gap:6px 14px}
+.gline .gset .nm{font-size:13px}.gline .gset .hint{grid-column:1/-1}
+/* The movements, small enough to stand beside the buttons. */
+.gcard .gline{grid-template-columns:minmax(0,1fr) 62px 62px;gap:2px 4px;padding:4px 12px}
+.gcard .gline.head{padding:7px 12px 6px}
+.gcard .gline .gset{grid-template-columns:minmax(0,1fr);gap:4px;padding:2px 0 4px}
+.gopen{display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border-top:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--holo)}
+.gopen:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.gopen:focus-visible{outline-offset:-3px}.gcard{overflow:hidden}
+.gopen svg{width:14px;height:14px;flex:none}.gopen .hint{font-weight:400}
+.gmore{grid-column:1/-1}
+.gwhat{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 16px;margin:0;padding:11px 14px 13px;border-bottom:1px solid var(--line)}
+.gwhat dt{font-size:13px;font-weight:600}.gwhat dd{margin:2px 0 0}
+.gcols.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.gcols.two>:last-child{border-left:1px solid var(--line)}
+.gmore>.foot{display:block;padding:11px 14px 13px;border-top:1px solid var(--line)}
+@container (max-width:640px){
+  .whead .wide{display:none}
+  .wcols,.gcols.two{grid-template-columns:minmax(0,1fr)}
+  .gcols.two>:last-child{border-left:0;border-top:1px solid var(--line)}
+}
 .sum{display:flex;align-items:center;gap:14px;min-height:46px;padding:0 16px;width:100%}
 .sum .g{width:22px;height:22px;display:flex;color:var(--holo);flex:none}
 .sum .g svg{width:22px;height:22px}
-.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r-field);overflow:hidden;background:var(--field);flex-wrap:wrap}
-.seg button{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;font-size:12.5px;font-weight:600;color:var(--dim);border-right:1px solid var(--line2)}
-.seg button:last-child{border-right:0}
+/* Too long for one row, the buttons are shared evenly between two and fill both, with a line between every two of them.
+   Each draws its right and bottom line in the gap beside it; the box's own edge cuts off the outermost ones. A browser
+   without balance (the website's workshop can meet one) wraps where the row is full. */
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r-field);overflow:hidden;background:var(--field);gap:1px;flex-wrap:wrap;flex-wrap:balance}
+.seg button{position:relative;display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 14px;font-size:12.5px;font-weight:600;color:var(--dim)}
+.seg button::after{content:"";position:absolute;inset:0 -1px -1px 0;border:solid var(--line2);border-width:0 1px 1px 0;pointer-events:none}
 .seg button svg{width:15px;height:15px}
 .seg button.on{font-weight:600}
 .seg button:hover:not(.on){color:var(--hi)}
