@@ -379,3 +379,50 @@ describe('an honest preview', () => {
     for (const k of ['Variation', 'AltF', 'SyncAltToVariance', 'ColorChange', 'TimeBend', 'HardStripes', 'FireDelay', 'Deep', 'WavLen', 'SoundLevel', 'ClashImpactF', 'HeldStill']) expect(APPROXIMATE_WORDS[k], k).toBeTruthy();
   });
 });
+
+describe('ColorSelect', () => {
+  // The selection is a count: the colour shown is selection % N, as color_select.h has it. Before this the demo room
+  // read it as a fraction of 32768, so a counter of 1 or 2 still showed the first colour.
+  const led0 = (text: string, script: (sim: BladeSim) => void) => {
+    registerStyleSim('cs', evaluateStyle(parseStyle(text)).make);
+    try { const sim = new BladeSim('cs', 4); sim.setOn(true); sim.frame(0); script(sim); return [...sim.leds.slice(0, 3)]; } finally { unregisterStyleSim('cs'); }
+  };
+
+  it('picks the colour by count, and wraps', () => {
+    const pick = (n: number) => led0(`ColorSelect<Int<${n}>, TrInstant, Red, Green, Blue>`, (sim) => { sim.frame(50); });
+    expect(pick(0)).toEqual([1, 0, 0]);
+    expect(pick(1)).toEqual([0, 1, 0]);
+    expect(pick(2)).toEqual([0, 0, 1]);
+    expect(pick(3)).toEqual([1, 0, 0]);
+    expect(pick(-1)).toEqual([0, 0, 1]);
+  });
+
+  it('a counter steps through the colours, one per effect', () => {
+    const style = 'ColorSelect<IncrementWithReset<EffectPulseF<EFFECT_CLASH>, EffectPulseF<EFFECT_NEWFONT>, Int<2>>, TrInstant, Red, Green, Blue>';
+    expect(led0(style, (sim) => { sim.frame(50); })).toEqual([1, 0, 0]);
+    expect(led0(style, (sim) => { sim.trigger('clash'); sim.frame(50); sim.frame(100); })).toEqual([0, 1, 0]);
+    expect(led0(style, (sim) => { sim.trigger('clash'); sim.frame(50); sim.trigger('clash'); sim.frame(100); sim.frame(150); })).toEqual([0, 0, 1]);
+  });
+
+  it('fades from the old colour to the new one with its transition', () => {
+    const style = 'ColorSelect<IncrementWithReset<EffectPulseF<EFFECT_CLASH>>, TrFade<400>, Red, Blue>';
+    const mid = led0(style, (sim) => { sim.trigger('clash'); sim.frame(50); sim.frame(250); });
+    expect(mid[0]).toBeGreaterThan(0.2); expect(mid[0]).toBeLessThan(0.8);
+    expect(mid[2]).toBeGreaterThan(0.2); expect(mid[2]).toBeLessThan(0.8);
+    expect(led0(style, (sim) => { sim.trigger('clash'); sim.frame(50); sim.frame(250); sim.frame(600); })).toEqual([0, 0, 1]);
+  });
+});
+
+describe('CenterDistF', () => {
+  // center_dist.h counts a full blade length as 32768, so the end of the blade is 16384 from the middle. The
+  // evaluator used to double that, which squeezed every style that remaps a blade around its middle.
+  it('is half scale at the hilt end and zero at the centre', () => {
+    registerStyleSim('cd', evaluateStyle(parseStyle('Mix<CenterDistF<>, Black, White>')).make);
+    try {
+      const sim = new BladeSim('cd', 8); sim.setOn(true); sim.frame(0); sim.frame(50);
+      expect(sim.leds[0]).toBeGreaterThan(0.45); expect(sim.leds[0]).toBeLessThan(0.55);
+      expect(sim.leds[2 * 3]).toBeGreaterThan(0.2); expect(sim.leds[2 * 3]).toBeLessThan(0.3);
+      expect(sim.leds[4 * 3]).toBe(0);
+    } finally { unregisterStyleSim('cd'); }
+  });
+});

@@ -281,7 +281,22 @@ export function evaluateStyle(root: Node): { make: () => ColorFn & { /** The sam
       case 'AlphaL': { const l = layer(a[0]); const f = fn(a[1], 32768); return { run(c) { l.run(c); f.run(c); }, get: (led) => { const alpha = f.get(led); return alpha <= 0 ? TRANSPARENT : scalePx(l.get(led), alpha); } }; }
       case 'AlphaMixL': { const f = fn(a[0], 32768); const cols = a.slice(1).map(layer); return { run(c) { f.run(c); for (const x of cols) x.run(c); }, get(led) { const alpha = f.get(led); if (alpha <= 0 || !cols.length) return TRANSPARENT; return scalePx(mixN(cols, alpha, led), alpha); } }; }
       case 'Mix': { const f = fn(a[0], 0); const cols = a.slice(1).map(layer); return { run(c) { f.run(c); for (const x of cols) x.run(c); }, get: (led) => (cols.length ? mixN(cols, f.get(led), led) : TRANSPARENT) }; }
-      case 'ColorSelect': { const f = fn(a[0], 0); const cols = a.slice(2).map(layer); return { run(c) { f.run(c); for (const x of cols) x.run(c); }, get: (led) => (cols.length ? cols[clamp(Math.floor((f.get(led) * cols.length) / 32769), 0, cols.length - 1)].get(led) : TRANSPARENT) }; }
+      case 'ColorSelect': {
+        // As color_select.h: the colour shown is selection % N (a count, not a fraction of 32768), and a change of
+        // selection runs the transition from the old colour to the new one.
+        const f = fn(a[0], 0); const t = tr(a[1]); const cols = a.slice(2).map(layer); let sel = 0; let old = 0;
+        return {
+          run(c) {
+            f.run(c); for (const x of cols) x.run(c);
+            if (!cols.length) return;
+            let v = Math.trunc(f.get(0)); while (v < 0) v += cols.length << 8;
+            const now = v % cols.length;
+            if (now !== sel) { old = sel; sel = now; t.begin(); }
+            if (sel !== old) { t.run(c); if (t.done()) old = sel; }
+          },
+          get: (led) => (!cols.length ? TRANSPARENT : sel !== old ? t.get(led, cols[old].get(led), cols[sel].get(led)) : cols[sel].get(led)),
+        };
+      }
       case 'ColorChange': approx('ColorChange'); return layer(a[1]);
       case 'Gradient': return opaque(P.gradient(a.map(color)));
       case 'Rainbow': return opaque(P.rainbow());
@@ -455,7 +470,7 @@ export function evaluateStyle(root: Node): { make: () => ColorFn & { /** The sam
       case 'IsLessThan': { const x = fn(a[0], 0); const y = fn(a[1], 0); return { run(c) { x.run(c); y.run(c); }, get: (led) => (x.get(led) < y.get(led) ? 32768 : 0) }; }
       case 'IsBetween': { const x = fn(a[0], 0); const lo = fn(a[1], 0); const hi = fn(a[2], 32768); return { run(c) { x.run(c); lo.run(c); hi.run(c); }, get: (led) => (x.get(led) >= lo.get(led) && x.get(led) <= hi.get(led) ? 32768 : 0) }; }
       case 'LayerFunctions': { const fs = a.map((x) => fn(x, 0)); return { run(c) { for (const f of fs) f.run(c); }, get(led) { let inv = 32768; for (const f of fs) inv = Math.trunc((inv * (32768 - clamp(f.get(led), 0, 32768))) / 32768); return 32768 - inv; } }; }
-      case 'CenterDistF': { const centre = fn(a[0], 16384); let n = 132; return { run(c) { centre.run(c); n = c.n; }, get: (led) => Math.min(32768, Math.abs(Math.trunc((led * 32768) / n) - centre.get(led)) * 2) }; }
+      case 'CenterDistF': { const centre = fn(a[0], 16384); let n = 132; return { run(c) { centre.run(c); n = c.n; }, get: (led) => Math.abs(Math.trunc((led * 32768) / n) - centre.get(led)) }; } // as center_dist.h: a full blade length counts as 32768
       case 'Variation': approx('Variation'); return P.constInt(0);
       case 'AltF': approx('AltF'); return P.constInt(0);
       case 'SyncAltToVarianceF': approx('SyncAltToVariance'); return P.constInt(0);
