@@ -1,7 +1,8 @@
 // node --test "scripts/release/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeList, checkedAs, composeNotes, fullTagProblem, latestFull, nextBeta, parseTag, previousFull, previousRelease } from './lib.mjs';
+import { checkedRunFor } from './checked.mjs';
+import { changeList, checkedAs, composeNotes, fullTagProblem, latestFull, nextBeta, parseTag, previousFull, previousRelease, recordedRun } from './lib.mjs';
 
 const TAGS = ['voicepacks-1', 'v0.2.0-beta.17', 'v0.2.0', 'v0.3.0', 'v0.3.1-beta.1', 'v0.3.1-beta.2', 'v0.3.1-alpha.1'];
 
@@ -50,6 +51,33 @@ test('a commit is already checked only when it is a beta', () => {
   assert.equal(checkedAs(['v0.4.1']), null);
   assert.equal(checkedAs(['v0.4.1', 'voicepacks-1', 'v0.4.1-alpha.1', 'pre-beta-squash-backup']), null);
   assert.equal(checkedAs([]), null);
+});
+
+const TREE = 'a'.repeat(40);
+const record = (id, over = {}, run = {}) => ({ name: `checked-${TREE}`, expired: false, workflow_run: { id, repository_id: 7, head_repository_id: 7, ...run }, ...over });
+
+test('files are already checked only when a run in this repository recorded exactly them', () => {
+  assert.equal(recordedRun([record(11), record(12)], TREE), 12);
+  // Other files, a record GitHub no longer keeps, or one from a fork, whose own copy of the workflow made it.
+  assert.equal(recordedRun([record(11, { name: `checked-${'b'.repeat(40)}` })], TREE), null);
+  assert.equal(recordedRun([record(11, { expired: true })], TREE), null);
+  assert.equal(recordedRun([record(11, {}, { head_repository_id: 8 })], TREE), null);
+  assert.equal(recordedRun([record(11, {}, { head_repository_id: null, repository_id: null })], TREE), null);
+  assert.equal(recordedRun([], TREE), null);
+  assert.equal(recordedRun(undefined, TREE), null);
+});
+
+test('looking up the checks: the run is named, and any doubt means checking again', async () => {
+  const env = { GITHUB_REPOSITORY: 'me/app', GH_TOKEN: 'made-up' };
+  const asked = [];
+  const answer = (body, ok = true) => async (url) => { asked.push(url); return { ok, status: ok ? 200 : 403, json: async () => body }; };
+  assert.equal(await checkedRunFor(TREE, env, answer({ artifacts: [record(12)] })), 'https://github.com/me/app/actions/runs/12');
+  assert.equal(asked[0], `https://api.github.com/repos/me/app/actions/artifacts?per_page=100&name=checked-${TREE}`);
+  assert.equal(await checkedRunFor(TREE, env, answer({ artifacts: [] })), null);
+  assert.equal(await checkedRunFor(TREE, env, answer({}, false)), null);
+  assert.equal(await checkedRunFor(TREE, env, async () => { throw new Error('no network'); }), null);
+  // On a PC there is no token: nothing is asked.
+  assert.equal(await checkedRunFor(TREE, {}, async () => { throw new Error('asked'); }), null);
 });
 
 test('the release before a version', () => {

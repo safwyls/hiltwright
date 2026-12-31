@@ -4,7 +4,7 @@ How Hiltwright releases are made, full or beta, and how an installed copy then f
 
 ## Cutting a release
 
-- **A beta: merge into `main`.** Every push to `main` (a merged pull request, or a commit pushed straight to it) makes the next beta and publishes it as a pre-release. Betas number on from the newest full release: after `v0.3.0` they are `0.3.1-beta.1`, `0.3.1-beta.2` and so on, until `v0.3.1` is tagged, after which they are `0.3.2-beta.N`. A push that changes only the website, the docs or Markdown files (`site/`, `docs/`, `design/`, `*.md`) makes no beta.
+- **A beta: merge into `main`.** Every push to `main` (a merged pull request, or a commit pushed straight to it) makes the next beta and publishes it as a pre-release. The checks run on the pull request before the merge ([below](#checks-before-a-merge)), so after it the app is only packaged and published, in about 5 minutes. Betas number on from the newest full release: after `v0.3.0` they are `0.3.1-beta.1`, `0.3.1-beta.2` and so on, until `v0.3.1` is tagged, after which they are `0.3.2-beta.N`. A push that changes only the website, the docs or Markdown files (`site/`, `docs/`, `design/`, `*.md`) makes no beta.
 - **A full release: push a `vX.Y.Z` tag** on a commit that is on `main`:
 
   ```
@@ -12,7 +12,7 @@ How Hiltwright releases are made, full or beta, and how an installed copy then f
   git push origin v0.3.1
   ```
 
-  Tag the newest beta's commit when you can (wait for its run to finish): the checks it passed aren't run again, so the release takes about 5 minutes rather than 15. The tag's message (with `-a`) opens the release notes, above the list of changes; a plain `git tag v0.3.1` works too, without that opening. The release is published as **Latest**, and the website is rebuilt so its Download page offers it. A tag that isn't newer than the newest full release, or isn't on `main`, is refused, and nothing is published.
+  Tag the newest beta's commit when you can (wait for its run to finish): its checks have passed, so the release takes about 5 minutes. A commit nothing has checked is checked as part of its release, which then takes about 15 minutes. The tag's message (with `-a`) opens the release notes, above the list of changes; a plain `git tag v0.3.1` works too, without that opening. The release is published as **Latest**, and the website is rebuilt so its Download page offers it. A tag that isn't newer than the newest full release, or isn't on `main`, is refused, and nothing is published.
 - **To aim the betas at a bigger version** (0.4.0 rather than 0.3.2), set the root `package.json`'s version to it in a commit on `main`. Betas are then `0.4.0-beta.N` until `v0.4.0` is tagged. Otherwise `package.json`'s version is left alone: no release changes it on `main`.
 
 Then check from an installed copy: About, **Check now** (a beta copy, or a full one with **Get beta updates** on, for a beta). GitHub's release feed can lag a few minutes behind a new release.
@@ -26,9 +26,10 @@ Then check from an installed copy: About, **Check now** (a beta copy, or a full 
 `.github/workflows/release.yml` ("Release") runs on every push to `main` and every pushed `vX.Y.Z` tag, one run at a time in order (a newer push replaces a run still waiting, and its beta carries both changes):
 
 1. **Plan** (`scripts/release/plan.mjs`): works out the version from the tags and writes the release notes from the commit messages. For a beta: the changes since the release before it, then what the earlier betas since the last full release brought. For a full release: the tag's message, then every change since the last full release. The wording around the lists is `docs/release-notes-template.md`. Commits whose subject starts with `CI:`, `Site:` or `Docs:` are left out of the lists, so a commit's subject is what users read: write it for them. A commit that is already a release (a run started again) makes nothing. The rules are tested in `scripts/release/lib.test.mjs` (`node --test "scripts/release/*.test.mjs"`), and the plan job runs those tests first.
-2. **Build** (`.github/workflows/builds.yml`, below), on Windows and on a Mac, with the version set in the three package files and the lockfile for the build only. Nothing is committed back. A full release of a commit that is already a beta skips the type checks, tests and firmware compiles and only packages the app, because a beta is tagged only after all of those passed on both systems. A commit with no beta tag of its own (a merge that changed only the docs, say) gets every check. A beta's own files can't be published as the full release: the version is inside the app, so the copy would still call itself a beta and be offered the full release over and over.
-3. **Publish**: checks that all five files are there and that `latest.yml` names this version, creates the release as a **draft** with the files (a draft is invisible to installed copies), then publishes it: a beta as a pre-release, a full release as Latest. If the release already exists (made by hand on GitHub, or left by a run that stopped part way), its files are replaced and its notes kept.
-4. **Website**, full releases only: starts `pages.yml` on `main`. The site reads the newest full release from the tags (`site/build.mjs`), so a beta never reaches its Download page.
+2. **Check** (`.github/workflows/checks.yml`, below), only when nothing shows that exactly these files have passed already. The plan looks for the record a pull request's checks leave, and for a full release also for a beta tag on the same commit, since a beta is published only after its checks. So a merged pull request isn't checked twice, while these are checked here: a commit pushed straight to `main`, a merge after `main` had moved on (the two were never tested together), a merge made before the checks were done, and a pull request from a fork (which runs the fork's own copy of the workflow).
+3. **Build** (`.github/workflows/builds.yml`, below), on Windows and on a Mac, with the version set in the three package files and the lockfile for the build only. Nothing is committed back. It runs beside the checks when there are any. A beta's own files can't be published as the full release: the version is inside the app, so the copy would still call itself a beta and be offered the full release over and over.
+4. **Publish**, only when the checks passed, here or before the merge: makes sure all five files are there and that `latest.yml` names this version, creates the release as a **draft** with the files (a draft is invisible to installed copies), then publishes it: a beta as a pre-release, a full release as Latest. If the release already exists (made by hand on GitHub, or left by a run that stopped part way), its files are replaced and its notes kept.
+5. **Website**, full releases only: starts `pages.yml` on `main`. The site reads the newest full release from the tags (`site/build.mjs`), so a beta never reaches its Download page.
 
 The five files on every release, with the names electron-builder gives them:
 
@@ -41,7 +42,7 @@ The five files on every release, with the names electron-builder gives them:
 
 There is no `beta.yml`: electron-builder writes only `latest.yml` for a GitHub build, whatever the version, and that is the file an installed beta falls back to.
 
-**If a run fails**, nothing is published, and no version number is used up: fix the cause on `main` (the next push makes the beta), or for a full release, start the failed run again from the Actions tab. **To try a change to the release process** without publishing, run Release by hand from the Actions tab on a branch: it plans and builds, shows the notes in the run's summary, and attaches the builds and notes to the run.
+**If a run fails**, nothing is published, and no version number is used up: fix the cause on `main` (the next push makes the beta), or for a full release, start the failed run again from the Actions tab. **To try a change to the release process** without publishing, run Release by hand from the Actions tab on a branch: it plans, checks if it has to, and builds, shows the notes in the run's summary, and attaches the builds and notes to the run.
 
 **Font packs.** The six `.hwpack` files in `apps/desktop/resources/packs/` are in git, so every build has them. Only if a font changes, rebuild them (see [font-packs.md](font-packs.md)):
 
@@ -51,11 +52,19 @@ npm run fontpacks --workspace @hiltwright/desktop -- "<folder of the default SD 
 
 **Before 0.3.1-beta.3**, releases were built on the owner's PC and uploaded by hand, with a release commit on a branch off `main`, and hand-written notes in `docs/release-notes-<version>.md`. The website still uses such a file for a version that has one (0.3.0).
 
-## Builds on GitHub
+## Checks before a merge
 
-`.github/workflows/builds.yml` ("Builds") has a Windows job and a macOS job. Each runs the tests, does the real first-time toolchain setup, compiles real firmware with it, and packages the app with the six free font packs (from the repository) and the bundled voice pack (downloaded from its release). The Release workflow calls it with the release's version. Run by hand from the Actions tab, it makes test builds and attaches them to the run (`hiltwright-windows`, `hiltwright-macos`); nothing is published. Its **Only package the app** box (`package_only`) leaves out the type checks, tests and firmware compiles, as a full release of a beta's commit does.
+`.github/workflows/checks.yml` ("Checks") runs on every pull request to `main`, and again on each push to it, except when only the website, the docs or Markdown files change (those make no beta either). It has a Windows job and a macOS job. Each runs the type checks and the tests, builds the app without packaging it, does the real first-time toolchain setup, and compiles real firmware with it. GitHub runs it on the pull request merged with `main` as it was then.
+
+When both jobs pass, a last one leaves an artifact named `checked-<git tree>`. A git tree stands for the exact files, whatever the commit, so the squashed commit on `main` has the same tree as the pull request that was tested, unless `main` moved on in between. That is what the Release workflow looks for. GitHub keeps it for 90 days.
+
+Nothing stops a merge while the checks are running or after they failed. To have GitHub do that, add a ruleset for `main` in the repository's settings that requires the **Windows** and **macOS** checks. A pull request that changes only the website or the docs never starts them, though, so it would wait for them forever: a ruleset like that needs the `paths-ignore` list taken out of `checks.yml`. Either way nothing unchecked is published, because the release checks it.
 
 The Windows job runs the tests with coverage (`npm run coverage`) and puts a table of it, by workspace and folder, on the run's summary page (`scripts/coverage-summary.mjs`). Locally, `npm run coverage` writes `coverage/index.html` in each workspace.
+
+## Builds on GitHub
+
+`.github/workflows/builds.yml` ("Builds") has a Windows job and a macOS job. Each packages the app with the six free font packs (from the repository) and the bundled voice pack (downloaded from its release), and runs no checks. The Release workflow calls it with the release's version. Run by hand from the Actions tab, it makes test builds and attaches them to the run (`hiltwright-windows`, `hiltwright-macos`); nothing is published.
 
 Neither build is signed with a certificate. The macOS one is signed ad hoc, so macOS asks before it opens it. To build on a PC instead (`npm ci`, `npm test`, `npm run typecheck`, `npm run dist`, which writes into `apps/desktop/release/` and never publishes), see the checks below; it's for trying a build, not for releasing.
 

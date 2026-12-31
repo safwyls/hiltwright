@@ -1,10 +1,9 @@
-# Checks Hiltwright on Windows and on a Mac, and builds the app for each. The Release workflow (release.yml) calls it
-# for every release with the release's version, and publishes what it builds. Run by hand (Actions, "Builds", Run
-# workflow) it makes test builds: they are attached to the run as artifacts, and nothing is published.
+# Packages Hiltwright for Windows and for a Mac. The Release workflow (release.yml) calls it for every release with the
+# release's version, and publishes what it builds. Run by hand (Actions, "Builds", Run workflow) it makes test builds:
+# they are attached to the run as artifacts, and nothing is published.
 #
-# What each job proves on its runner: the tests pass, the first-time toolchain setup works (arduino-cli, the
-# Proffieboard core with its compiler and dfu-util, ProffieOS), and real firmware compiles with it. What no runner can
-# prove: anything that needs a saber plugged in (connecting, installing firmware), and how the window looks.
+# It runs no checks. Those run on the pull request, before the merge (checks.yml), and the Release workflow publishes
+# nothing that has not passed them.
 #
 # Both builds carry what a release ships: the six free ProffieOS font packs (in the repository, docs/font-packs.md)
 # and the bundled voice pack (downloaded from its release by scripts/voicepacks.ts --check, as npm run dist does).
@@ -12,10 +11,6 @@
 #
 # Each job uploads one artifact: hiltwright-windows (the installer, its blockmap and latest.yml, what an installed copy
 # updates from) and hiltwright-macos (the two disk images).
-#
-# With package_only, each job installs, builds and packages the app and runs none of the checks. The Release workflow
-# sets it for a full release of a commit that is already a published beta, since those checks passed for the beta. The
-# app still has to be built again: the version is inside it, and an installed copy goes by that to find its updates.
 name: Builds
 
 on:
@@ -25,20 +20,12 @@ on:
         description: Version to build as (such as 0.3.1-beta.3). Empty keeps the one in package.json.
         type: string
         default: ''
-      package_only:
-        description: Only package the app, without the type checks, tests and firmware compiles.
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       version:
         description: Version to build as. Empty keeps the one in package.json.
         type: string
         default: ''
-      package_only:
-        description: Only package the app, for a commit that already passed the checks.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -47,14 +34,10 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     defaults:
       run:
-        # Git Bash: one of the tests starts Windows PowerShell, which fails when PowerShell 7 started the run.
         shell: bash
-    env:
-      # A short folder, as the installed app uses: the compiler needs short paths on Windows.
-      TOOLCHAIN: C:\hw-tc
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,28 +50,8 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: npm version "$VERSION" --workspaces --include-workspace-root --no-git-tag-version --allow-same-version
-      # The exact set of packages a release is built from.
+      # The exact set of packages the checks ran with.
       - run: npm ci
-      - name: Third-party notices match the installed packages
-        run: npm run notices --workspace @hiltwright/desktop -- --check
-      - name: Typecheck
-        if: ${{ !inputs.package_only }}
-        run: npm run typecheck
-      # The same tests as npm test, measuring which lines they run; the table goes on the run's summary page.
-      - name: Tests, with coverage
-        if: ${{ !inputs.package_only }}
-        run: npm run coverage
-      - name: Coverage summary
-        if: ${{ !inputs.package_only }}
-        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
-      - name: First-time toolchain setup, for real
-        if: ${{ !inputs.package_only }}
-        working-directory: apps/desktop
-        run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
-      - name: Compile real firmware with it
-        if: ${{ !inputs.package_only }}
-        working-directory: apps/desktop
-        run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
       - name: Build the app
         run: npm run build --workspace @hiltwright/desktop
       - name: Package for Windows, with the font packs and the voice pack
@@ -110,10 +73,7 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-latest
-    timeout-minutes: 90
-    env:
-      # Where the installed app keeps its toolchain on a Mac: under its data folder, which has a space in its path.
-      TOOLCHAIN: /Users/runner/Library/Application Support/Hiltwright/toolchain
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -127,62 +87,8 @@ jobs:
       # The lockfile records the builds of esbuild and rollup for every system, so a Mac installs the same versions
       # a Windows release is built from.
       - run: npm ci
-      - name: Third-party notices match the installed packages
-        run: npm run notices --workspace @hiltwright/desktop -- --check
-      - name: Typecheck
-        if: ${{ !inputs.package_only }}
-        run: npm run typecheck
-      - name: Tests
-        if: ${{ !inputs.package_only }}
-        run: npm test
-      - name: What the USB registry and the mount list look like here (for the bootloader and card lookups)
-        if: ${{ !inputs.package_only }}
-        continue-on-error: true
-        run: |
-          ioreg -r -c IOUSBHostDevice -l -w 0 | head -60
-          echo "--- mount (for the SD card list)"
-          mount
-      - name: First-time toolchain setup, for real
-        if: ${{ !inputs.package_only }}
-        working-directory: apps/desktop
-        run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
-      - name: Compile real firmware with it
-        if: ${{ !inputs.package_only }}
-        working-directory: apps/desktop
-        run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
       - name: Build the app
         run: npm run build --workspace @hiltwright/desktop
-      # The board support's macOS dfu tools are Intel-only. Arduino's own builds, joined into one file per tool for Apple
-      # silicon and Intel, kept as an artifact for offering to the board support. Joined twice: the same files each time.
-      - name: Arduino's dfu tools, joined for Apple silicon and Intel
-        if: ${{ !inputs.package_only }}
-        run: |
-          set -euo pipefail
-          bash apps/desktop/scripts/mac-dfu-universal.sh "$RUNNER_TEMP/dfu-tools/macosx"
-          bash apps/desktop/scripts/mac-dfu-universal.sh "$RUNNER_TEMP/dfu-tools-again"
-          diff "$RUNNER_TEMP/dfu-tools/macosx/SHA256SUMS" "$RUNNER_TEMP/dfu-tools-again/SHA256SUMS"
-      - uses: actions/upload-artifact@v7
-        if: ${{ !inputs.package_only }}
-        with:
-          name: dfu-tools-macos-universal
-          path: ${{ runner.temp }}/dfu-tools
-          if-no-files-found: error
-          retention-days: 14
-      # The same tools as the board support would ship them: put in its tools/macosx in place of its Intel-only ones,
-      # then a compile with its own dfu-suffix steps (the Arduino IDE's way, not Hiltwright's). Last to use the
-      # toolchain, as it changes it.
-      - name: The new tools in the board support, compiling with its own dfu-suffix
-        if: ${{ !inputs.package_only }}
-        working-directory: apps/desktop
-        run: |
-          set -euo pipefail
-          core="$TOOLCHAIN/arduino-data/packages/proffieboard/hardware/stm32l4/4.6/tools/macosx"
-          for t in dfu-util dfu-suffix dfu-prefix; do
-            echo "$t before: $(lipo -archs "$core/$t")"
-            cp "$RUNNER_TEMP/dfu-tools/macosx/$t" "$core/$t"
-            echo "$t now: $(lipo -archs "$core/$t")"
-          done
-          HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" HILTWRIGHT_CORE_SUFFIX_TEST=1 npx vitest run test/build.test.ts -t "own dfu-suffix step"
       - name: Package for macOS, with the font packs and the voice pack
         working-directory: apps/desktop
         env:

@@ -1,0 +1,166 @@
+# Checks a pull request on Windows and on a Mac before it is merged: the type checks, the tests, and real firmware
+# compiled with a toolchain set up from nothing. The packaging comes after the merge (builds.yml).
+#
+# What each job proves on its runner: the tests pass, the first-time toolchain setup works (arduino-cli, the
+# Proffieboard core with its compiler and dfu-util, ProffieOS), real firmware compiles with it, and the app builds.
+# What no runner can prove: anything that needs a saber plugged in (connecting, installing firmware), and how the
+# window looks.
+#
+# A pull request is checked as it would be on main: GitHub runs this on the two merged. When every job passed, the last
+# one records which files those were (their git tree). The Release workflow looks for that record and checks nothing
+# again when main holds exactly those files. Otherwise it calls this workflow itself and publishes only if it passes: a
+# commit pushed straight to main, a merge after main had moved on, or one made before the checks were done.
+#
+# It can also be run by hand on any branch (Actions, "Checks", Run workflow).
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+    # The changes that make no beta (release.yml has the same list) need no checks of the app.
+    paths-ignore:
+      - 'site/**'
+      - 'docs/**'
+      - 'design/**'
+      - '.impeccable/**'
+      - '**.md'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the checks of the one before it.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Git Bash: one of the tests starts Windows PowerShell, which fails when PowerShell 7 started the run.
+        shell: bash
+    env:
+      # A short folder, as the installed app uses: the compiler needs short paths on Windows.
+      TOOLCHAIN: C:\hw-tc
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # The exact set of packages a release is built from.
+      - run: npm ci
+      - name: Third-party notices match the installed packages
+        run: npm run notices --workspace @hiltwright/desktop -- --check
+      - name: Release rules tests
+        run: node --test "scripts/release/*.test.mjs"
+      - name: Typecheck
+        run: npm run typecheck
+      # Before the slow steps: a release that cannot be built should be known soon.
+      - name: The app builds
+        run: npm run build --workspace @hiltwright/desktop
+      # The same tests as npm test, measuring which lines they run; the table goes on the run's summary page.
+      - name: Tests, with coverage
+        run: npm run coverage
+      - name: Coverage summary
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - name: First-time toolchain setup, for real
+        working-directory: apps/desktop
+        run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
+      - name: Compile real firmware with it
+        working-directory: apps/desktop
+        run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      # Where the installed app keeps its toolchain on a Mac: under its data folder, which has a space in its path.
+      TOOLCHAIN: /Users/runner/Library/Application Support/Hiltwright/toolchain
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The lockfile records the builds of esbuild and rollup for every system, so a Mac installs the same versions
+      # a Windows release is built from.
+      - run: npm ci
+      - name: Third-party notices match the installed packages
+        run: npm run notices --workspace @hiltwright/desktop -- --check
+      - name: Typecheck
+        run: npm run typecheck
+      - name: The app builds
+        run: npm run build --workspace @hiltwright/desktop
+      - name: Tests
+        run: npm test
+      - name: What the USB registry and the mount list look like here (for the bootloader and card lookups)
+        continue-on-error: true
+        run: |
+          ioreg -r -c IOUSBHostDevice -l -w 0 | head -60
+          echo "--- mount (for the SD card list)"
+          mount
+      - name: First-time toolchain setup, for real
+        working-directory: apps/desktop
+        run: HILTWRIGHT_REAL_SETUP="$TOOLCHAIN" npx vitest run test/realSetup.test.ts
+      - name: Compile real firmware with it
+        working-directory: apps/desktop
+        run: HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" npx vitest run test/build.test.ts
+      # The board support's macOS dfu tools are Intel-only. Arduino's own builds, joined into one file per tool for Apple
+      # silicon and Intel, kept as an artifact for offering to the board support. Joined twice: the same files each time.
+      - name: Arduino's dfu tools, joined for Apple silicon and Intel
+        run: |
+          set -euo pipefail
+          bash apps/desktop/scripts/mac-dfu-universal.sh "$RUNNER_TEMP/dfu-tools/macosx"
+          bash apps/desktop/scripts/mac-dfu-universal.sh "$RUNNER_TEMP/dfu-tools-again"
+          diff "$RUNNER_TEMP/dfu-tools/macosx/SHA256SUMS" "$RUNNER_TEMP/dfu-tools-again/SHA256SUMS"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dfu-tools-macos-universal
+          path: ${{ runner.temp }}/dfu-tools
+          if-no-files-found: error
+          retention-days: 14
+      # The same tools as the board support would ship them: put in its tools/macosx in place of its Intel-only ones,
+      # then a compile with its own dfu-suffix steps (the Arduino IDE's way, not Hiltwright's). Last to use the
+      # toolchain, as it changes it.
+      - name: The new tools in the board support, compiling with its own dfu-suffix
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          core="$TOOLCHAIN/arduino-data/packages/proffieboard/hardware/stm32l4/4.6/tools/macosx"
+          for t in dfu-util dfu-suffix dfu-prefix; do
+            echo "$t before: $(lipo -archs "$core/$t")"
+            cp "$RUNNER_TEMP/dfu-tools/macosx/$t" "$core/$t"
+            echo "$t now: $(lipo -archs "$core/$t")"
+          done
+          HILTWRIGHT_TOOLCHAIN_DIR="$TOOLCHAIN" HILTWRIGHT_CORE_SUFFIX_TEST=1 npx vitest run test/build.test.ts -t "own dfu-suffix step"
+
+  # Only when both passed. The record is an artifact named for the git tree, since a tree is the same for the same files
+  # whatever the commit: a pull request's test merge and the squashed commit it becomes on main have one tree.
+  # scripts/release/checked.mjs reads it.
+  record:
+    name: Record what passed
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: tree
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "$tree" > checked.txt
+          echo "Every check passed on Windows and on a Mac for the files of tree $tree." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checked-${{ steps.tree.outputs.tree }}
+          path: checked.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
