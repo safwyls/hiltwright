@@ -20,7 +20,7 @@ export const isAppPage = (v: unknown): v is AppPage => typeof v === 'string' && 
 export const APP_PARTS = {
   'top-status': null, 'nav-install': null, 'nav-live': null,
   'armory-sabers': 'armory', 'armory-new': 'armory', 'armory-progress': 'armory',
-  'wiring-basics': 'wiring', 'wiring-blades': 'wiring', 'wiring-pins': 'wiring', 'wiring-confirm': 'wiring', 'wiring-pads': 'wiring',
+  'wiring-board': 'wiring', 'wiring-basics': 'wiring', 'wiring-blades': 'wiring', 'wiring-pins': 'wiring', 'wiring-confirm': 'wiring', 'wiring-pads': 'wiring',
   'fontchoice-chosen': 'fonts', 'fontchoice-library': 'fonts',
   'presets-list': 'presets', 'presets-fields': 'presets', 'presets-styles': 'presets', 'presets-sets': 'presets',
   'card-trip': 'card',

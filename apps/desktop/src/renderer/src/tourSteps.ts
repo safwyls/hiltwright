@@ -93,8 +93,8 @@ export const TOUR: TourChapter[] = [
         title: 'Board, buttons and prop',
         target: 'wiring-basics',
         text: [
-          'Start here with every saber. Choose the Proffieboard (its label says V2.2 or V3) and how many buttons it has.',
-          'The prop file decides what each button press does, such as ignite, change preset or edit mode.',
+          'Start here with every saber. Choose V2 or V3 at the top right of this panel (the label on the board says V2.2 or V3), then how many buttons the saber has.',
+          'The prop file decides what each button press does, such as ignite, change preset or edit mode, and which gestures can turn the blade on or off.',
         ],
       },
       {
@@ -106,10 +106,10 @@ export const TOUR: TourChapter[] = [
         ],
       },
       {
-        title: 'The pin table',
+        title: 'Blade pins',
         target: 'wiring-pins',
         text: [
-          'Which board pins each blade uses, and any clash between them.',
+          'Which board pins each blade uses, any clash between them, and the pins nothing is on.',
           'Two blades on one power pin is allowed. Hiltwright adds the setting for it.',
         ],
       },

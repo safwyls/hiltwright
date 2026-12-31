@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateConfig, validateModel, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
-import { bladeSummary, freeDataPins, kindOf, newBlade, pinTable, withBladeCount, withContinuation, withKind } from '../src/renderer/src/hardwareModel';
+import { bladeSummary, freeDataPins, kindOf, newBlade, pinTable, unusedPins, withBladeCount, withContinuation, withKind } from '../src/renderer/src/hardwareModel';
 
 const main: ModelBlade = { id: 'b1', role: 'main', type: 'pixel', pixels: 132, order: 'GRB', extra: [], leds: [], parallel: 1, wiring: { kind: 'own', dataPin: 'bladePin', powerPins: ['bladePowerPin2', 'bladePowerPin3'] } };
 const model = (blades: ModelBlade[], board: 'V2' | 'V3' = 'V2'): SaberConfigModel => ({ name: 'hw_editor', board, boardFrom: 'owner', buttons: 2, prop: 'sa22c', blades, presets: [{ font: 'A', track: '', name: 'One' }] });
@@ -97,6 +97,12 @@ describe('the page and the build agree', () => {
     expect(t.problems.length).toBeGreaterThanOrEqual(2);
     for (const p of t.problems) expect(build).toContain(p);
     expect(t.power.find((r) => r.pin === 'blade5Pin')!.conflict).toBe(true);
+  });
+  it('names the unused pins together, a Free pad once', () => {
+    expect(unusedPins(pinTable([main], 'V2'))).toBe('blade2Pin, blade3Pin, blade4Pin, LED 1, LED 4 to 6');
+    expect(unusedPins(pinTable([main], 'V3'))).toBe('blade2Pin, blade3Pin, blade4Pin, LED 1, LED 4 to 6, Free 1 to 3');
+    // Two in a row are named, and a pin something else holds is left out.
+    expect(unusedPins(pinTable([main], 'V3'), ['blade3Pin', 'bladePowerPin4', 'blade6Pin'])).toBe('blade2Pin, blade4Pin, LED 1, LED 5 and 6, Free 1, Free 3');
   });
   it('labels only the V3-only data pins as free', () => {
     expect(freeDataPins('V3')).toEqual(['blade5Pin', 'blade6Pin', 'blade7Pin']);

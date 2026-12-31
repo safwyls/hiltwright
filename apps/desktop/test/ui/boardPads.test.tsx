@@ -43,7 +43,7 @@ const done = () => within(dialog()).getByRole('button', { name: 'Done' });
 const openDialog = (user: ReturnType<typeof userEvent.setup>) => user.click(btn(/^(Mark|Change) the soldered pads…$/));
 const mark = async (user: ReturnType<typeof userEvent.setup>, ...labels: string[]) => { for (const l of labels) await user.click(box(l)); };
 const confirmSwitch = () => screen.getByRole('switch', { name: 'I checked the wiring' });
-const boardButton = (b: string) => within(screen.getByRole('radiogroup', { name: 'Proffieboard model' })).getAllByRole('radio').find((r) => r.textContent === `Proffieboard ${b}`)!;
+const boardButton = (b: string) => within(screen.getByRole('radiogroup', { name: 'Proffieboard model' })).getByRole('radio', { name: `Proffieboard ${b}` });
 const GUESS = 'The wiring here is a guess from the pads you marked.';
 
 describe('the drawing', () => {

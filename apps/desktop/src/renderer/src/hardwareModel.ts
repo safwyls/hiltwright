@@ -133,6 +133,28 @@ export function pinTable(blades: ModelBlade[], board: BoardModel): PinReport {
 }
 
 /**
+ * The pins nothing is on, in words, such as "blade3Pin, blade4Pin, LED 4 to 6, Free 1 to 3". `others` are the pins
+ * something other than a blade holds. A V3's Free pads are in both lists, so they are named once, as the board prints them.
+ */
+export function unusedPins(table: PinReport, others: Iterable<string> = []): string {
+  const taken = new Set([...[...table.data, ...table.power].filter((r) => r.users.length > 0).map((r) => r.pin), ...others]);
+  const power = new Set(table.power.map((r) => r.pin));
+  const names: string[] = [];
+  let run: { word: string; first: number; last: number } | null = null;
+  const end = () => { if (run) names.push(`${run.word} ${run.first}${run.last === run.first ? '' : `${run.last === run.first + 1 ? ' and' : ' to'} ${run.last}`}`); run = null; };
+  for (const r of [...table.data.filter((d) => !power.has(d.pin)), ...table.power]) {
+    if (taken.has(r.pin)) continue;
+    const [, word, n] = /^(\w+) (\d+)$/.exec(r.label) ?? [];
+    if (!word) { end(); names.push(r.label); continue; }
+    if (run && run.word === word && run.last + 1 === Number(n)) { run.last = Number(n); continue; }
+    end();
+    run = { word, first: Number(n), last: Number(n) };
+  }
+  end();
+  return names.join(', ');
+}
+
+/**
  * What a saber has on one pad, the blades among it, and whether that is a fault. `short` is what fits beside the pad's
  * name in the margin of the drawing (87 units: "Blades 1, 2 Data 1" is about the longest).
  */

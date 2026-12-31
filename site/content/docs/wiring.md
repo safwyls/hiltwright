@@ -8,13 +8,13 @@ Step 1 is Wiring, where you describe the hardware once: the board, the buttons, 
 
 Changes save by themselves a moment after you make them.
 
-![The Wiring page with the blade cards, the pin table, the confirm switch and the pads on the board](shots/clean-11.png)
+![The Wiring page with the buttons and gestures, the blades and their pins, the confirm switch and the pads on the board](shots/clean-11.png)
 
 ## Board, buttons and prop
 
 Start here with every saber.
 
-- **Board.** Choose "Proffieboard V2" or "Proffieboard V3" (the label on the board says V2.2 or V3.x). Until you choose, a warning says "Which Proffieboard is this?" and nothing is built.
+- **Proffieboard.** Choose V2 or V3 at the top right of the panel (the label on the board says V2.2 or V3.x). Until you choose, a warning says "Which Proffieboard is this?" and nothing is built.
 - **Buttons.** Choose 1, 2 or 3.
 - **Prop file (how the buttons behave).** The prop file is the part of ProffieOS that decides what each button press does, such as ignite, change preset or edit mode. Four come with ProffieOS, the Shadowfoil one comes with Hiltwright, and you can load your own:
 
@@ -29,7 +29,7 @@ Start here with every saber.
 
 ### Gestures
 
-A gesture turns the blade on or off by moving the saber instead of pressing a button. All of them start off, so a saber only gets the ones you choose. Open **Gestures** under the prop file and switch on the ones you want:
+A gesture turns the blade on or off by moving the saber instead of pressing a button. All of them start off, so a saber only gets the ones you choose. Switch on the ones you want under **Gestures**, next to the buttons. Force push and the two choices below the table are behind **Force push and more**, which also says what each movement is:
 
 | Gesture | What you do |
 | --- | --- |
@@ -54,7 +54,7 @@ If a gesture does nothing on the saber, or the wrong movement sets one off, the 
 
 ### The installer's config file
 
-The saber's firmware doesn't say which pins its blades use, since the pins are compiled into the firmware. The installer's config file does, and installers often leave that file on the card. With the saber's card in a card reader, Wiring looks for a config file at the top of the card or in a `config` folder, and shows what the config describes: the board, the buttons, and each blade's pixels, data pin and power pins. **Compare with a config file…** reads one from your computer instead.
+The saber's firmware doesn't say which pins its blades use, since the pins are compiled into the firmware. The installer's config file does, and installers often leave that file on the card. With the saber's card in a card reader, Wiring looks for a config file at the top of the card or in a `config` folder, and shows what the config describes: the board, the buttons, and each blade's pixels, data pin and power pins. **Compare with a config file…** at the top of the panel reads one from your computer instead (in a small window the button only says **Compare…**).
 
 If the wiring here matches the config, Wiring says so. If the wiring differs, each difference is listed, and a different pin or number of blades is shown in red since a wrong pin can damage the board. **Use its wiring** fills in the blades, the buttons and the board from the config (a board read from the saber itself stays). **Check builds against it** keeps the config as the reference, so Build & Flash warns before installing whenever the wiring here differs from the config. Hiltwright reads the common blade forms (`WS281XBladePtr`, `WS2811BladePtr`, `SubBlade`, `SimpleBladePtr`), and a blade written another way is named as not readable so you can check that one by hand. A config with several blade configurations (Blade ID) is read from its first.
 
@@ -88,7 +88,7 @@ Hiltwright builds with the copy it kept. After you edit your file, choose the fi
 
 If a saber is plugged in and the board isn't known, you can press **Check the board**. The saber restarts into bootloader mode for a few seconds, its flash size is read, and the saber comes straight back, with nothing written. If the board was read from the saber at its last install, that choice is fixed and the other one is grayed out.
 
-![Board, buttons and prop file at the top of Wiring](shots/tour-10.png)
+![The buttons, the prop file and the gestures, with the board choice above them](shots/tour-10.png)
 
 ## Blades
 
@@ -116,13 +116,13 @@ For a pixel strip you also set:
 
 **Wiring.** A pixel strip is either "Own data line" (its own wire and power pins) or "Continues another blade's wire" (the same strip, after another blade, sharing its power), and a chained blade can also "Run the other way (reversed)". Blades on one strip take the strip's pixels in blade order: the first blade, then each blade that continues it, so the strip is as long as all of them together. If you make a strip that another blade continues into a continuation itself, that other blade moves onto the same strip after it. A blade that continues a strip must come before any other shared strip starts, since ProffieOS adds each continuation to the shared strip started most recently in blade order, not to the one you picked. So with Blade 1 and Blade 2 each shared, a blade continuing Blade 1 has to come before Blade 2, and the page says which blade to move if it doesn't. Single LEDs, star LEDs and motors only need power pins.
 
-> **Note:** One blade must be the main blade. If none is, the pin table says "One blade must be the main blade."
+> **Note:** One blade must be the main blade. If none is, the list of blade pins says "One blade must be the main blade."
 
 ![The blade rows and one open blade card](shots/tour-11.png)
 
-## The pin table
+## Blade pins
 
-The panel on the right lists every data pin and power pin on your board, who uses each pin, and any clash.
+The list next to the blades shows every data pin and power pin in use, what is on each one, and any clash. The pins nothing is on are named together under the list. A button is only listed here when it sits on one of these pins, since most are on button pads of their own.
 
 - A green "No conflicts" chip means the wiring is valid.
 - An amber "Shared power" chip means two blades use the same power pin. That's allowed, since ProffieOS has a setting for shared power and Hiltwright adds that setting for you at build time.
@@ -130,7 +130,7 @@ The panel on the right lists every data pin and power pin on your board, who use
 
 Hiltwright won't build while a problem is listed. The pins on a Proffieboard V3 include extra "Free" pins, and a small indicator LED can use one as PWM instead of a power pin. These low-current pins can't drive a pixel strip, a star LED or a motor.
 
-![The pin table with its status chip](shots/tour-12.png)
+![The list of blade pins with its status chip](shots/tour-12.png)
 
 ## The pads on your board
 
