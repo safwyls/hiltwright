@@ -63,14 +63,17 @@ export function driverUsable(driver: string | null | undefined): boolean {
 }
 
 /**
- * The USB state from macOS's device registry (`ioreg -r -c IOUSBHostDevice -l`). Each device is a block that starts
- * `+-o <name>@<location>` and lists properties as `"key" = value`; the ids are decimal there. A device without a
- * `"USB Serial Number"` gave none.
+ * The USB state from macOS's device registry (`ioreg -r -c IOUSBHostDevice -l`). Each entry is a block that starts
+ * `+-o <name>@<location>  <class <class>, id ...>` and lists properties as `"key" = value`; the ids are decimal there.
+ * A device without a `"USB Serial Number"` gave none. The listing also holds what is below each device, and a device's
+ * interfaces repeat its ids and serial, so only the entries that are devices count: one board in its bootloader was
+ * taken for two, and no install on a Mac got past that (issue #52).
  */
 export function usbStateFromIoreg(text: string): UsbState {
   const list: { InstanceId: string; Service: string | null; Problem: number | null }[] = [];
   let n = 0;
   for (const block of text.split(/^[ |]*\+-o /m).slice(1)) {
+    if (!/^.*<class IOUSB\w*Device,/.test(block)) continue;
     const num = (key: string) => { const m = new RegExp(`"${key}" = (\\d+)`).exec(block); return m ? Number(m[1]) : null; };
     const vid = num('idVendor'), pid = num('idProduct');
     const boot = vid === 0x0483 && pid === 0xdf11, runs = vid === 0x1209 && pid === 0x6668;
