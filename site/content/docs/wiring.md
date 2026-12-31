@@ -8,7 +8,7 @@ Step 1 is Wiring, where you describe the hardware once: the board, the buttons, 
 
 Changes save by themselves a moment after you make them.
 
-![The Wiring page with the blade cards, pin table and confirm switch](shots/clean-11.png)
+![The Wiring page with the blade cards, the pin table, the confirm switch and the pads on the board](shots/clean-11.png)
 
 ## Board, buttons and prop
 
@@ -149,6 +149,8 @@ The marks are saved with the saber, and Hiltwright compares them with the wiring
 
 Both kinds get a question mark ("?") on their pad in the drawing. Nothing is blocked by this. A board that was used in another hilt before can have leftover solder, so take the mark off a pad like that.
 
+![The accent is entered on LED 5 but the solder is on LED 6, so both pads get a question mark and a line in the warning](shots/wiring-marks.png)
+
 ### Let Hiltwright guess the wiring
 
 Without the installer's notes, the marks are also enough for a guess. When the pads don't fit the wiring you entered, the same window shows a wiring that would, marked **Guess**. A line under the board says whether the guess accounts for every pad you marked, and which pads the wiring you entered leaves out. LED 2 and LED 3, or LED 4 and LED 5, are taken as the main blade's power, and LED 1 and LED 6 as accents.
@@ -156,6 +158,8 @@ Without the installer's notes, the marks are also enough for a guess. When the p
 Pads can't show everything. Several strips can be chained on one data wire, and an LED pad can run a pixel accent, a two-wire LED, a motor or more power for the main blade. Hiltwright asks about each of those under the guess, so check every answer and change the ones that are wrong. The pads don't show how many pixels a strip has or its color order either, so set those on the blade cards afterwards. The "Free", RX, TX, SDA and SCL pads can be used for several things, so those are never guessed.
 
 **Use this guess** fills the wiring in, and **Keep my wiring** leaves the wiring alone. Either way the marks stay.
+
+![The marked pads on the left, and on the right a guess that fits them, with the questions to check](shots/wiring-guess.png)
 
 > **Note:** A wrong pin can damage the board, so check every pin with your installer if you can. Using a guess never turns on **I checked the wiring**. That stays your step, and the page keeps calling the wiring a guess until you do.
 

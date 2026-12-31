@@ -2,9 +2,11 @@
 //
 //   npm run capture                   (in site/; needs the workspace installed at the repo root: npm ci)
 //   npm run capture -- --assistant    (only the picture of the assistant)
+//   npm run capture -- --steps 10-13  (only the pictures of these tour steps, here Wiring's)
 //
 // Writes site/assets/shots/tour-NN.png (each tour step, with its card), clean-NN.png (the same page with the tour
-// hidden, for the steps listed in CLEAN), site/assets/themes/<theme>.jpg and site/data/themes.json (the Styles page in
+// hidden, for the steps listed in CLEAN), wiring-guess.png and wiring-marks.png (the soldered pads, after Wiring's last
+// step), site/assets/themes/<theme>.jpg and site/data/themes.json (the Styles page in
 // every theme, and the themes' names) and site/data/tour.json (chapters, titles and text, from tourSteps.ts).
 //
 // It runs the app in development mode with the main process's development aids, as apps/desktop/scripts/shots.mjs
@@ -33,6 +35,13 @@ const THEME_STEP = 33;
 const ASSISTANT_THEME = 'original';
 // Steps photographed for the promo pages' feature rows, and the theme each is taken in.
 const FEATURE = { 7: 'kashyyyk', 11: 'hull', 14: 'hoth', 16: 'coruscant', 22: 'ronin', 23: 'naboo', 27: 'original', 28: 'hull', 33: 'ninth', 35: 'hoth', 38: 'station', 40: 'crait', 43: 'naboo', 45: 'crait' };
+
+// Wiring's last step. The soldered pads are photographed after it, on the tour's example saber.
+const PADS_STEP = 13;
+// --steps 10-13: only what is taken on these steps. The rest of the site's pictures stay as they are.
+const range = process.argv.includes('--steps') ? /^(\d+)(?:-(\d+))?$/.exec(process.argv[process.argv.indexOf('--steps') + 1] ?? '') : null;
+if (process.argv.includes('--steps') && !range) { console.error('Usage: --steps <first>[-<last>]'); process.exit(2); }
+const taken = (k) => !range || (k >= Number(range[1]) && k <= Number(range[2] ?? range[1]));
 
 // The tour's words: tourSteps.ts only imports a type, so Node can load it with its types stripped.
 const { TOUR } = await import(pathToFileURL(join(desktop, 'src/renderer/src/tourSteps.ts')).href);
@@ -103,6 +112,7 @@ const SCRUB = `(() => { const swap = (s) => { let out = s; for (const from of ${
 const step = (statements, wait = 450) => `(async () => { ${statements}; await new Promise((r) => setTimeout(r, ${wait})); ${SCRUB} })()`;
 const shots = [];
 for (let k = 1; k <= COUNT; k++) {
+  if (!taken(k)) continue;
   shots.push({ file: join(outDir, `tour-${pad(k)}.png`), js: step(`${HIDE} document.documentElement.classList.remove('site-clean'); window.hiltwrightTour(${k - 1})`) });
   if (CLEAN.includes(k)) shots.push({ file: join(outDir, `clean-${pad(k)}.png`), js: step("document.documentElement.classList.add('site-clean')", 300) });
 }
@@ -110,7 +120,7 @@ for (let k = 1; k <= COUNT; k++) {
 // above is taken in the default theme; the app is put back to it afterwards.
 const { THEMES, DEFAULT_THEME } = await import(pathToFileURL(join(desktop, 'src/shared/themes.ts')).href);
 const themeDir = join(site, 'assets/themes');
-for (const t of THEMES) {
+if (taken(THEME_STEP)) for (const t of THEMES) {
   shots.push({ file: join(themeDir, `${t.id}.jpg`), js: step(`${HIDE} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(t.id)}); window.hiltwrightTour(${THEME_STEP - 1})`, 900) });
 }
 // The pictures beside the promo pages' feature rows: each page of the app in a different theme, so the site shows
@@ -118,10 +128,23 @@ for (const t of THEMES) {
 const featureDir = join(site, 'assets/feature');
 for (const [n, theme] of Object.entries(FEATURE)) {
   if (!THEMES.some((t) => t.id === theme)) { console.error(`FEATURE: no theme "${theme}"`); process.exit(1); }
-  shots.push({ file: join(featureDir, `${pad(Number(n))}.jpg`), js: step(`${HIDE} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(theme)}); window.hiltwrightTour(${Number(n) - 1})`, 900) });
+  if (taken(Number(n))) shots.push({ file: join(featureDir, `${pad(Number(n))}.jpg`), js: step(`${HIDE} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(theme)}); window.hiltwrightTour(${Number(n) - 1})`, 900) });
 }
 mkdirSync(featureDir, { recursive: true });
 writeFileSync(join(site, 'data/feature.json'), JSON.stringify(Object.fromEntries([...Object.entries(FEATURE).map(([n, id]) => [pad(Number(n)), id]), ['assistant', ASSISTANT_THEME]].map(([n, id]) => [n, { id, name: THEMES.find((t) => t.id === id).name }])), null, 2) + '\n');
+// What the snippets below need: something to press, by its words, and a wait until something is on the page.
+const HELP = `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const find = (sel, words) => [...document.querySelectorAll(sel)].find((e) => !words || e.textContent.trim().toLowerCase().includes(words));
+  const until = async (sel, words) => { for (let i = 0; i < 80; i++) { const e = find(sel, words); if (e) return e; await sleep(150); } throw new Error('never came: ' + sel + ' ' + (words ?? '')); };
+  const press = async (sel, words) => { (await until(sel, words)).click(); await sleep(500); };`;
+// The soldered pads, for the Wiring help page. The example's accent is entered on LED 5 and its solder is on LED 6, so
+// there is something to point out: the dialog with its guess, then the page with the wiring kept. After the pictures
+// above, since the marks stay on the example saber.
+const SOLDER = ['bladePin', 'bladePowerPin2', 'bladePowerPin3', 'bladePowerPin6', 'powerButtonPin', 'auxPin', 'BATT +'];
+if (taken(PADS_STEP)) shots.push(
+  { file: join(outDir, 'wiring-guess.png'), js: step(`${HIDE} ${HELP} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(DEFAULT_THEME)}); await window.hiltwrightTour(${PADS_STEP - 1}); await press('button', 'soldered pads'); for (const p of ${JSON.stringify(SOLDER)}) { (await until('[role=dialog] [data-pad="' + p + '"]')).dispatchEvent(new MouseEvent('click', { bubbles: true })); await sleep(120); } document.activeElement?.blur()`, 700) },
+  { file: join(outDir, 'wiring-marks.png'), js: step(`${HELP} await press('[role=dialog] button', 'keep my wiring'); document.activeElement?.blur()`, 700) },
+);
 // The assistant, last, since the style it makes is saved: site/assets/feature/assistant.jpg. The words are from a real
 // chat with ChatGPT, played again by the tests' stand-in for OpenAI on this computer, so there is no account and nothing
 // is sent anywhere. The app builds the style itself, from the parts the reply describes.
@@ -145,18 +168,13 @@ openai.replies = [
 Dying Star is open in the Style editor, ready to save.`)] },
 ];
 env.HILTWRIGHT_FAKE_OPENAI = openai.origin;
-// What the assistant's steps need: something to press, by its words, and a wait until something is on the page.
-const HELP = `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const find = (sel, words) => [...document.querySelectorAll(sel)].find((e) => !words || e.textContent.trim().toLowerCase().includes(words));
-  const until = async (sel, words) => { for (let i = 0; i < 80; i++) { const e = find(sel, words); if (e) return e; await sleep(150); } throw new Error('never came: ' + sel + ' ' + (words ?? '')); };
-  const press = async (sel, words) => { (await until(sel, words)).click(); await sleep(500); };`;
 const assistant = [
   `find('.tour button', 'end the tour')?.click(); window.hiltwrightGoto('demo'); await sleep(1500); await press('.top button', 'assistant'); await press('.assistfoot button', 'continue with chatgpt'); await until('.assistfoot textarea'); await sleep(500); if (find('#chatgpt-welcome')) await press('.dialog button', 'got it')`,
   `const box = find('.assistfoot textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'make me a saber that looks like a dying star'); box.dispatchEvent(new Event('input', { bubbles: true })); await sleep(150); await press('.assistfoot button', 'send'); await until('.assistlog > *', 'ready to save'); await sleep(900); await press('button', 'save as a style')`,
   `window.hiltwrightTheme(${JSON.stringify(ASSISTANT_THEME)}); window.hiltwrightGoto('demo'); await sleep(2500); await press('[aria-label="Saber panel"] [role=tab]', 'blade'); await press('button[role=combobox][aria-label="Style"]'); await press('[role=option]', 'dying star'); await sleep(3500)`,
 ].map((js, i, all) => ({ file: i === all.length - 1 ? join(featureDir, 'assistant.jpg') : join(base, `assistant-${i}.png`), js: step(`${HELP} ${js}`) }));
 if (process.argv.includes('--assistant')) shots.length = 0;
-shots.push(...assistant);
+if (!range) shots.push(...assistant);
 shots.push({ file: join(base, 'reset.png'), js: `window.hiltwrightTheme(${JSON.stringify(DEFAULT_THEME)})` });
 writeFileSync(join(site, 'data/themes.json'), JSON.stringify(THEMES.map((t) => ({ id: t.id, name: t.name, about: t.about, accent: t.swatch[2] })), null, 2) + '\n');
 env.HILTWRIGHT_SHOTS = JSON.stringify(shots);
@@ -169,8 +187,8 @@ const finish = (ok) => {
   if (finished) return; finished = true;
   if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else child.kill('SIGKILL');
   rmSync(base, { recursive: true, force: true });
-  const taken = (log.match(/\[main\] screenshot /g) ?? []).length;
-  console.log(ok ? `${taken} screenshots in ${outDir}` : `FAILED after ${taken} screenshots\n${log.split('\n').slice(-15).join('\n')}`);
+  const count = (log.match(/\[main\] screenshot /g) ?? []).length;
+  console.log(ok ? `${count} screenshots in ${outDir}` : `FAILED after ${count} screenshots\n${log.split('\n').slice(-15).join('\n')}`);
   for (const l of log.split('\n')) if (/screenshot script failed|\[tour\] (refused|not )/.test(l)) console.log('  ' + l.trim());
   void openai.stop();
   setTimeout(() => process.exit(ok ? 0 : 1), 1200);
