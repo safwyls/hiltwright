@@ -132,6 +132,33 @@ Hiltwright won't build while a problem is listed. The pins on a Proffieboard V3 
 
 ![The pin table with its status chip](shots/tour-12.png)
 
+## The pads on your board
+
+Under "Next" on the right, **Pads on the board** draws your Proffieboard with its solder pads where they really are, and names what your saber has on each one. The drawing changes as you change the wiring, and opening a blade's card makes that blade's pads stand out. A pad with two things on it gets a cross. V2 and V3 boards have their pads in different places, so nothing is drawn until you choose the board.
+
+The drawing shows the side with the USB connector. If you're looking at the side with the SD card, left and right swap.
+
+### Mark the soldered pads
+
+If you can see the board, press **Mark the soldered pads…** and click every pad with solder on it. If the SD card side is the one you can see, switch the drawing over first. Installers often bridge two LED pads with one wire (LED 2 and LED 3, or LED 4 and LED 5), so mark both of those. Battery, ground and speaker pads can be marked too, but they say nothing about the blades.
+
+The marks are saved with the saber, and Hiltwright compares them with the wiring:
+
+- A pad with solder that nothing in the wiring uses is named under "Check it", with what a pad like that usually is. That's often an accent or a button nobody entered.
+- A pad the wiring uses that has no solder marked is named there too, since that blade or button probably sits on another pad.
+
+Both kinds get a question mark ("?") on their pad in the drawing. Nothing is blocked by this. A board that was used in another hilt before can have leftover solder, so take the mark off a pad like that.
+
+### Let Hiltwright guess the wiring
+
+Without the installer's notes, the marks are also enough for a guess. When the pads don't fit the wiring you entered, the same window shows a wiring that would, marked **Guess**. A line under the board says whether the guess accounts for every pad you marked, and which pads the wiring you entered leaves out. LED 2 and LED 3, or LED 4 and LED 5, are taken as the main blade's power, and LED 1 and LED 6 as accents.
+
+Pads can't show everything. Several strips can be chained on one data wire, and an LED pad can run a pixel accent, a two-wire LED, a motor or more power for the main blade. Hiltwright asks about each of those under the guess, so check every answer and change the ones that are wrong. The pads don't show how many pixels a strip has or its color order either, so set those on the blade cards afterwards. The "Free", RX, TX, SDA and SCL pads can be used for several things, so those are never guessed.
+
+**Use this guess** fills the wiring in, and **Keep my wiring** leaves the wiring alone. Either way the marks stay.
+
+> **Note:** A wrong pin can damage the board, so check every pin with your installer if you can. Using a guess never turns on **I checked the wiring**. That stays your step, and the page keeps calling the wiring a guess until you do.
+
 ## Check it, then confirm
 
 Check every data pin and power pin against what the installer wrote down, then turn on **I checked the wiring**.

@@ -349,6 +349,45 @@ td.fit{width:100%;max-width:0}
 .pin .v{color:var(--text)}
 .pin .free{color:var(--mute)}
 .pin.bad .v{color:var(--red)}
+/* The board's pads (BoardPads.tsx). The board is a thing, not a surface: black with gold pads in every theme. A pad in
+   use takes the selection colour, and a fault a cross as well, since some themes' accent is red. */
+.bpads{display:block;width:100%;height:auto;font-family:var(--body);font-size:11.5px}
+/* Beside the results in the dialog: smaller in a low window, before its column scrolls. */
+.dialog .bpads{min-height:240px}
+.bpads .pcb{fill:#121417;stroke:#3b3f45}
+.bpads .part{fill:#1f2226;stroke:#4a4f56;stroke-width:.75}
+.bpads .knob{fill:#8d9299}
+.bpads .usb{fill:#b9bdc2;stroke:#5d6268}
+.bpads .card{fill:#4a4f56;stroke:#7b8188;stroke-width:.75}
+.bpads .usbt{fill:#17191c;font-size:9.5px;font-weight:600;letter-spacing:.06em}
+.bpads .silk{fill:#a4a9b0;font-size:8.5px;font-weight:600}
+.bpads .by{font-size:7.5px}
+.bpad .hit{fill:transparent}
+.bpad .plate{fill:#b8954a;stroke:#6f5a2c;stroke-width:.75}
+.bpad .hole{fill:#121417}
+.bpad .lead{fill:none;stroke:var(--mute);stroke-width:1}
+.bpad .nm{fill:var(--mute)}
+.bpad .use{fill:var(--text);font-weight:600}
+.bpad.on .nm{fill:var(--text)}
+.bpad.on .plate{fill:var(--sel);stroke:#fff;stroke-width:1.5}
+.bpad.on .lead{stroke:var(--sel)}
+.bpad.bad .plate{fill:var(--red)}
+.bpad.bad .lead{stroke:var(--red)}
+.bpad.bad .use{fill:var(--red)}
+.bpad .cross{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round}
+/* A blade's card is open: its pads stand out, the others step back. */
+.bpad.solder .hole{fill:#d5d8dc}
+.bpad.gap .plate{fill:#f7b733;stroke:#fff;stroke-width:1.5}
+.bpad.gap .nm{fill:var(--text)}
+.bpad.gap .use{fill:var(--amber)}
+.bpad.gap .lead{stroke:var(--amber)}
+.bpad .ask{fill:#121417;font-size:10px;font-weight:700}
+.bpad.quiet{opacity:.45}
+/* Pads to click (PadPicker.tsx): the ones that cannot be marked are fainter. */
+.bpad.tap{cursor:pointer;outline:none}
+.bpad.tap .nm{fill:var(--text)}
+.bpad.tap:hover .hit{fill:var(--hover)}
+.bpad.tap:focus-visible .hit{stroke:var(--hi);stroke-width:1.5}
 .steptab{display:flex;align-items:center;gap:10px;padding:0 4px;height:44px;border-bottom:2px solid transparent}
 .steptab.now{border-bottom-color:var(--sel)}
 .steptab .nbox{width:24px;height:24px;border:1px solid var(--mute);color:var(--mute);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px}

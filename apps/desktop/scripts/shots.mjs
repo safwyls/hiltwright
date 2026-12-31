@@ -305,6 +305,52 @@ SERIES['wiring-gestures-themes'] = { page: 'wiring', shots: [
   { name: 'wiring-gestures-open', js: run("click('[data-testid=gestures] > button'); await sleep(300); for (const n of ['Swing to turn on', 'Twist to turn off']) { const s = document.querySelector('button[aria-label=\"' + n + '\"]'); if (s.getAttribute('aria-checked') === 'false') s.click(); await sleep(200); } document.querySelector('[data-testid=gestures]').scrollIntoView(); await sleep(500);") },
   ...themeIds.map((id) => ({ name: `wiring-gestures-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(500);`) })),
 ] };
+// The board drawing on Wiring: following the page as it changes, then the soldered pads marked in its dialog, the wiring
+// kept and the page pointing out what it leaves out, and the guess used. The saber is kept between window sizes, so the
+// second starts from the first's wiring and marks, taken back to one blade. The run log quotes the drawing's own
+// description and what the dialog said.
+const pads = (body) => run(`const mark = (...pins) => { for (const p of pins) { const g = document.querySelector('[role=dialog] [data-pad="' + p + '"]'); if (!g) throw new Error('no pad ' + p); if (g.getAttribute('aria-checked') !== 'true') g.dispatchEvent(new MouseEvent('click', { bubbles: true })); } };
+  const drawn = (what) => {
+    const svg = document.querySelector('[data-testid=board-pads] svg');
+    console.log('[shots] ' + what + ': ' + (svg?.getAttribute('aria-label') ?? document.querySelector('[data-testid=board-pads]').textContent));
+    if (!svg) return;
+    const cut = [...svg.querySelectorAll('.bpad text')].filter((t) => { const b = t.getBBox(); return b.x < 0 || b.x + b.width > svg.viewBox.baseVal.width; });
+    const margin = Math.floor(Number(svg.querySelector('.pcb').getAttribute('x')) - 5);
+    // The longest labels there can be, put on a pad each side for a moment: a name in the margin must fit in it.
+    const room = {};
+    for (const words of ['Power btn Data 1', 'Aux 2 btn Data 1', 'Blades 7, 8 Data 1', 'Detect Button 3', 'not used Button 3', 'Serial RX']) { const [, use, name] = /^(.*?) ((?:Data|Button|LED|RX).*)$/.exec(words); const t = svg.querySelector('.bpad text'); const kept = t.innerHTML; t.innerHTML = '<tspan class="use">' + use + '</tspan> <tspan class="nm">' + name + '</tspan>'; room[words] = Math.round(t.getComputedTextLength()); t.innerHTML = kept; }
+    console.log('[shots] labels cut off: ' + (cut.map((t) => t.textContent).join(', ') || 'none') + '; too wide: ' + (Object.keys(room).filter((w) => room[w] > margin).join(', ') || 'none') + '; widths out of ' + margin + ': ' + JSON.stringify(room));
+  };
+  // Marks pads one at a time and says whether any pad, or the dialog, was somewhere else after a click.
+  const still = async (...pins) => {
+    const at = () => ['[role=dialog]', ...[...document.querySelectorAll('[role=dialog] [data-pad]')].map((g) => '[role=dialog] [data-pad="' + g.dataset.pad + '"] .plate')].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.x, r.y, r.width, r.height].join(' '); });
+    const first = at(); const moved = new Set(); let tallest = 0;
+    for (const p of pins) { mark(p); await sleep(120); at().forEach((a, i) => { if (a !== first[i]) moved.add(p + ' moved ' + first[i] + ' to ' + a); }); const r = document.querySelector('[data-testid=pick-result] .scroll'); tallest = Math.max(tallest, r.scrollHeight / r.clientHeight); }
+    console.log('[shots] while marking ' + pins.length + ' pads, moved: ' + ([...moved].slice(0, 3).join('; ') || 'none of ' + first.length) + '; the results grew to ' + tallest.toFixed(2) + ' of their room');
+  };
+  const suggested = (what) => console.log('[shots] ' + what + ': ' + document.querySelector('[data-testid=pick-gaps]').textContent + ' || ' + document.querySelector('[data-testid=pick-result]').textContent);
+  ${body}`);
+SERIES['wiring-pads'] = { page: 'wiring', shots: [
+  { name: 'wiring-pads-start', js: pads("await sleep(500); for (let b; (b = document.querySelector('[aria-label=\"Fewer blades\"]')) && !b.disabled;) { b.click(); await sleep(150); } drawn('start');") },
+  { name: 'wiring-pads-v2', js: pads("click('[role=radio]', 'proffieboard v2'); await sleep(600); drawn('V2');") },
+  // A saber with most of its pads soldered, all of them in the guess.
+  { name: 'wiring-pads-many', js: pads("click('button', 'the soldered pads'); await sleep(400); await still('bladePin', 'blade2Pin', 'blade3Pin', 'bladePowerPin1', 'bladePowerPin2', 'bladePowerPin3', 'bladePowerPin4', 'powerButtonPin', 'auxPin', 'BATT +', 'GND by BATT +', 'Speaker +', 'Speaker −'); await sleep(300); suggested('many');") },
+  { name: 'wiring-pads-blade', js: pads("click('[role=dialog] button', 'clear'); await sleep(200); click('[role=dialog] button', 'done'); await sleep(300); click('button.bcard.sum'); await sleep(600); drawn('blade 1 open');") },
+  { name: 'wiring-pads-clash', js: pads("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(600); drawn('aux on Data 1');") },
+  { name: 'wiring-pads-v3', js: pads("click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Button 2'); await sleep(300); click('[role=radio]', 'proffieboard v3'); await sleep(600); drawn('V3');") },
+  { name: 'wiring-pads-pick-empty', js: pads("click('button', 'the soldered pads'); await sleep(400); const c = [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent === 'Clear'); if (!c.disabled) c.click(); await sleep(300); suggested('nothing marked');") },
+  { name: 'wiring-pads-pick', js: pads("await still('bladePin', 'bladePowerPin1', 'bladePowerPin2', 'bladePowerPin3', 'bladePowerPin6', 'powerButtonPin', 'auxPin', 'blade5Pin', 'BATT +', 'GND by BATT +', 'Speaker +', 'Speaker −'); await sleep(300); if (!document.querySelector('[role=dialog] .chip.warn')) mark('blade2Pin'); await sleep(300); suggested('marked');") },
+  { name: 'wiring-pads-pick-back', js: pads("click('[role=dialog] [role=radio]', 'sd card side'); await sleep(500);") },
+  { name: 'wiring-pads-kept', js: pads("click('[role=dialog] button', 'keep my wiring'); await sleep(700); drawn('kept'); console.log('[shots] kept: ' + document.querySelector('[data-testid=pad-gaps]').textContent);") },
+  { name: 'wiring-pads-used', js: pads(`click('button', 'the soldered pads'); await sleep(400); click('[role=dialog] button', 'use this guess'); await sleep(700); drawn('used'); console.log('[shots] after: confirmed ' + document.querySelector('[aria-label="I checked the wiring"]').getAttribute('aria-checked') + ', ' + [...document.querySelectorAll('.rail .note.amber')].map((n) => n.textContent).join(' | '));`) },
+] };
+// The drawing with a pad two things are on and pads the solder disagrees about, then the dialog, both in every theme.
+SERIES['wiring-pads-themes'] = { page: 'wiring', shots: [
+  { name: 'wiring-pads-themes-start', js: pads("click('[role=radio]', 'proffieboard v2'); await sleep(400); click('button[aria-label=\"Aux button pin\"]'); await sleep(300); click('[role=option]', 'Data 1'); await sleep(400); click('button', 'the soldered pads'); await sleep(400); mark('bladePin', 'blade2Pin', 'bladePowerPin1', 'bladePowerPin2', 'powerButtonPin', 'BATT +'); await sleep(300); click('[role=dialog] button', 'keep my wiring'); await sleep(500);") },
+  ...themeIds.map((id) => ({ name: `wiring-pads-${id}`, js: pads(`document.documentElement.dataset.theme = '${id}'; await sleep(400); drawn('${id}');`) })),
+  { name: 'wiring-pads-themes-dialog', js: pads("click('button', 'the soldered pads'); await sleep(400); mark('bladePowerPin3'); await sleep(500);") },
+  ...themeIds.map((id) => ({ name: `wiring-pads-pick-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(400);`) })),
+] };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }

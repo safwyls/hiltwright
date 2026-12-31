@@ -22,7 +22,9 @@ export function ideasFor(page: AppPage, s: IdeaState): string[] {
         'What happens to my saber when I install?',
       ];
       case 'wiring': return [
+        s.padsOff && 'Why do some pads have a question mark?',
         s.confirmed ? NEXT : 'Where do I find my saber\'s pins?',
+        !s.confirmed && 'Can Hiltwright guess my wiring?',
         'How do I tell which board I have?',
         'What does each blade on this page mean?',
         'What can go wrong if a pin is wrong?',

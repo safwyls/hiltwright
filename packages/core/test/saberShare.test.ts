@@ -12,14 +12,16 @@ const model = (over: Partial<SaberConfigModel> = {}): SaberConfigModel => ({
   wiringConfirmation: { at: '2026-11-20T10:00:00.000Z', layout: 'abc' }, wiringConfirmedAt: '2026-09-01T00:00:00.000Z',
   wiringReference: { file: 'C:\\Users\\someone\\Desktop\\config.h', from: 'file', at: '2026-11-20T10:00:00.000Z', board: 'V3', buttons: 2, blades: [], unreadable: [] },
   presetsFrom: { name: 'edits made here', at: '2026-11-21T00:00:00.000Z', base: [{ name: 'Old', font: 'Old' }] },
+  solderedPads: { board: 'V3', pads: ['bladePin', 'BATT +'], guessed: true },
   customProp: { file: 'my_prop.h', sha256: 'a'.repeat(64), propType: 'MyProp', like: 'fett263' },
   generator: 'hiltwright 0.2.0-beta.15',
   ...over,
 });
 
 describe('sharing a saber', () => {
-  it('leaves out what belongs to the sender: wiring confirmation, config path, board source, draft origin', () => {
+  it('leaves out what belongs to the sender: wiring confirmation, soldered pads, config path, board source, draft origin', () => {
     const m = shareableModel(model());
+    expect(m.solderedPads).toBeUndefined();
     expect(m.wiringConfirmation).toBeUndefined();
     expect(m.wiringConfirmedAt).toBeUndefined();
     expect(m.wiringReference).toBeUndefined();

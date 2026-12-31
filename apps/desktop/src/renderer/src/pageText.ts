@@ -1,10 +1,10 @@
 // A page as words, for the assistant's read_page: its headings, text, buttons and fields in the order they stand, with
 // what each field says and which choices are on. Only what the owner can see, and what a closed tab of the page holds, which
-// is said to be there: other hidden parts, drawings and passwords are left out, and so are e-mail addresses, port names and folders, which answer nothing.
+// is said to be there. A drawing is read by its label, when it has one. Other hidden parts, other drawings and passwords are left out, and so are e-mail addresses, port names and folders, which answer nothing.
 
 import { rgbTemplate } from '@hiltwright/core';
 
-const SKIP = new Set(['SCRIPT', 'STYLE', 'SVG', 'CANVAS', 'TEMPLATE', 'NOSCRIPT', 'IMG', 'VIDEO', 'AUDIO', 'DATALIST']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'CANVAS', 'TEMPLATE', 'NOSCRIPT', 'IMG', 'VIDEO', 'AUDIO', 'DATALIST']);
 const INLINE = new Set(['A', 'B', 'I', 'EM', 'STRONG', 'SPAN', 'CODE', 'SMALL', 'LABEL', 'ABBR', 'SUP', 'SUB', 'MARK']);
 /** The most of a page that is read: more is cut short, and says so. */
 export const PAGE_TEXT_MAX = 8000;
@@ -59,6 +59,14 @@ function field(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): 
   return `[Field "${name}": ${squash(el.value) || 'empty'}${led ? `, LED values ${rgbTemplate(led)}` : ''}${off}]`;
 }
 
+/** A drawing that says in words what it shows, such as the board's pads on Wiring, with what is marked in it. */
+function drawing(el: Element): string {
+  const says = squash(el.getAttribute('aria-label') ?? '');
+  if (!says || hidden(el)) return '';
+  const marked = [...el.querySelectorAll('[role="checkbox"]')].filter((c) => on(c, 'aria-checked')).map(nameOf);
+  return `[Drawing "${says}"${marked.length ? `, marked: ${marked.join(', ')}` : ''}]`;
+}
+
 /** The page under `root` in words. */
 export function pageText(root: Element, max = PAGE_TEXT_MAX): string {
   const lines: string[] = [];
@@ -66,7 +74,9 @@ export function pageText(root: Element, max = PAGE_TEXT_MAX): string {
   const flush = () => { const t = squash(line); if (t) lines.push(t); line = ''; };
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) { line += (node.nodeValue ?? '').replace(/\s+/g, ' '); return; }
-    if (!(node instanceof Element) || SKIP.has(node.tagName.toUpperCase())) return;
+    if (!(node instanceof Element)) return;
+    if (node.tagName.toUpperCase() === 'SVG') { line += ` ${drawing(node)} `; return; }
+    if (SKIP.has(node.tagName.toUpperCase())) return;
     const closedTab = node.getAttribute('role') === 'tabpanel' && node.hasAttribute('hidden');
     if (hidden(node) && !closedTab) return;
     const tag = node.tagName;
@@ -74,7 +84,8 @@ export function pageText(root: Element, max = PAGE_TEXT_MAX): string {
     const role = node.getAttribute('role');
     if (tag === 'BUTTON' || role === 'button' || role === 'tab' || role === 'option') { line += ` ${button(node)} `; return; }
     if (/^H[1-6]$/.test(tag)) { flush(); line = squash(node.textContent ?? ''); if (line) line = `# ${line}`; flush(); return; }
-    const inline = INLINE.has(tag) && !/^(alert|status)$/.test(role ?? '');
+    // A note is a line of its own whatever it is made of, or the next one would take its place.
+    const inline = INLINE.has(tag) && !/^(alert|status)$/.test(role ?? '') && !node.classList.contains('note');
     if (!inline) flush();
     if (closedTab) { line = `(In the tab "${nameOf(node)}", which is not open:)`; flush(); }
     // The app's notes carry their weight in colour.

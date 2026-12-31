@@ -1,7 +1,7 @@
 // The hardware description: count-first blade cards, wiring as two sentences, and a live pin table.
 // Produces core ModelBlades directly, so what the owner confirms is exactly what generateConfig compiles.
 
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { BUTTON_NAMES, chainRanges, chainRoots, type BladeVariant, type BoardModel, type ModelBlade } from '@hiltwright/core';
 import { Icon } from './Icon';
 import { Loader } from './Loader';
@@ -19,8 +19,9 @@ export interface SwapProps {
   measureBlocked: string | null;
 }
 
-export function HardwareEditor({ blades, board, detected, locked, onChange, swap, buttonPins = [] }: { blades: ModelBlade[]; board: BoardModel; detected: number[]; locked: boolean; onChange: (b: ModelBlade[]) => void; swap?: SwapProps; buttonPins?: string[] }) {
+export function HardwareEditor({ blades, board, detected, locked, onChange, swap, buttonPins = [], onOpen }: { blades: ModelBlade[]; board: BoardModel; detected: number[]; locked: boolean; onChange: (b: ModelBlade[]) => void; swap?: SwapProps; buttonPins?: string[]; /** Which blade's card is open, by id. */ onOpen?: (id: string | null) => void }) {
   const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { onOpen?.(open); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [measuring, setMeasuring] = useState<string | null>(null);
   const pins = pinTable(blades, board);
   // A button moved onto a data or Free pad holds that pin too, so the table does not call the pin free.
