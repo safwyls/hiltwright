@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CRYSTALS, crystalSize, crystalSolids } from '../src/display/crystals';
 import {
   DISPLAY_MOMENTS, ELEMENTS, FRAME_RATES, STARTER_VISUALIZERS, SUGGESTED_SHOWS, builtBoardDefines, cleanDisplayCard, cleanVisualizer, contentHash, displayCard, displayFiles, displayIni, displayMark, displayNotes, displayOf,
   drawVisualizer, findVisualizer, frameCount, generateConfig, iniValue, isDisplaySetup, mergeIni, modelFormProblems, momentOfImage, monoFrame, monoLit, pbmFile, settingValue, shareableModel, toMono, visualizerNotes, withDisplay, withShow,
@@ -132,6 +133,113 @@ describe('a shape', () => {
       for (let x = 0; x < w; x++) { visit(x, 0); visit(x, h - 1); } for (let y = 0; y < h; y++) { visit(0, y); visit(w - 1, y); }
       while (todo.length) { const [x, y] = todo.pop()!; visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
       expect(dark.flat().some(Boolean), at).toBe(true);
+    }
+  });
+});
+
+describe('a kyber crystal', () => {
+  const CUTS = CRYSTALS.map((c) => c.id);
+  const draw = (set: Record<string, SettingValue> = {}, t = 0, { w, h } = OLED) => { const px = drawVisualizer({ elements: [{ id: 'a', kind: 'crystal', box: [0, 0, 100, 100], set }] }, { w, h }, t); return Array.from({ length: h }, (_, y) => Array.from(px.slice(y * w, (y + 1) * w))); };
+  /** The first and last column and row that are lit. */
+  const reach = (px: number[][]) => { const xs = px.flatMap((r) => r.flatMap((b, x) => (b ? [x] : []))), ys = px.flatMap((r, y) => (r.some(Boolean) ? [y] : [])); return { left: Math.min(...xs), right: Math.max(...xs), top: ys[0], low: ys[ys.length - 1] }; };
+  const long = (px: number[][]) => { const r = reach(px); return r.right - r.left + 1; };
+  /** How tall the crystal gets at most on its way round. */
+  const thick = (set: Record<string, SettingValue>) => { let most = 0; for (let facing = 0; facing < 360; facing += 30) { const r = reach(draw({ ...set, facing, move: 'still' })), mid = (OLED.h - 1) / 2; most = Math.max(most, 2 * Math.max(mid - r.top, r.low - mid) + 1); } return most; };
+  /** The crystal with everything the outside cannot reach lit: its silhouette. */
+  const whole = (px: number[][]) => {
+    const out = px.map((r) => r.map(() => true)), todo: [number, number][] = [], visit = (x: number, y: number) => { if (out[y]?.[x] && !px[y][x]) { out[y][x] = false; todo.push([x, y]); } };
+    for (let x = 0; x < px[0].length; x++) { visit(x, 0); visit(x, px.length - 1); } for (let y = 0; y < px.length; y++) { visit(0, y); visit(px[0].length - 1, y); }
+    while (todo.length) { const [x, y] = todo.pop()!; visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
+    return out;
+  };
+  const count = (px: unknown[][]) => px.flat().filter(Boolean).length;
+
+  it('is made of solids with no side missing, exactly as long and as thick as asked', () => {
+    for (const id of CUTS) for (const [l, t] of [[100, 30], [60, 30], [100, 8], [20, 30]]) {
+      const solids = crystalSolids(id, l, t), at = `${id} ${l} x ${t}`, all = solids.flat().flatMap((s) => s.corners.map((c) => c.at));
+      expect(Math.max(...all.map((p) => p[0])) - Math.min(...all.map((p) => p[0])), at).toBeCloseTo(l, 6);
+      expect(2 * Math.max(...all.map((p) => Math.hypot(p[1], p[2]))), at).toBeCloseTo(t, 6);
+      for (const sides of solids) {
+        // No corner sticks out of another side, and none is as far off as where the cutting began.
+        for (const { corners } of sides) for (const { at: [x, y, z] } of corners) expect(sides.every(({ n, d }) => n[0] * x + n[1] * y + n[2] * z <= d + 1e-5 * l), at).toBe(true);
+        expect(sides.filter((s) => s.corners.length > 2).length, at).toBeGreaterThanOrEqual(6);
+      }
+    }
+  });
+
+  it('gets shorter without getting thinner, and thinner without getting shorter', () => {
+    for (const cut of CUTS) {
+      const full = { long: long(draw({ cut, move: 'still' })), thick: thick({ cut }) };
+      for (const share of [75, 50, 30]) {
+        const shorter = { cut, long: share }, thinner = { cut, across: share }, at = `${cut} at ${share}%`;
+        expect(Math.abs(long(draw({ ...thinner, move: 'still' })) - full.long), at).toBeLessThanOrEqual(2);
+        expect(Math.abs(thick(shorter) - full.thick), at).toBeLessThanOrEqual(3);
+        expect(Math.abs(long(draw({ ...shorter, move: 'still' })) - (full.long * share) / 100), at).toBeLessThanOrEqual(2);
+        expect(Math.abs(thick(thinner) - (full.thick * share) / 100), at).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
+  it('comes in shapes that are told apart at a glance', () => {
+    const seen = CUTS.map((cut) => [0, 45, 90, 135].map((facing) => whole(draw({ cut, facing, move: 'still' })).flat()));
+    seen.forEach((a, i) => seen.slice(i + 1).forEach((b, j) => {
+      const apart = a.map((px, k) => px.filter((lit, d) => lit !== b[k][d]).length / px.filter((lit, d) => lit || b[k][d]).length);
+      // A cracked one has nearly the outline of a whole one: what tells it is that it is in two pieces.
+      if (CUTS[i] !== 'classic' || CUTS[i + 1 + j] !== 'cracked') expect(Math.max(...apart), `${CUTS[i]} and ${CUTS[i + 1 + j]}`).toBeGreaterThan(0.2);
+    }));
+    /** The pieces of a picture that do not touch, by how many dots each has. */
+    const pieces = (px: boolean[][]) => {
+      const left = px.map((r) => r.slice()), sizes: number[] = [];
+      left.forEach((r, y0) => r.forEach((_, x0) => {
+        const todo = [[x0, y0]]; let n = 0;
+        while (todo.length) { const [x, y] = todo.pop()!; if (!left[y]?.[x]) continue; left[y][x] = false; n++; for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) todo.push([x + dx, y + dy]); }
+        if (n) sizes.push(n);
+      }));
+      return sizes;
+    };
+    const turns = Array.from({ length: 12 }, (_, i) => i * 30 + 20), apart = (cut: string) => turns.filter((facing) => pieces(whole(draw({ cut, facing, move: 'still', solid: false }))).filter((n) => n > 300).length === 2);
+    expect(apart('cracked').length).toBeGreaterThan(0);
+    for (const cut of CUTS) if (cut !== 'cracked') expect(apart(cut), cut).toEqual([]);
+  });
+
+  it('stands still when told to, and otherwise turns about its length without growing or moving off', () => {
+    for (const cut of CUTS) {
+      const still = draw({ cut, move: 'still' }), ends = (px: number[][]) => [reach(px).left, reach(px).right];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12, px = draw({ cut }, t), at = `${cut} ${t}`;
+        expect(draw({ cut, move: 'still' }, t), at).toEqual(still);
+        ends(px).forEach((x, e) => expect(Math.abs(x - ends(still)[e]), at).toBeLessThanOrEqual(1));
+        // Turned by so much is the same as facing that much further round, and the other way is the way back.
+        expect(draw({ cut, move: 'still', facing: (20 + i * 30) % 360 }), at).toEqual(px);
+        expect(draw({ cut, move: 'back' }, 1 - t), at).toEqual(px);
+      }
+      expect(new Set(Array.from({ length: 12 }, (_, i) => String(draw({ cut }, i / 12)))).size, cut).toBe(12);
+      expect(draw({ cut, turns: 3 }, 1 / 12), cut).toEqual(draw({ cut }, 3 / 12));
+    }
+  });
+
+  it('is filled in several shades with the sides kept apart, or only its edges', () => {
+    for (const cut of CUTS) for (const facing of [0, 20, 45, 110]) {
+      const solid = draw({ cut, facing, move: 'still' }), lines = draw({ cut, facing, move: 'still', solid: false }), at = `${cut} ${facing}`;
+      expect(new Set(solid.flat()).size, at).toBeGreaterThanOrEqual(4);
+      expect(new Set(lines.flat()), at).toEqual(new Set([0, 1]));
+      // Both are the same crystal, and the edges alone leave much of it dark. Filled, the dark line between two parts runs out to the edge.
+      const inside = whole(lines);
+      expect(solid.every((r, y) => r.every((b, x) => !b || inside[y][x])), at).toBe(true);
+      if (CRYSTALS.find((c) => c.id === cut)!.parts.length === 1) expect(whole(solid), at).toEqual(inside);
+      expect(count(lines), at).toBeLessThan(count(solid));
+      expect(count(lines) / count(whole(lines)), at).toBeLessThan(0.62);
+    }
+  });
+
+  it('stays whole in its box at every tilt and turn', () => {
+    for (const size of [OLED, { w: 40, h: 30 }, { w: 20, h: 64 }]) for (const cut of CUTS) for (let tilt = -90; tilt <= 90; tilt += 30) for (const facing of [0, 75, 200]) {
+      const px = draw({ cut, tilt, facing, move: 'still' }, 0, size), { left, right, top, low } = reach(px), at = `${cut} ${tilt} ${facing} in ${size.w} x ${size.h}`;
+      // No corner passes the edge at any point of the way round, so nothing is cut off.
+      const radians = (tilt * Math.PI) / 180, fit = crystalSize(cut, radians, size.w - 1, size.h - 1), corners = crystalSolids(cut, fit.long, fit.thick).flat().flatMap((s) => s.corners.map((c) => c.at));
+      for (const [x, y, z] of corners) { const r = Math.hypot(y, z), c = Math.abs(Math.cos(radians)), s = Math.abs(Math.sin(radians)); expect(Math.abs(x) * c + r * s, at).toBeLessThanOrEqual((size.w - 1) / 2 + 1e-6); expect(Math.abs(x) * s + r * c, at).toBeLessThanOrEqual((size.h - 1) / 2 + 1e-6); }
+      // And as large as fits: one way or the other it comes close to both edges on its way round.
+      expect(Math.min(size.w - (right - left + 1), size.h - (low - top + 1)), at).toBeLessThanOrEqual(Math.min(size.w, size.h) * 0.62);
     }
   });
 });

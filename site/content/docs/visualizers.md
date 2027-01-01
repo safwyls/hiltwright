@@ -24,7 +24,7 @@ Press one to see it large. From there you can:
 
 A visualizer is a stack of elements: a waveform, a starfield, a few words, a frame around the edge. You pick the elements, place them, and say when each one shows.
 
-1. **Pick an element** from the library on the left. There are 21 of them in four groups: Signals, Scenes, Shapes, and Words and signs.
+1. **Pick an element** from the library on the left. There are 22 of them in four groups: Signals, Scenes, Shapes, and Words and signs.
 2. **Place it on the screen.** Drag the element to move it, and drag its corners or edges to size it. The box catches on the edges and the middle of the screen. Hold Alt to place it freely.
 3. **Set it up on the right.** Each element has settings of its own, such as the words, the speed or how thick the line is. The place and size can be typed there too, in dots, and the buttons underneath center the element or snap it to an edge of the screen. They place the element's box, and a Text box starts as wide as the screen, so use **Side** to put the words left or right inside it, or make the box narrower first.
 4. **Say when it shows.** Each layer has a bar for the length of the visualizer. Drag the bar's ends to have an element appear late or leave early.
@@ -69,6 +69,17 @@ People who know Tengwar write English in several ways, so have someone check a w
 The **Shape** element draws a box, a circle, a diamond, a triangle or a right-angle triangle. **Rotate** turns the shape in steps of 5°, and **Flip side to side** and **Flip top to bottom** mirror the shape as you see it, rotation included.
 
 A turned shape shrinks when its corners would stick out of the element's box. If the shape comes out too small, make the box bigger. The right-angle triangle stretches to fill its box, so a wide, low box gives you a ramp.
+
+### A kyber crystal
+
+The **Kyber crystal** element is a quartz crystal with a point at each end, lying along the screen. We made ten of them by hand, and **Crystal** picks the one you want: Classic, Needle, Stubby, Tapered, Flat, Shard, Cracked, Sceptre, Twin or Cluster.
+
+Under **Movement** the crystal can sit still or turn about its length, either way round. With **Filled** on, the sides catch the light as they come round. With **Filled** off you get only the edges, and **Outline** sets how thick they are.
+
+- **Turns** is how many times the crystal goes round in a loop. For a slow turn, keep this at 1 and make the visualizer longer.
+- **Facing** picks the side you see, or the side a turning crystal starts from.
+- **Tilt** leans the crystal over, and 90° stands it on its point.
+- **Length** and **Thickness** trim the crystal one way at a time. At 100% for both, the crystal is as large as fits the element's box. To make the whole crystal bigger or smaller, drag the corners of the box instead.
 
 ### Two scanners at once
 

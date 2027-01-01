@@ -5,6 +5,7 @@
 // whole numbers of turns, passes or beats per loop. The few that run one way (a blade lighting, a bar filling up) say
 // so with `oneWay`, and belong in a visualizer that plays once.
 
+import { CRYSTALS, crystalSize, crystalSolids, drawCrystal } from './crystals';
 import { GLYPH_H, GLYPH_W, gapAt, grown, letterHeight, spell, spelledWidth, type Alphabet, type Letter, type Weight } from './letters';
 import { Pen, chance, clamp, easeOut, frac } from './pen';
 
@@ -415,6 +416,21 @@ function cut(pen: Pen, x: number, y: number, w: number, h: number): void {
   for (let yy = Math.max(0, Math.round(y)); yy < Math.min(pen.h, Math.round(y + h)); yy++) for (let xx = Math.max(0, Math.round(x)); xx < Math.min(pen.w, Math.round(x + w)); xx++) pen.px[yy * pen.w + xx] = 0;
 }
 
+const crystal: ElementKind = {
+  id: 'crystal', name: 'Kyber crystal', about: 'A crystal with a point at each end, in several shapes', group: 'Shapes', box: [10, 3, 80, 94],
+  settings: [
+    choice('cut', 'Crystal', CRYSTALS[0].id, ...CRYSTALS.map(({ id, name }): [string, string] => [id, name])),
+    toggle('solid', 'Filled', true), range('thick', 'Outline', 1, 3, 1), choice('move', 'Movement', 'turn', ['still', 'Still'], ['turn', 'Turns'], ['back', 'Turns the other way']), range('turns', 'Turns', 1, 6, 1, 'per loop'),
+    range('facing', 'Facing', 0, 355, 20, '°', 5), range('tilt', 'Tilt', -90, 90, 0, '°', 5), range('long', 'Length', 20, 100, 100, '%'), range('across', 'Thickness', 20, 100, 100, '%'),
+  ],
+  draw(pen, v, p) {
+    const id = v.s('cut'), solid = v.on('solid'), t = solid ? pen.unit : v.n('thick') * pen.unit, tilt = (TAU * v.n('tilt')) / 360, turned = frac(v.n('turns') * p);
+    // Length and thickness are each a share of the crystal at its largest, so that neither one changes the other.
+    const most = crystalSize(id, tilt, pen.w - t, pen.h - t), solids = crystalSolids(id, (most.long * v.n('long')) / 100, (most.thick * v.n('across')) / 100);
+    drawCrystal(pen, solids, tilt, TAU * (v.n('facing') / 360 + (v.s('move') === 'still' ? 0 : v.s('move') === 'back' ? -turned : turned)), solid, t);
+  },
+};
+
 const shape: ElementKind = {
   id: 'shape', name: 'Shape', about: 'A plain box, circle, diamond or triangle', group: 'Shapes', box: [37, 0, 26, 100],
   settings: [
@@ -538,6 +554,6 @@ function sign(seed: number, i: number, turn: number): number[] {
 }
 
 /** Every element, in the order the editor offers them. */
-export const ELEMENTS: readonly ElementKind[] = [wave, bars, progress, battery, stars, horizon, rain, flames, mist, bolts, rings, spinner, scanner, radar, reticle, blade, shape, frame, flash, text, signs];
+export const ELEMENTS: readonly ElementKind[] = [wave, bars, progress, battery, stars, horizon, rain, flames, mist, bolts, rings, spinner, scanner, radar, reticle, blade, crystal, shape, frame, flash, text, signs];
 const BY_ID = new Map(ELEMENTS.map((k) => [k.id, k]));
 export const elementKind = (id: string): ElementKind | undefined => BY_ID.get(id);
