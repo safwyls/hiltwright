@@ -18,6 +18,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable, Transform } from 'node:stream';
 import { MAX_ROOT_LENGTH, toolchainBlockers } from '../shared/toolchainChecks';
 import { downloadedSoFar } from './downloadProgress';
+import { outputLines } from './outputLines';
 
 export const PROFFIE_INDEX = 'https://profezzorn.github.io/arduino-proffieboard/package_proffieboard_index.json';
 export const PROFFIEOS_TAG = 'v8.10';
@@ -274,10 +275,9 @@ const CANCELLED = 'The setup was cancelled.';
 export interface Quiet { downloadMs: number; otherMs: number }
 
 /**
- * Run a command, streaming lines to `onLine`. Resolves with the exit code and captured output. `signal` stops it, and
- * so does `quiet`, which then says so in `stalled`: arduino-cli repeats its progress line several times a second
- * whether or not anything arrives, so what counts there is the amount in it. Those lines start with a carriage return
- * and have no line end, so a command run with `quiet` has its output split at both.
+ * Run a command, streaming whole lines to `onLine` (outputLines.ts). Resolves with the exit code and captured output.
+ * `signal` stops it, and so does `quiet`, which then says so in `stalled`: arduino-cli repeats its progress line several
+ * times a second whether or not anything arrives, so what counts there is the amount in it.
  */
 export function run(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; onLine?: Progress; timeoutMs?: number; quiet?: Quiet; quietStdout?: boolean; signal?: AbortSignal } = {}): Promise<{ code: number; stdout: string; stderr: string; ms: number; stalled?: boolean }> {
   return new Promise((resolve) => {
@@ -306,18 +306,20 @@ export function run(cmd: string, args: string[], opts: { cwd?: string; env?: Nod
       }
     };
     arm();
+    const out = opts.onLine && !opts.quietStdout ? outputLines(opts.onLine) : null;
+    const errs = opts.onLine ? outputLines(opts.onLine) : null;
     const feed = (chunk: Buffer, isErr: boolean) => {
       const text = chunk.toString('utf8');
       if (isErr) stderr += text; else stdout += text;
       if (opts.quiet) news(text);
-      if (opts.onLine && (isErr || !opts.quietStdout)) for (const l of text.split(opts.quiet ? /[\r\n]+/ : /\r?\n/)) if (l.trim()) opts.onLine(l);
+      (isErr ? errs : out)?.read(text);
     };
     child.stdout.on('data', (c: Buffer) => feed(c, false));
     child.stderr.on('data', (c: Buffer) => feed(c, true));
     const timer = opts.timeoutMs ? setTimeout(() => child.kill(), opts.timeoutMs) : null;
     const stop = () => { stderr += `\n${CANCELLED}`; child.kill(); };
     opts.signal?.addEventListener('abort', stop, { once: true });
-    const done = () => { if (timer) clearTimeout(timer); if (watch) clearTimeout(watch); opts.signal?.removeEventListener('abort', stop); };
+    const done = () => { if (timer) clearTimeout(timer); if (watch) clearTimeout(watch); opts.signal?.removeEventListener('abort', stop); out?.end(); errs?.end(); };
     child.on('close', (code) => { done(); resolve({ code: code ?? -1, stdout, stderr, ms: Date.now() - t0, ...(stalled ? { stalled } : {}) }); });
     child.on('error', (err) => { done(); resolve({ code: -1, stdout, stderr: stderr + String(err), ms: Date.now() - t0 }); });
   });

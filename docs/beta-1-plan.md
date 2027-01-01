@@ -123,3 +123,4 @@ Rules for every agent: no board access, no app launch with a board connected, te
 
 Existing: `board-side-polish`, `firmware-side-polish`, `sd-fonts-polish`, `styles-polish`, `showroom-polish`, `board-side-later`, `firmware-side-later`, `font-construction`, signing, Blade ID.
 Added by this plan: the card formatter, `pack-integrity` apart from SR24, and the right-hand column of the scope table.
+Displays (`docs/display-plan.md`): elements that follow the sound, the swing and the battery, then colour displays on 4-wire SPI, both after the 128x32 OLED is proven on a saber.

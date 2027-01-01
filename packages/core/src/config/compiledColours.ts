@@ -3,6 +3,7 @@
 
 import { formatStyleArgs, hexToColorWord, lookAtSlot, parseStyleArgs, styleArgsOnSaber, type FirmwareManifest } from '../looks';
 import { formatBuiltin, parseBuiltin, type PresetRecord } from '../protocol/presets';
+import { withoutPictureFolder } from '../display';
 import { lookForSlot, type SaberConfigModel } from './generate';
 
 /** The base colour (argument 1) a `builtin` slot runs with: the saber's, else the one compiled in, else the style's own. */
@@ -51,7 +52,8 @@ export function followerStyles(firmware: FirmwareManifest, preset: PresetRecord,
 /** What the saber was last read with, and the firmware it runs (what that firmware compiled in). */
 export interface SaberColours { presets?: PresetRecord[] | null; firmware?: FirmwareManifest | null }
 
-const same = (a: { name: string; font: string }, b: { name: string; font: string }) => a.name.trim() === b.name.trim() && a.font.trim() === b.font.trim();
+// A folder for the preset's own pictures, added to its font since, makes it no other preset.
+const same = (a: { name: string; font: string }, b: { name: string; font: string }) => a.name.trim() === b.name.trim() && withoutPictureFolder(a.font).trim() === withoutPictureFolder(b.font).trim();
 
 /**
  * The model with each preset's `compiledArgs` filled in from the saber: for each blade slot, the arguments the saber's

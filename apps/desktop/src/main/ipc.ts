@@ -9,7 +9,9 @@ import { Library, libraryPath } from './library';
 import { planProblems } from './planCheck';
 import { LooksStore, cleanLook, looksPath } from './looksStore';
 import { BanksStore, banksPath } from './banksStore';
-import type { LookDef } from '@hiltwright/core';
+import { VisualizersStore, cleanOwnVisualizer, visualizersPath } from './visualizersStore';
+import { readDisplayOnCard, writeDisplay } from './displayCard';
+import { DEFAULT_FPS, DISPLAY_TYPES, FRAME_RATES, STARTER_VISUALIZERS, VISUALIZER_SHARE_EXTENSION, VISUALIZER_SHARE_MAX_BYTES, bmpFile, cleanDisplayCard, isPictureFile, makeVisualizerShare, pbmFile, pictureVisualizer, readVisualizerShare, type LookDef } from '@hiltwright/core';
 import { Snapshots } from './snapshots';
 import { lookUpWanted, portHolders, proffieBoards, proffieSerials } from './usb';
 import { activeWant, wantSerial } from './serialGate';
@@ -183,6 +185,54 @@ export function registerIpc(): void {
   handle('banks:list', () => banksStore.list());
   handle('banks:save', (_e, b: unknown) => banksStore.save(bank(b)));
   handle('banks:remove', (_e, id: unknown) => banksStore.remove(str(id, 80)));
+  // The owner's own display visualizers: checked and rebuilt before they are kept.
+  const visualizersStore = new VisualizersStore(visualizersPath(userData));
+  handle('visualizers:list', () => visualizersStore.list());
+  handle('visualizers:save', (_e, v: unknown) => { const clean = cleanOwnVisualizer(v); if (!clean) throw new Error('Expected a display visualizer'); return visualizersStore.save(clean); });
+  handle('visualizers:remove', (_e, id: unknown) => visualizersStore.remove(str(id, 80)));
+  // To a file, by id: ours or the owner's. A Hiltwright file (core's display/share.ts) holds any number, with all that
+  // the editor needs. A BMP or a PBM is one visualizer's finished frames.
+  handle('visualizers:exportFile', async (_e, ids: unknown, as: unknown, fps: unknown) => {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 1000) throw new Error('Expected the visualizers to export');
+    if (as !== VISUALIZER_SHARE_EXTENSION && as !== 'bmp' && as !== 'pbm') throw new Error('Expected a kind of file');
+    const all = new Map([...STARTER_VISUALIZERS, ...(await visualizersStore.list())].map((v) => [v.id, v]));
+    const chosen = [...new Set(ids)].map((id) => { const v = all.get(str(id, 80)); if (!v) throw new Error('That visualizer is not here any more.'); return v; });
+    if (as !== VISUALIZER_SHARE_EXTENSION && chosen.length !== 1) throw new Error('An image file holds one visualizer.');
+    const rate = FRAME_RATES.find((r) => r === fps) ?? DEFAULT_FPS;
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const stem = chosen.length === 1 ? chosen[0].name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim() || 'Visualizer' : `Hiltwright visualizers ${day}`;
+    const kind = { hwviz: 'Hiltwright visualizers', bmp: 'BMP image', pbm: 'PBM image' }[as];
+    const r = process.env.HILTWRIGHT_DIALOG_FILE ? { canceled: false, filePath: process.env.HILTWRIGHT_DIALOG_FILE } : await dialog.showSaveDialog({ title: chosen.length === 1 ? `Export ${chosen[0].name}` : 'Export your visualizers', defaultPath: join(dialogFolders.start('visualizerShare') ?? app.getPath('documents'), `${stem}.${as}`), filters: [{ name: kind, extensions: [as] }] });
+    if (r.canceled || !r.filePath) return null;
+    if (!process.env.HILTWRIGHT_DIALOG_FILE) await dialogFolders.remember('visualizerShare', r.filePath);
+    const data = as === 'bmp' ? bmpFile(chosen[0], DISPLAY_TYPES[0], rate) : as === 'pbm' ? pbmFile(chosen[0], DISPLAY_TYPES[0], rate) : JSON.stringify(makeVisualizerShare(chosen, app.getVersion()), null, 2);
+    await writeFile(`${r.filePath}.part`, data);
+    await rename(`${r.filePath}.part`, r.filePath);
+    console.log(`[visualizers] exported ${chosen.length} to ${basename(r.filePath)}`);
+    return { file: r.filePath, count: chosen.length, fps: rate };
+  });
+  handle('visualizers:importFile', async (_e, fps: unknown) => {
+    const pictures = ['bmp', 'pbm'];
+    const r = process.env.HILTWRIGHT_DIALOG_FILE ? { canceled: false, filePaths: [process.env.HILTWRIGHT_DIALOG_FILE] } : await openDialog('visualizerShare', { title: 'Import visualizers', properties: ['openFile'], filters: [{ name: 'Visualizers and pictures', extensions: [VISUALIZER_SHARE_EXTENSION, ...pictures] }, { name: 'Hiltwright visualizers', extensions: [VISUALIZER_SHARE_EXTENSION] }, { name: 'BMP and PBM pictures', extensions: pictures }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const file = r.filePaths[0];
+    if ((await statFile(file)).size > VISUALIZER_SHARE_MAX_BYTES) throw new Error(`${basename(file)} is far bigger than a visualizers file should be.`);
+    const bytes = await readFile(file);
+    // By what is in it, not its name: a BMP or a PBM becomes a visualizer that plays the file's frames (core's picture.ts).
+    if (isPictureFile(bytes)) {
+      const rate = FRAME_RATES.find((x) => x === fps) ?? DEFAULT_FPS;
+      let made: ReturnType<typeof pictureVisualizer>;
+      try { made = pictureVisualizer(bytes, file, DISPLAY_TYPES[0], rate); } catch (err) { throw new Error(`${basename(file)} ${err instanceof Error ? err.message : String(err)}`); }
+      const done = await visualizersStore.import([made.visualizer]);
+      console.log(`[visualizers] imported ${basename(file)}: ${made.frames} frames, ${done.added.length ? 'added' : 'already here'}`);
+      return { ...done, refused: 0, picture: { frames: made.frames, shown: made.shown, fps: rate } };
+    }
+    let raw: unknown;
+    try { raw = JSON.parse(bytes.toString('utf8')); } catch { throw new Error(`${basename(file)} is not a visualizers file from Hiltwright, a BMP or a PBM.`); }
+    const share = readVisualizerShare(raw), done = await visualizersStore.import(share.visualizers);
+    console.log(`[visualizers] imported ${basename(file)} (from ${share.from}): ${done.added.length} added, ${done.same} already here, ${share.refused} refused`);
+    return { ...done, refused: share.refused };
+  });
   handle('looks:list', () => looksStore.list());
   handle('looks:add', (_e, l: unknown) => looksStore.add(look(l)));
   handle('looks:remove', (_e, id: unknown) => looksStore.remove(str(id, 80)));
@@ -534,6 +584,16 @@ export function registerIpc(): void {
   });
   handle('sd:listTracks', (_e, r: unknown) => listTracks(root(r)));
   handle('sd:voicePack', (_e, r: unknown) => readVoicePack(root(r)));
+  // A font is named, never a path: a folder at the top of the card.
+  handle('sd:displayOnCard', (_e, r: unknown, fonts: unknown) => readDisplayOnCard(root(r), (Array.isArray(fonts) ? fonts : []).slice(0, 200).filter((f): f is string => typeof f === 'string' && !!f && f.length <= 255 && !/[\\/:]|^\.+$/.test(f))));
+  // The page sends which visualizers go where; the files are drawn here, from definitions checked again.
+  handle('sd:writeDisplay', (_e, r: unknown, c: unknown, vol: unknown) => {
+    const at = root(r);
+    const card = c === null ? null : cleanDisplayCard(c);
+    if (c !== null && !card) throw new Error('Expected a display’s pictures');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    return onSameCard(at, vol, () => writeDisplay(at, card, { backupDir: join(userData, 'display-backups', stamp) }));
+  });
   // The card's own presets are kept before they go (issue #7): its files unchanged in the saber's data folder, and the
   // list ProffieOS would load as a snapshot under Live › Presets › History. If either cannot be kept, nothing is removed.
   handle('sd:clearPresets', (_e, r: unknown, id: unknown, vol: unknown) => {
@@ -835,7 +895,7 @@ export function registerIpc(): void {
   handle('app:pageCrash', () => pageCrash());
 
   // Stores set aside at start (jsonStore.ts). Reading them first makes sure the library and sets have been loaded.
-  handle('app:storeProblems', async () => { await Promise.all([library.list(), banksStore.list(), looksStore.list(), contributorsReady.then(() => contributors.list()), hilts.list(), libReady.then(() => fontLib.list())]); return storeProblems(); });
+  handle('app:storeProblems', async () => { await Promise.all([library.list(), banksStore.list(), looksStore.list(), visualizersStore.list(), contributorsReady.then(() => contributors.list()), hilts.list(), libReady.then(() => fontLib.list())]); return storeProblems(); });
   handle('app:userDataPath', () => userData);
   // The guided tour starts and ends here. The page also says "off" as it loads, so a reload never leaves it on.
   handle('tour:set', (_e, on: unknown) => { tourState.active = on === true; console.log(`[tour] ${tourState.active ? 'started: requests that change anything are refused' : 'ended'}`); return tourState.active; });

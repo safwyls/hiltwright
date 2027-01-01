@@ -125,5 +125,5 @@ export function useCardCheck(board: Board, saber: SaberRecord | null) {
     try { await api().library.linkCard(saber.id, { serial: c.volumeSerial, label: c.label }); await board.refreshLibrary(); setLinkNote(null); setLookAgain((n) => n + 1); }
     catch (err) { setLinkNote(`Could not remember the card: ${String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')}`); }
   };
-  return { voice, voiceWhy, cardCheck, cardCheckRef, cardConfig, cardChecking, linkNote, linkReaderCard, drives, again: () => { freshRef.current = true; setLookAgain((n) => n + 1); } };
+  return { voice, voiceWhy, cardCheck, cardCheckRef, cardConfig, cardChecking, linkNote, linkReaderCard, drives, /** Look again after the owner said whose card it is; a card read a moment ago is not read again. */ recheck: () => setLookAgain((n) => n + 1), again: () => { freshRef.current = true; setLookAgain((n) => n + 1); } };
 }

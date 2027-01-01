@@ -70,7 +70,7 @@ A config also has settings of its own (its `#define` lines). Hiltwright writes i
 | --- | --- |
 | `ORIENTATION`, `ORIENTATION_ROTATION`, `INVERT_ORIENTATION` | How the board is mounted. Without this setting, gestures, twist, stab and blade angle use the wrong axes. |
 | `BLADE_DETECT_PIN` | A switch that tells when a blade is plugged in. |
-| `ENABLE_SSD1306`, `INCLUDE_SSD1306`, `OLED_FLIP_180`, `OLED_MIRRORED` | A small OLED display. |
+| `ENABLE_SSD1306`, `INCLUDE_SSD1306`, `OLED_FLIP_180`, `OLED_MIRRORED` | A small OLED display. You see and change this one on [Display](display.html). |
 | `ENABLE_SERIAL` | A Bluetooth or serial module. |
 | `VOLUME`, `BOOT_VOLUME`, `CLASH_THRESHOLD_G` | The installer's volume and clash sensitivity, in place of Hiltwright's 1800 and 3.5. |
 
@@ -182,5 +182,9 @@ Wiring is compiled into the saber's firmware, so after you change the wiring, Bu
 ## If the wiring was changed elsewhere
 
 If the wiring changes while this page is open (for example when you adopt a plan in the Armory), the page shows the new version. If you had an unsaved change, the page says "This saber's wiring was changed elsewhere; your last change was not applied."
+
+## On to the next step
+
+The **Next** card in the bottom right corner goes on to Fonts. The button stays off until the wiring is checked. Every Install page before Build & Flash has the same card in the same corner, so you can work through the whole install from there.
 
 Next: [Fonts](fonts.html).

@@ -133,12 +133,15 @@ export function draftModel(info: BoardInfo, saber: SaberRecord, overrides: { bla
     ...(saved?.wiringReference ? { wiringReference: saved.wiringReference } : {}),
     // Board settings taken from that config (issue #14): its orientation, display, volume and the like.
     ...(saved?.boardDefines?.length ? { boardDefines: saved.boardDefines } : {}),
+    // The display and what it shows (Display).
+    ...(saved?.display ? { display: saved.display } : {}),
     blades,
     // Presets loaded from a bank stay as loaded until they have been installed; otherwise the saber's own are the truth.
     presets: saved?.presetsFrom ? saved.presets.map((p) => ({ ...p, ...(p.looks ? { looks: blades.map((_b, k) => p.looks?.[k] ?? null) } : {}), ...(p.lookArgs ? { lookArgs: blades.map((_b, k) => p.lookArgs?.[k] ?? null) } : {}) })) : info.presets.map((p, i) => {
       const looks = matched[i]?.looks ?? [];
       const lookArgs = matched[i]?.lookArgs ?? [];
-      return { font: p.font, track: p.track, name: p.name, ...(looks.some(Boolean) ? { looks: blades.map((_b, k) => looks[k] ?? null) } : {}), ...(lookArgs.some(Boolean) ? { lookArgs: blades.map((_b, k) => lookArgs[k] ?? null) } : {}) };
+      const picture = matched[i]?.picture;
+      return { font: p.font, track: p.track, name: p.name, ...(picture !== undefined ? { picture } : {}), ...(looks.some(Boolean) ? { looks: blades.map((_b, k) => looks[k] ?? null) } : {}), ...(lookArgs.some(Boolean) ? { lookArgs: blades.map((_b, k) => lookArgs[k] ?? null) } : {}) };
     }),
     looks: saved?.looks ?? [],
     // The fonts chosen on Install › Fonts.

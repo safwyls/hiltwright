@@ -7,9 +7,9 @@ export const TOUR_REFUSAL = 'Not done: the tour is running, and nothing is saved
 
 /** Requests that only read, or open something for the owner to look at. Allowed during the tour. */
 export const TOUR_ALLOWED: ReadonlySet<string> = new Set([
-  'library:list', 'banks:list', 'looks:list', 'snapshots:list', 'snapshots:read',
+  'library:list', 'banks:list', 'looks:list', 'visualizers:list', 'snapshots:list', 'snapshots:read',
   'usb:proffieSerials', 'usb:proffieBoards', 'usb:portHolders',
-  'sd:locate', 'sd:mounted', 'sd:listFonts', 'sd:hasFolder', 'sd:readFont', 'sd:listTracks', 'sd:voicePack', 'voicePack:list', 'voicePack:openLink', 'sd:configFiles', 'config:pick',
+  'sd:locate', 'sd:mounted', 'sd:listFonts', 'sd:hasFolder', 'sd:readFont', 'sd:listTracks', 'sd:voicePack', 'sd:displayOnCard', 'voicePack:list', 'voicePack:openLink', 'sd:configFiles', 'config:pick',
   'fontlib:status', 'fontlib:list', 'fontlib:detail', 'fontlib:measures', 'fontlib:readSound', 'fontlib:readFont', 'fontlib:open',
   'contributors:list', 'contributors:open',
   'hilts:list', 'hilts:model', 'hilts:packFits', 'hilts:room',
@@ -30,9 +30,10 @@ export const TOUR_BLOCKED: ReadonlySet<string> = new Set([
   'library:upsert', 'library:rename', 'library:remove', 'library:linkCard', 'library:unlinkCard', 'library:update', 'library:plan', 'library:adopt', 'library:noteBootloader', 'library:exportShare', 'library:importShare',
   'banks:save', 'banks:remove',
   'looks:add', 'looks:remove', 'looks:update', 'looks:importFile',
+  'visualizers:save', 'visualizers:remove', 'visualizers:exportFile', 'visualizers:importFile',
   'snapshots:save',
   'usb:wantSerial',
-  'sd:eject', 'sd:pickFont', 'sd:copyFont', 'sd:removeFont', 'sd:clearPresets', 'voicePack:pick', 'voicePack:install',
+  'sd:eject', 'sd:pickFont', 'sd:copyFont', 'sd:removeFont', 'sd:clearPresets', 'sd:writeDisplay', 'voicePack:pick', 'voicePack:install',
   'fontlib:setMeta', 'fontlib:remove', 'fontlib:copyToCard', 'fontlib:addZip', 'fontlib:addFolder', 'fontlib:importLegacy', 'fontlib:exportPack', 'fontlib:importPack', 'fontlib:dismissLegacy', 'fontlib:chooseRoot', 'fontlib:resetRoot',
   'contributors:setLogo', 'contributors:clearLogo', 'contributors:setUrl', 'contributors:copy',
   'hilts:add', 'hilts:setFit', 'hilts:setCreator', 'hilts:remove', 'hilts:setPackFit', 'hilts:resetPackFit', 'hilts:setRoom', 'hilts:adopt', 'hilts:export', 'hilts:import',

@@ -351,6 +351,34 @@ SERIES['wiring-pads-themes'] = { page: 'wiring', shots: [
   { name: 'wiring-pads-themes-dialog', js: pads("click('button', 'the soldered pads'); await sleep(400); mark('bladePowerPin3'); await sleep(500);") },
   ...themeIds.map((id) => ({ name: `wiring-pads-pick-${id}`, js: run(`document.documentElement.dataset.theme = '${id}'; await sleep(400);`) })),
 ] };
+// A saber's small screen, from none to one with a picture of the owner's own: Install › Display, the Visualizers and the
+// editor, with an element dragged, sized and timed by the mouse. The run log quotes what each came to.
+const viz = (body) => run(`const press = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }));
+  const drag = async (sel, dx, dy) => { const el = document.querySelector(sel); if (!el) throw new Error('nothing to drag: ' + sel); const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; press(el, 'pointerdown', x, y); for (let i = 1; i <= 4; i++) { press(window, 'pointermove', x + dx * i / 4, y + dy * i / 4); await sleep(30); } press(window, 'pointerup', x + dx, y + dy); await sleep(150); };
+  const box = () => ['Left', 'Top', 'Width', 'Height'].map((n) => document.querySelector('input[type=number][aria-label="' + n + '"]').value).join(', ');
+  const wide = () => { const m = document.querySelector('.main'); return m.scrollWidth > m.clientWidth + 1 ? 'page scrolls sideways by ' + (m.scrollWidth - m.clientWidth) : 'fits'; };
+  ${body} console.log('[shots] ' + document.querySelector('.top h1').textContent + ': ' + wide());`);
+SERIES.display = { page: 'display', shots: [
+  { name: 'display-none', js: viz("if (document.querySelector('[data-tour=display-setup]')) { click('button[aria-label=\"Kind of display\"]'); await sleep(300); click('[role=option]', 'No display'); await sleep(300); click('button', 'remove it'); await sleep(600); }") },
+  { name: 'display-added', js: viz("click('button', 'add this display'); await sleep(1500);") },
+  { name: 'display-clash', js: viz("click('button.moment', 'clash'); await sleep(900); const scroll = [...document.querySelectorAll('[data-tour=display-pick] .scroll')][0]; console.log('[shots] offered: ' + [...scroll.querySelectorAll('.label')].map((l) => l.textContent).join(', '));") },
+  { name: 'display-dark', js: viz("click('button', 'upside down'); await sleep(300); click('button[aria-label=\"When the display goes dark\"]'); await sleep(300); click('[role=option]', '5 minutes'); await sleep(600); click('button.moment', 'blade on'); await sleep(600);") },
+  { name: 'visualizers-all', js: viz("window.hiltwrightGoto('fake:visualizers'); await sleep(1500);") },
+  { name: 'viz-editor-new', js: viz("click('button', 'build a visualizer'); await sleep(900);") },
+  { name: 'viz-editor-elements', js: viz(`for (const k of ['Starfield', 'Reactor', 'Text']) { click('button[aria-label="Add ' + k + '"]'); await sleep(200); }
+    typeInto(document.querySelector('input[aria-label="Words"]'), 'LIT'); await sleep(200); const was = box(); await drag('.vbox.on', -120, 0); const moved = box(); await drag('.vgrip.e', -140, 0); console.log('[shots] text box: ' + was + ' -> moved ' + moved + ' -> sized ' + box());
+    await drag('.vlayer.on .vspan .l', 120, 0); await sleep(400);`) },
+  { name: 'viz-editor-saved', js: viz("typeInto(document.querySelector('input[aria-label=\"Name\"]'), 'Night watch'); await sleep(200); click('[role=tab]', 'whole picture'); await sleep(200); click('.chip', 'blade on'); await sleep(200); click('button', 'save'); await sleep(900); console.log('[shots] library: ' + JSON.stringify((await window.hiltwright.visualizers.list()).map((v) => [v.name, v.elements.length, v.elements.at(-1).span])));") },
+  { name: 'visualizers-own', js: viz("window.hiltwrightGoto('fake:visualizers'); await sleep(1200); click('.vizcard', 'night watch'); await sleep(900);") },
+  { name: 'viz-editor-starter', js: viz("click('.vizcard:not(.on)'); await sleep(300); click('button', 'edit a copy'); await sleep(1000); click('.vname'); await sleep(400);") },
+  { name: 'viz-editor-leave', js: viz("click('button[aria-label^=\"Duplicate \"]'); await sleep(300); window.hiltwrightGoto('fake:visualizers'); await sleep(500);") },
+  // No visualizer of the owner's again, so the next window size starts from the beginning.
+  { name: 'visualizers-removed', js: viz("click('.dialog button', 'leave without saving'); await sleep(900); click('.vizcard', 'night watch'); await sleep(300); click('button', 'remove'); await sleep(500); click('button', 'remove it'); await sleep(700); console.log('[shots] left: ' + (await window.hiltwright.visualizers.list()).length);") },
+] };
+SERIES['display-themes'] = { page: 'display', shots: [
+  ...themeIds.map((id) => ({ name: `display-${id}`, js: viz(`if (!document.querySelector('.moment')) { click('button', 'add this display'); await sleep(900); } document.documentElement.dataset.theme = '${id}'; await sleep(400);`) })),
+  ...themeIds.map((id) => ({ name: `viz-editor-${id}`, js: viz(`if (!document.querySelector('.vlayer')) { window.hiltwrightGoto('fake:visualizers'); await sleep(900); click('.vizcard'); await sleep(300); click('button', 'edit a copy'); await sleep(900); click('.vname'); await sleep(300); } document.documentElement.dataset.theme = '${id}'; await sleep(400);`) })),
+] };
 const isSingleTour = (name) => /^tour-\d+$/.test(name);
 const allNames = [...allPages, ...Object.keys(STATES), ...Object.keys(SERIES)];
 for (const p of wanted) if (!allNames.includes(p)) { console.error(`Unknown page or state "${p}". Pages: ${allPages.join(', ')}. States: ${Object.keys(STATES).filter((n) => !isSingleTour(n)).join(', ')}, tour, tour-1 to tour-${TOUR_COUNT}`); process.exit(2); }

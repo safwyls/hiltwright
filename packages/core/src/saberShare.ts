@@ -8,6 +8,7 @@
 import type { LookDef } from './looks';
 import type { SaberConfigModel } from './config/generate';
 import { modelFormProblems } from './config/modelCheck';
+import { withPictureFolders, withoutPictureFolder } from './display';
 
 export const SABER_SHARE_FORMAT = 'hiltwright-saber';
 export const SABER_SHARE_VERSION = 1;
@@ -40,6 +41,8 @@ export function shareableModel(model: SaberConfigModel): SaberConfigModel {
     // A custom prop is kept only while it is the prop the plan builds with.
     ...(model.prop === 'custom' && customProp ? { customProp } : {}),
     looks: (model.looks ?? []).filter((l) => l.source !== 'starter'),
+    // The folders for presets' own pictures are on the sender's card. The importer's presets get theirs again below.
+    presets: model.presets.map((p) => ({ ...p, font: withoutPictureFolder(p.font) })),
   };
 }
 
@@ -81,7 +84,7 @@ export function readSaberShare(raw: unknown): SaberShare {
 export function shareFonts(model: SaberConfigModel): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  const add = (f: string) => { for (const part of f.split(';')) { const name = part.trim(); if (name && name.toLowerCase() !== 'common' && !seen.has(name.toLowerCase())) { seen.add(name.toLowerCase()); out.push(name); } } };
+  const add = (f: string) => { for (const part of withoutPictureFolder(f).split(';')) { const name = part.trim(); if (name && name.toLowerCase() !== 'common' && !seen.has(name.toLowerCase())) { seen.add(name.toLowerCase()); out.push(name); } } };
   (model.fonts ?? []).forEach(add);
   model.presets.forEach((p) => add(p.font));
   return out;
@@ -101,5 +104,5 @@ export function importedModel(share: SaberShare, takenNames: Iterable<string>, f
   const taken = new Set([...takenNames].map((n) => n.toLowerCase()));
   let name = share.model.name.replace(/[^A-Za-z0-9_]/g, '_') || 'hiltwright_saber';
   if (taken.has(name.toLowerCase())) { let n = 2; while (taken.has(`${name}_${n}`.toLowerCase())) n++; name = `${name}_${n}`; }
-  return { ...share.model, name, presetsFrom: { name: fileName, at: now.toISOString() } };
+  return withPictureFolders({ ...share.model, name, presetsFrom: { name: fileName, at: now.toISOString() } });
 }

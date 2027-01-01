@@ -411,6 +411,91 @@ describe('preparing the card', () => {
   });
 });
 
+describe('the display’s pictures', () => {
+  const display = (shows: NonNullable<SaberConfigModel['display']>['shows'], over = {}) => ({ prop: 'sa22c' as const, display: { type: 'oled-128x32' as const, shows, ...over } });
+
+  it('are not asked about for a saber without a display', async () => {
+    const { result } = setup({ check: fakeCheck(readerCheck([])).check, model: { prop: 'sa22c' } });
+    expect(result.current).toMatchObject({ displayNeed: null, displayPending: false, displayOn: false, cardReady: true });
+    expect(f.api.sd.displayOnCard).not.toHaveBeenCalled();
+  });
+
+  it('are put on with the rest, and the card is then ready until the pick changes', async () => {
+    f.state.visualizers = []; f.state.display = { mark: null, ours: false, fonts: [{ font: 'Graflex', moments: ['on', 'boot'] }] };
+    const s = setup({ fonts: ['Graflex'], check: fakeCheck(readerCheck(['Graflex'])).check, model: display({ on: 'hwv_hum' }) });
+    expect(s.result.current).toMatchObject({ displayPending: true, displayNeed: null, cardReady: false });
+    await waitFor(() => expect(s.result.current).toMatchObject({ displayNeed: 'put', copyWork: true, cardReady: false }));
+    expect(f.api.sd.displayOnCard).toHaveBeenCalledWith('E:\\', ['Graflex']);
+    // The font's own start-up picture is for a moment with no pick, so it takes nobody's place.
+    expect(s.result.current.fontPictures).toEqual([{ font: 'Graflex', moments: ['on'] }]);
+    await act(async () => { await s.result.current.prepare(); });
+    expect(f.writes).toEqual(['writeDisplay E:\\ on']);
+    expect(f.api.sd.writeDisplay).toHaveBeenCalledWith('E:\\', expect.objectContaining({ fps: 15 }), 'VOL-1');
+    expect(s.result.current.prepNote?.text).toContain('copied the display’s pictures into the card’s common folder');
+    // Checked again, as prepare asks: the card now has them.
+    s.rerender({ ...s.props, check: fakeCheck(readerCheck(['Graflex'])).check });
+    await waitFor(() => expect(s.result.current).toMatchObject({ displayNeed: null, displayOn: true, cardReady: true }));
+    s.rerender({ ...s.props, model: model(display({ on: 'hwv_levels' })) });
+    await waitFor(() => expect(s.result.current.displayNeed).toBe('change'));
+    s.rerender({ ...s.props, model: model(display(undefined)) });
+    await waitFor(() => expect(s.result.current.displayNeed).toBe('remove'));
+    await act(async () => { await s.result.current.prepare(); });
+    expect(f.writes[1]).toBe('writeDisplay E:\\ none');
+  });
+
+  it('for a single preset go in its folder, and a font’s own that one replaces is not warned about', async () => {
+    f.state.visualizers = []; f.state.display = { mark: null, ours: false, fonts: [{ font: 'Graflex', moments: ['font'] }] };
+    const on = (name: string, picture?: string) => ({ name, font: `common/hw-${name.toLowerCase()};Graflex;common`, track: '', ...(picture ? { picture } : {}) });
+    const s = setup({ fonts: ['Graflex'], check: fakeCheck(readerCheck(['Graflex'])).check, model: { ...display({ font: 'hwv_namelock' }), presets: [on('Luke', 'hwv_jump'), on('Ben')] } });
+    await waitFor(() => expect(s.result.current.displayNeed).toBe('put'));
+    // Ben still shows the font's.
+    expect(s.result.current.fontPictures).toEqual([{ font: 'Graflex', moments: ['font'] }]);
+    await act(async () => { await s.result.current.prepare(); });
+    expect(f.writes).toEqual(['writeDisplay E:\\ hw-luke:font hw-ben:font']);
+    const read = fakeCheck(readerCheck(['Graflex'])).check;
+    s.rerender({ ...s.props, check: read, model: model({ ...display({ font: 'hwv_namelock' }), presets: [on('Luke', 'hwv_jump'), on('Ben', 'hwv_jump')] }) });
+    await waitFor(() => expect(s.result.current).toMatchObject({ displayNeed: 'change', fontPictures: [] }));
+    // All taken off: the pictures go, and the folders the fonts name stay.
+    s.rerender({ ...s.props, check: read, model: model({ ...display(undefined), presets: [on('Luke'), on('Ben')] }) });
+    await waitFor(() => expect(s.result.current.displayNeed).toBe('remove'));
+    await act(async () => { await s.result.current.prepare(); });
+    expect(f.writes[1]).toBe('writeDisplay E:\\ hw-luke: hw-ben:');
+    expect(s.result.current.prepNote?.text).toContain('took the display’s pictures off');
+  });
+
+  it('are made again when a font copied with them may bring its own', async () => {
+    const saber = saberRecord(), on = { name: 'Luke', font: 'common/hw-luke;Graflex;common', track: '' };
+    f.state.library = [libFont('Graflex', 1000)];
+    const first = setup({ saber, check: fakeCheck(readerCheck(['Graflex'])).check, fonts: ['Graflex'], model: { ...display({ font: 'hwv_namelock' }), presets: [on] } });
+    await waitFor(() => expect(first.result.current.displayNeed).toBe('put'));
+    await act(async () => { await first.result.current.prepare(); });
+    first.unmount();
+    const later = setup({ saber, check: fakeCheck(readerCheck([])).check, fonts: ['Graflex'], model: { ...display({ font: 'hwv_namelock' }), presets: [on] } });
+    await waitFor(() => expect(later.result.current).toMatchObject({ displayNeed: null, displayPending: false }));
+    await waitFor(() => expect(later.result.current.fontsToCopy).toHaveLength(1));
+    await act(async () => { await later.result.current.prepare(); });
+    expect(f.writes.slice(1)).toEqual(['copyToCard Graflex', 'writeDisplay E:\\ hw-luke:font']);
+  });
+
+  it('go by what was last put on while the card is in the saber', async () => {
+    const saber = saberRecord();
+    const on = setup({ saber, check: fakeCheck(readerCheck([])).check, model: display({ on: 'hwv_hum' }) });
+    await waitFor(() => expect(on.result.current.displayNeed).toBe('put'));
+    await act(async () => { await on.result.current.prepare(); });
+    on.unmount();
+    const inSaber = setup({ saber, check: fakeCheck({ source: 'saber', fonts: [] }).check, model: display({ on: 'hwv_hum' }) });
+    expect(inSaber.result.current).toMatchObject({ displayNeed: null, displayOn: true });
+    inSaber.rerender({ ...inSaber.props, model: model(display({ on: 'hwv_hum' }, { fps: 20 })) });
+    expect(inSaber.result.current.displayNeed).toBe('change');
+  });
+
+  it('that cannot be read from the card go by the last put on too', async () => {
+    f.api.sd.displayOnCard.mockRejectedValueOnce(remoteError('sd:displayOnCard', 'EIO'));
+    const { result } = setup({ check: fakeCheck(readerCheck([])).check, model: display({ on: 'hwv_hum' }) });
+    await waitFor(() => expect(result.current.displayNeed).toBe('put'));
+  });
+});
+
 describe('presets removed on a trip this session', () => {
   it('are remembered per saber and staged list, so a later page does not ask to remove them again', async () => {
     const at = new Date().toISOString() + uid('');

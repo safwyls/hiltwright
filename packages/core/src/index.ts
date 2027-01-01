@@ -1,5 +1,6 @@
 export * from './model';
 export * from './config';
+export * from './display';
 export * from './protocol';
 export * from './looks';
 export * from './lookLibrary';

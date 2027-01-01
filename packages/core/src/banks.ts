@@ -8,6 +8,7 @@ import type { BladeRole, SaberConfigModel } from './config/generate';
 import { STARTER_LOOKS, starterLookFor, type FirmwareManifest, type LookDef } from './looks';
 import { parseStyleArgs } from './looks';
 import { parseBuiltin, type PresetRecord } from './protocol/presets';
+import { withoutPictureFolder } from './display';
 
 export interface BankPreset {
   name: string;
@@ -89,7 +90,7 @@ export function bankFromSaber(name: string, presets: readonly PresetRecord[], bl
       const parsed = style ? parseBuiltin(style) : null;
       if (parsed?.args && parseStyleArgs(parsed.args).size) args[b.role] = parsed.args;
     });
-    return { name: p.name, font: p.font, track: p.track, looks, ...(Object.keys(args).length ? { lookArgs: args } : {}) };
+    return { name: p.name, font: withoutPictureFolder(p.font), track: p.track, looks, ...(Object.keys(args).length ? { lookArgs: args } : {}) };
   });
   return bank;
 }

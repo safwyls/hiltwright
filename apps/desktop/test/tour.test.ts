@@ -147,9 +147,9 @@ describe('the words of the tour', () => {
   const pages = [...(/^type Page = ([^;]+);/m.exec(app)?.[1] ?? '').matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
   const sources = readdirSync(renderer).filter((f) => f.endsWith('.tsx')).map((f) => readFileSync(join(renderer, f), 'utf8')).join('\n');
 
-  it('has between 35 and 50 steps, a welcome first, then a chapter per page in sidebar order', () => {
+  it('has between 35 and 54 steps, a welcome first, then a chapter per page in sidebar order', () => {
     expect(steps.length).toBeGreaterThanOrEqual(35);
-    expect(steps.length).toBeLessThanOrEqual(50);
+    expect(steps.length).toBeLessThanOrEqual(54);
     expect(TOUR[0].id).toBe('welcome');
     const order = TOUR.slice(1).map((c) => c.page);
     expect(order).toEqual(pages);

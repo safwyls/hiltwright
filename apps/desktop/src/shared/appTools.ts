@@ -9,9 +9,9 @@
 
 /** The pages, by the shell's ids (App.tsx), as the assistant and the owner call them. */
 export const APP_PAGES = {
-  armory: 'Armory', wiring: 'Install › Wiring', fonts: 'Install › Fonts', presets: 'Install › Presets', card: 'Install › Card', build: 'Install › Build & Flash',
+  armory: 'Armory', wiring: 'Install › Wiring', fonts: 'Install › Fonts', presets: 'Install › Presets', display: 'Install › Display', card: 'Install › Card', build: 'Install › Build & Flash',
   'live-presets': 'Live › Presets', diag: 'Live › Controls', 'live-card': 'Live › Card',
-  looks: 'Styles', editor: 'Style editor', library: 'Font library', contributors: 'Contributors', demo: 'Demo room', settings: 'Settings', about: 'About',
+  looks: 'Styles', editor: 'Style editor', library: 'Font library', visualizers: 'Visualizers', 'viz-editor': 'Visualizer editor', contributors: 'Contributors', demo: 'Demo room', settings: 'Settings', about: 'About',
 } as const;
 export type AppPage = keyof typeof APP_PAGES;
 export const isAppPage = (v: unknown): v is AppPage => typeof v === 'string' && Object.hasOwn(APP_PAGES, v);
@@ -23,12 +23,16 @@ export const APP_PARTS = {
   'wiring-board': 'wiring', 'wiring-basics': 'wiring', 'wiring-blades': 'wiring', 'wiring-pins': 'wiring', 'wiring-confirm': 'wiring', 'wiring-pads': 'wiring',
   'fontchoice-chosen': 'fonts', 'fontchoice-library': 'fonts',
   'presets-list': 'presets', 'presets-fields': 'presets', 'presets-styles': 'presets', 'presets-sets': 'presets',
+  'display-main': 'display', 'display-setup': 'display', 'display-moments': 'display', 'display-pick': 'display',
   'card-trip': 'card',
   'build-steps': 'build', 'build-compiler': 'build', 'build-build': 'build', 'build-install': 'build', 'build-workspace': 'build',
   'diag-console': 'diag', 'diag-save': 'diag', 'fonts-card': 'live-card',
   'looks-grid': 'looks', 'looks-detail': 'looks', 'looks-use': 'looks', 'looks-new': 'looks',
   'editor-mode': 'editor', 'editor-layers': 'editor', 'editor-preview': 'editor',
-  'library-table': 'library', 'contributors-list': 'contributors', 'demo-panel': 'demo', 'demo-deck': 'demo', 'demo-scene': 'demo', 'about-panel': 'about',
+  'library-table': 'library',
+  'viz-grid': 'visualizers', 'viz-detail': 'visualizers', 'viz-use': 'visualizers',
+  'viz-elements': 'viz-editor', 'viz-stage': 'viz-editor', 'viz-layers': 'viz-editor', 'viz-settings': 'viz-editor', 'viz-save': 'viz-editor',
+  'contributors-list': 'contributors', 'demo-panel': 'demo', 'demo-deck': 'demo', 'demo-scene': 'demo', 'about-panel': 'about',
   'settings-theme': 'settings', 'settings-fonts': 'settings', 'settings-assistant': 'settings', 'settings-updates': 'settings',
 } as const satisfies Record<string, AppPage | null>;
 export type AppPart = keyof typeof APP_PARTS;

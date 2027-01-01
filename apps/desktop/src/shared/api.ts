@@ -4,8 +4,10 @@
 import type { HiltFit, SceneSettings } from './demoSettings';
 import type { BusyFacts, UpdateState } from './updates';
 import type { AssistantApi } from './assistant';
-import type { CustomProp, FirmwareManifest, FontReport, LookDef, PresetBank, PresetRecord, SaberConfigModel, SoundFacts, VoicePackStatus } from '@hiltwright/core';
+import type { CustomProp, DisplayCard, DisplayMomentId, FirmwareManifest, FontReport, LookDef, PresetBank, PresetRecord, SaberConfigModel, SoundFacts, Visualizer, VoicePackStatus } from '@hiltwright/core';
 
+/** The files a visualizer can be exported as, by extension. */
+export type VisualizerFileKind = 'hwviz' | 'bmp' | 'pbm';
 /** A demo-room hilt the owner loaded, as the room lists it: everything but the model's bytes. */
 export interface HiltInfo { id: string; name: string; format: 'glb' | 'obj' | 'stl'; fit: HiltFit; creator?: string }
 /** A hilt's model and the files that came with it (an OBJ's .mtl and textures), by the names the model uses. */
@@ -124,6 +126,10 @@ export interface PackMesh {
 }
 
 export interface FontSounds { name: string; files: Record<string, ArrayBuffer>; ini: Record<string, string>; smoothsw: Record<string, string>; bytes: number; skipped: number }
+
+/** A card's display pictures: the mark of the set Hiltwright put on (null for none, or one cut short), whether any of ours are there, and the fonts that bring their own. */
+export interface DisplayOnCard { mark: string | null; ours: boolean; fonts: { font: string; moments: DisplayMomentId[] }[] }
+export interface DisplayWritten { mark: string | null; backup: string | null; files: number }
 
 /** A Fett263 voice pack zip on this computer, as checked before copying. */
 export interface VoicePackInfo {
@@ -356,6 +362,25 @@ export interface HiltwrightApi {
     /** Ask for a .hwstyle file and add its styles: `added` are their ids, `same` were already here, `refused` failed the check. Null when nothing was chosen. */
     importFile(): Promise<{ looks: LookDef[]; added: string[]; same: number; refused: number } | null>;
   };
+  /** The owner's own display visualizers, shared across sabers, in userData/visualizers.json. */
+  visualizers: {
+    list(): Promise<Visualizer[]>;
+    /** Add one, or replace the one with its id. */
+    save(v: Visualizer): Promise<Visualizer[]>;
+    remove(id: string): Promise<Visualizer[]>;
+    /**
+     * Ask where to, and save these there, ours or the owner's. `hwviz` keeps all that the editor needs and holds any
+     * number; `bmp` (frames stacked in one tall image) and `pbm` (as on the card) hold one, drawn at `fps` frames a
+     * second. Null when nothing was chosen.
+     */
+    exportFile(ids: string[], as: VisualizerFileKind, fps?: number): Promise<{ file: string; count: number; fps: number } | null>;
+    /**
+     * Ask for a .hwviz file and add its visualizers: `added` are their ids, `same` were already here, `refused` failed
+     * the check. Or for a BMP or a PBM, which becomes one visualizer that plays its frames at `fps`: `picture` says how
+     * many the file has and how many of them there is time to show. Null when nothing was chosen.
+     */
+    importFile(fps?: number): Promise<{ added: string[]; same: number; refused: number; picture?: { frames: number; shown: number; fps: number } } | null>;
+  };
   snapshots: {
     list(saberId: string): Promise<SnapshotMeta[]>;
     save(saberId: string, label: string, presets: PresetRecord[]): Promise<SnapshotMeta>;
@@ -413,6 +438,13 @@ export interface HiltwrightApi {
      */
     installVoicePack(root: string, source: { pack: string } | { file: string }, volumeId?: string | null): Promise<{ status: VoicePackStatus; backup: string | null; replaced: number }>;
     onVoicePackDownload(cb: (p: { name: string; got: number; total: number }) => void): () => void;
+    /** The display pictures on a known card: the set we put in its common folder, and which of `fonts` bring their own. */
+    displayOnCard(root: string, fonts: string[]): Promise<DisplayOnCard>;
+    /**
+     * Put a display's pictures in the card's common folder, with the config.ini lines they play by; null takes ours
+     * out. What they replace is copied to this computer first (`backup`).
+     */
+    writeDisplay(root: string, card: DisplayCard | null, volumeId?: string | null): Promise<DisplayWritten>;
     /** Ask the user for a font folder on this computer and check it without copying. */
     pickFont(): Promise<FontEntry | null>;
     copyFont(src: string, root: string, replace: boolean, volumeId?: string | null): Promise<FontEntry>;

@@ -13,9 +13,9 @@ const MAX_SECTIONS = 4;
 
 /** The help page about each page of the app. */
 export const HELP_FOR: Record<AppPage, string> = {
-  armory: 'armory', wiring: 'wiring', fonts: 'fonts', presets: 'presets', card: 'card', build: 'build-and-install',
+  armory: 'armory', wiring: 'wiring', fonts: 'fonts', presets: 'presets', display: 'display', card: 'card', build: 'build-and-install',
   'live-presets': 'live-presets', diag: 'diagnostics', 'live-card': 'fonts-and-sd',
-  looks: 'styles', editor: 'style-editor', library: 'font-library', contributors: 'contributors', demo: 'demo-room', settings: 'settings', about: 'settings',
+  looks: 'styles', editor: 'style-editor', library: 'font-library', visualizers: 'visualizers', 'viz-editor': 'visualizers', contributors: 'contributors', demo: 'demo-room', settings: 'settings', about: 'settings',
 };
 
 /** A page of the help as its sections. Pictures go, and a link keeps only its words. */

@@ -3,7 +3,7 @@
 // it is changed; Build & Flash compiles from it.
 
 import { useEffect, useRef, useState } from 'react';
-import { BUNDLED_PROPS, buttonPins, carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel, type StockProp } from '@hiltwright/core';
+import { BUNDLED_PROPS, buttonPins, carriedDefines, compareWiring, differenceText, installerDefines, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel, type StockProp } from '@hiltwright/core';
 import { saberCardIn } from './cardOwner';
 import { sharedLook } from './cardCache';
 import { bladeWords, buttonWords, boardDefinesDiffer, configGestures, gesturesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, importedGestures, referenceFrom } from './wiringImport';
@@ -18,6 +18,7 @@ import { settingPads } from './hardwareModel';
 import { FEATURES } from './features';
 import type { Board } from './board';
 import { Icon } from './Icon';
+import { NextStep } from './NextStep';
 import { Loader, LoadingSpace } from './Loader';
 import type { Workspace } from './workspace';
 import { Select } from './Select';
@@ -311,9 +312,9 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
               {configNote && <span className="small">{configNote}</span>}
             </div>
           )}
-          {(draft.boardDefines?.length ?? 0) > 0 && (
+          {installerDefines(draft).length > 0 && (
             <div className="note"><Icon name="info" /><span className="col" style={{ gap: 6 }}>
-              <span>Builds include these settings from {draft.wiringReference?.file ?? 'the installer’s config'}, which describe how this hilt is built: <span className="mono">{draft.boardDefines!.join(', ')}</span>.</span>
+              <span>Builds include these settings from {draft.wiringReference?.file ?? 'the installer’s config'}, which describe how this hilt is built: <span className="mono">{installerDefines(draft).join(', ')}</span>.</span>
               <span className="row"><button type="button" className="btn sm ghost" onClick={() => change({ boardDefines: undefined })}><span className="b"><span className="i">Leave them out</span></span></button></span>
             </span></div>
           )}
@@ -331,6 +332,7 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
         </div>
       </section>
 
+      <div className="stepcol">
       <aside className="rail" aria-label="Confirm">
         <div className={`stepc ${confirmed ? 'done' : 'now'}`} data-tour="wiring-confirm">
           <div className="head"><span className="nbox">{confirmed ? <Icon name="check" /> : 1}</span><b>Check it</b><span className="what">{draft.blades.length} blade{draft.blades.length === 1 ? '' : 's'}</span></div>
@@ -343,11 +345,6 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           {gapLines.length > 0 && <span className="note amber" style={{ padding: '6px 8px' }} data-testid="pad-gaps"><Icon name="warn" /><span className="col" style={{ gap: 4 }}>{gapLines.map((l) => <span key={l}>{l}</span>)}{!!gaps?.unused.length && <span>Is the solder left from an earlier build? Then take the mark off under Pads on the board.</span>}</span></span>}
           <span className="hint">A wrong pin can leave a blade dark or drive one that is not there. This stays checked until the board or a blade changes.</span>
         </div>
-        <div className="stepc">
-          <div className="head"><span className="nbox">2</span><b>Next</b><span className="what">fonts</span></div>
-          <button type="button" className="btn pri full" disabled={!confirmed} onClick={() => go('fonts')}><span className="b"><span className="i"><Icon name="fonts" />Fonts</span></span></button>
-          <span className="hint">{confirmed ? 'The saber’s presets: fonts, tracks and a style for each blade.' : 'Confirm the wiring first.'}</span>
-        </div>
         {/* The pads differ from board to board, so nothing is drawn until the board is known: the wrong drawing is worse than none. */}
         <div className="stepc" data-testid="board-pads" data-tour="wiring-pads">
           <div className="head"><b>Pads on the board</b>{boardChosen && <span className="what">Proffieboard {draft.board}</span>}</div>
@@ -358,6 +355,8 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
           </> : <span className="hint">Choose the board, and its pads are drawn here.</span>}
         </div>
       </aside>
+      <NextStep from="wiring" go={go} ready={confirmed}>{confirmed ? 'Choose the sound fonts this saber will carry.' : 'Check the wiring first, under Check it above.'}</NextStep>
+      </div>
       {picking && <PadPicker model={draft} onMark={markPads} answers={answers} onAnswer={(id, value) => setAnswers((a) => ({ ...a, [id]: value }))} busy={board.busy} onClose={() => setPicking(false)}
         // Never confirms anything: a changed layout withdraws the confirmation by itself (see `update`).
         onUse={(patch) => { update((d) => ({ ...d, ...patch, ...(d.solderedPads ? { solderedPads: { ...d.solderedPads, guessed: true } } : {}) })); setPicking(false); }} />}

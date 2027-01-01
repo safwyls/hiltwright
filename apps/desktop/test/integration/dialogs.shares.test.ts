@@ -1,12 +1,13 @@
 // Integration: files the owner shares, through the real preload and handlers. A .hwstyle styles file brought into the
-// Styles page, a saber's setup saved as a .hwsaber file and imported as a planned saber (with a custom prop's text
-// travelling inside it), and the demo room's hilts exported to a zip and brought back.
+// Styles page, visualizers saved as .hwviz, BMP and PBM files, a saber's setup saved as a .hwsaber file and imported as a
+// planned saber (with a custom prop's text travelling inside it), and the demo room's hilts exported to a zip and
+// brought back.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { makeSaberShare, makeStyleShare, type LookDef, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_VISUALIZERS, VISUALIZER_SHARE_MAX_BYTES, bmpFile, frameCount, makeSaberShare, makeStyleShare, pbmFile, type LookDef, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
 import type { CustomProp } from '@hiltwright/core';
 import { writeZip } from '../../src/main/zip';
 import { openBridge, refusal, type Bridge } from './bridge';
@@ -43,6 +44,87 @@ async function fileWith(name: string, data: string | Buffer): Promise<string> {
   await writeFile(p, data);
   return p;
 }
+
+describe('visualizers', () => {
+  const night: Visualizer = { id: 'viz_night', name: 'Night: watch', by: 'Me', about: '', play: 'loop', seconds: 2, for: ['clsh'], elements: [{ id: 'a', kind: 'scanner', box: [0, 0, 100, 100], set: { phase: 180 } }] };
+  const ours = STARTER_VISUALIZERS[0];
+  const onDisk = async () => (await b.readJson<{ visualizers: Visualizer[] }>('visualizers.json'))?.visualizers ?? [];
+  let shared = '';
+
+  it('go out in a Hiltwright file and come back with every layer, in another name when that one is taken', async () => {
+    await b.api.visualizers.save(night);
+    shared = join(await b.tempDir('out'), 'night.hwviz');
+    saveTo(shared);
+    expect(await b.api.visualizers.exportFile([night.id, ours.id], 'hwviz')).toEqual({ file: shared, count: 2, fps: 15 });
+    expect(JSON.parse(await readFile(shared, 'utf8')).visualizers).toEqual([night, ours]);
+    await b.api.visualizers.remove(night.id);
+    pick(shared);
+    expect(await b.api.visualizers.importFile()).toEqual({ added: [night.id], same: 1, refused: 0 });
+    expect(await onDisk()).toEqual([night]);
+    pick(shared);
+    expect(await b.api.visualizers.importFile()).toEqual({ added: [], same: 2, refused: 0 });
+    await b.api.visualizers.save({ ...night, seconds: 4 });
+    pick(shared);
+    expect(await b.api.visualizers.importFile()).toEqual({ added: ['viz_night_2'], same: 1, refused: 0 });
+    expect(await onDisk()).toEqual([{ ...night, seconds: 4 }, { ...night, id: 'viz_night_2', name: 'Night: watch (2)' }]);
+  });
+
+  it('go out as a stacked BMP or a PBM, one at a time, at the speed asked for', async () => {
+    const dir = await b.tempDir('images');
+    for (const as of ['bmp', 'pbm'] as const) {
+      const file = join(dir, `x.${as}`);
+      saveTo(file);
+      expect(await b.api.visualizers.exportFile([ours.id], as, 24)).toEqual({ file, count: 1, fps: 24 });
+      expect(lastSaveName()).toBe(`${ours.name}.${as}`);
+      expect(Buffer.compare(await readFile(file), Buffer.from((as === 'bmp' ? bmpFile : pbmFile)(ours, { w: 128, h: 32 }, 24)))).toBe(0);
+      expect(await refusal(b.api.visualizers.exportFile([ours.id, STARTER_VISUALIZERS[1].id], as))).toContain('holds one visualizer');
+    }
+    expect((await readdir(dir)).sort()).toEqual(['x.bmp', 'x.pbm']);
+  });
+
+  it('come in from a BMP or a PBM, whatever the file is called, and go out again as the same picture', async () => {
+    const screen = { w: 128, h: 32 }, before = await onDisk();
+    const bmp = await fileWith('my_reactor.bmp', Buffer.from(bmpFile(ours, screen, 24)));
+    pick(bmp);
+    const n = frameCount(ours, 24);
+    expect(await b.api.visualizers.importFile(24)).toEqual({ added: ['viz_my_reactor'], same: 0, refused: 0, picture: { frames: n, shown: n, fps: 24 } });
+    const made = (await onDisk()).find((v) => v.id === 'viz_my_reactor')!;
+    expect(made).toMatchObject({ name: 'My reactor', by: '', play: 'loop' });
+    pick(bmp);
+    expect(await b.api.visualizers.importFile(24)).toMatchObject({ added: [], same: 1 });
+    const out = join(await b.tempDir('again'), 'again.bmp');
+    saveTo(out);
+    await b.api.visualizers.exportFile([made.id], 'bmp', 24);
+    expect(Buffer.compare(await readFile(out), await readFile(bmp))).toBe(0);
+    pick(await fileWith('clash', Buffer.from(pbmFile(STARTER_VISUALIZERS.find((v) => v.play === 'once')!, screen, 15))));
+    expect(await b.api.visualizers.importFile()).toMatchObject({ added: ['viz_clash'], picture: { fps: 15 } });
+    expect((await onDisk()).find((v) => v.id === 'viz_clash')!.play).toBe('once');
+    pick(await fileWith('small.pbm', Buffer.concat([Buffer.from('P4\n64 32\n'), Buffer.alloc(256)])));
+    expect(await refusal(b.api.visualizers.importFile())).toContain('small.pbm is 64 × 32. A picture for this display is 128 wide and 32 tall');
+    for (const id of ['viz_my_reactor', 'viz_clash']) await b.api.visualizers.remove(id);
+    expect(await onDisk()).toEqual(before);
+  });
+
+  it('suggest a file name Windows takes, and write nothing when the dialog is closed', async () => {
+    b.dialogs.save.push({ canceled: true, filePath: '' });
+    expect(await b.api.visualizers.exportFile([night.id], 'hwviz')).toBeNull();
+    expect(lastSaveName()).toBe('Night_ watch.hwviz');
+    b.dialogs.open.push({ canceled: true, filePaths: [] });
+    expect(await b.api.visualizers.importFile()).toBeNull();
+  });
+
+  it('refuse a file that is not theirs, a kind of file there is none of, and one that is gone', async () => {
+    const before = await onDisk();
+    for (const [name, data, why] of [['notes.hwviz', 'not json', 'notes.hwviz is not a visualizers file'], ['s.hwviz', JSON.stringify(makeStyleShare([style('a')], 'website')), 'not a visualizers file'], ['big.hwviz', Buffer.alloc(VISUALIZER_SHARE_MAX_BYTES + 1, 32), 'far bigger']] as const) {
+      pick(await fileWith(name, data));
+      expect(await refusal(b.api.visualizers.importFile())).toContain(why);
+    }
+    expect(await refusal(b.api.visualizers.exportFile([ours.id], 'gif' as never))).toContain('kind of file');
+    expect(await refusal(b.api.visualizers.exportFile(['viz_gone'], 'hwviz'))).toContain('not here any more');
+    expect(await refusal(b.api.visualizers.exportFile([], 'hwviz'))).toContain('visualizers to export');
+    expect(await onDisk()).toEqual(before);
+  });
+});
 
 describe('a styles file', () => {
   let twoStyles = '';

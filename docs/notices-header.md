@@ -79,6 +79,21 @@ The spoken menu prompts for the Fett263 controls are Brian Conner's (NoSloppy) v
 
 The eight pictures behind the main view (Station, Hoth, Ronin, The Ninth Jedi, Coruscant at night, Crait, Naboo, Kashyyyk) were made with an AI image generator by safwyls, the author of Hiltwright, for this app. They are fan art: Hiltwright is not affiliated with or endorsed by Lucasfilm or Disney, and Star Wars names and designs belong to their owners.
 
+## Alphabets for displays
+
+The dot letters the Visualizer editor writes with were made for Hiltwright after the shapes of the fonts below. No font file is part of Hiltwright. The quoted words are what each font's page says about its use.
+
+- Aurebesh: after Aurebesh AF by AurekFonts (2020), https://aurekfonts.github.io/?font=AurebeshAF. "Free for all personal and commercial uses".
+- Aurebesh Pixel: the same dots as Aurebesh Pixel by AurekFonts (2020), https://aurekfonts.github.io/?font=AurebeshPixel. "This font is free for everyone, forever".
+- S-Foil: after S-Foil by AurekFonts (2020), https://aurekfonts.github.io/?font=SFoil. "Free for all personal and commercial uses".
+- Outer Rim: after Outer Rim AF by AurekFonts (2020), https://aurekfonts.github.io/?font=OuterRimAF. "Free for all personal and commercial uses".
+- Umbaran: after Umbaran ST by Sasha Tomych (2021), https://aurekfonts.github.io/?font=UmbaranST. "Free for all personal and commercial uses".
+- Boonta: after Boonta by Michael Lee, Omega Design (1999), https://aurekfonts.github.io/?font=Boonta. Charity-ware: its maker asks those who use it to give a little extra to charity.
+- Tengwar: after Alcarin Tengwar by Toshi Omagari (2022), https://github.com/Tosche/Alcarin-Tengwar. The font is under the SIL Open Font License 1.1.
+- Yautja: drawn from the alphabet itself, as AvP Central shows it at https://www.avpcentral.com/yautja-language-translator. No font with a licence was used.
+
+Aurebesh and the other Star Wars alphabets, the Yautja alphabet from Predator and J.R.R. Tolkien's Tengwar belong to their owners. Hiltwright is not affiliated with or endorsed by any of them.
+
 ## Built-in PunkSaber hilt
 
 - Made by safwyls, the author of Hiltwright.

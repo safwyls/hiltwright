@@ -11,13 +11,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fontLibraryList } from './sharedLists';
-import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, showsWhileOff, singleWords, slotForLook, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
+import { STARTER_LOOKS, argInfo, bankFromSaber, bankLoadCheck, bankToModel, colorWordToHex, displayOf, followerStyles, formatBuiltin, formatStyleArgs, hexToColorWord, parseStyleArgs, planRestore, registerLookSim, parseBuiltin, showsWhileOff, singleWords, slotForLook, starterLookFor, styleArgsOnSaber, type BankLoadCheck, type LookDef, type PresetBank, type PresetRecord, type RestorePlan, type SaberConfigModel } from '@hiltwright/core';
 import { BladePreview, canSimulate } from './BladePreview';
 import { LookPreviewNote } from './PreviewNote';
 import { SaberControls } from './Controls';
 import { ColourSwatch } from './ColourSwatch';
 import type { Board } from './board';
 import { Icon } from './Icon';
+import { NextStep } from './NextStep';
 import { LoadingSpace } from './Loader';
 import { ROLE_META } from './hardwareModel';
 import type { Workspace } from './workspace';
@@ -39,7 +40,7 @@ type ModelPreset = SaberConfigModel['presets'][number];
 const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const clean = (name: string) => name.replace(/\s*\n\s*/g, ' ');
 
-type PresetsGo = (page: 'looks' | 'build' | 'wiring' | 'armory' | 'fonts' | 'library' | 'presets' | 'live-presets' | 'live-card') => void;
+type PresetsGo = (page: 'looks' | 'build' | 'wiring' | 'armory' | 'fonts' | 'library' | 'presets' | 'display' | 'card' | 'live-presets' | 'live-card') => void;
 
 export function Presets({ ws, board, go, mode, show }: { ws: Workspace; board: Board; go: PresetsGo; mode: 'install' | 'live'; /** A preset the assistant shows here. */ show?: Showing | null }) {
   const { saber, info, live } = ws;
@@ -484,6 +485,7 @@ export function Presets({ ws, board, go, mode, show }: { ws: Workspace; board: B
           )}
         </section>
 
+        <div className="stepcol">
         <section className="panel fill" aria-label="Sets, try it and history" data-tour="presets-sets">
           <div className="tabs" role="tablist">
             {!inLive && <button type="button" role="tab" aria-selected={side === 'sets'} className={side === 'sets' ? 'on' : ''} onClick={() => setSide('sets')}><Icon name="copy" />Sets<span className="count">{sets.length}</span></button>}
@@ -547,6 +549,10 @@ export function Presets({ ws, board, go, mode, show }: { ws: Workspace; board: B
             </>
           )}
         </section>
+        {!inLive && <NextStep from="presets" go={go}>{ws.model && displayOf(ws.model)
+          ? 'Pick what the small screen shows.'
+          : <>Only for a saber with a small screen. No screen? <button type="button" className="holo" onClick={() => go('card')}>Go straight to Card</button></>}</NextStep>}
+        </div>
       </div>
     </>
   );

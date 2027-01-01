@@ -704,7 +704,7 @@ describe('the install, stage by stage', () => {
 });
 
 describe('transfer progress', () => {
-  it('moves the bar on dfu-util progress and keeps it out of the log, logging other lines', async () => {
+  it('moves the bar on dfu-util progress, and keeps one line of it up to date in the log', async () => {
     const p = page();
     ownBootloader(p);
     await built();
@@ -720,6 +720,12 @@ describe('transfer progress', () => {
     expect(bar()).toBeLessThanOrEqual(92);
     await press(tab(/^Log/));
     expect(text()).toContain('Opening DFU capable USB device...');
+    expect(text()).toContain('131072 bytes');
+    const halfway = bar();
+    p.push('flash', 'Download\t[==================       ]  75%       196608 bytes');
+    await advance(100);
+    expect(bar()).toBeGreaterThan(halfway);
+    expect(text()).toContain('196608 bytes');
     expect(text()).not.toContain('131072 bytes');
     await act(async () => { wr.resolve({ ok: true, ms: 10, detail: '' }); });
     await advance(12_000);

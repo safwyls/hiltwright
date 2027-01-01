@@ -32,6 +32,9 @@ vi.mock('../../src/renderer/src/Looks', async () => ({ Looks: (await import('./m
 vi.mock('../../src/renderer/src/Wiring', async (orig) => ({ ...(await orig<object>()), Wiring: (await import('./mShellFakes')).stub('Wiring') }));
 vi.mock('../../src/renderer/src/StyleEditor', async () => ({ StyleEditor: (await import('./mShellFakes')).stub('StyleEditor') }));
 vi.mock('../../src/renderer/src/FontLibrary', async () => ({ FontLibrary: (await import('./mShellFakes')).stub('FontLibrary') }));
+vi.mock('../../src/renderer/src/Display', async () => ({ Display: (await import('./mShellFakes')).stub('Display') }));
+vi.mock('../../src/renderer/src/Visualizers', async () => ({ Visualizers: (await import('./mShellFakes')).stub('Visualizers') }));
+vi.mock('../../src/renderer/src/VisualizerEditor', async () => ({ VisualizerEditor: (await import('./mShellFakes')).stub('VisualizerEditor') }));
 vi.mock('../../src/renderer/src/Contributors', async () => ({ Contributors: (await import('./mShellFakes')).stub('Contributors') }));
 vi.mock('../../src/renderer/src/Settings', async () => ({ Settings: (await import('./mShellFakes')).stub('Settings') }));
 vi.mock('../../src/renderer/src/About', async () => ({ About: (await import('./mShellFakes')).stub('About') }));
@@ -146,20 +149,23 @@ const PAGES: { title: RegExp; heading: RegExp; stub: string | null; mode?: strin
   { title: /^1\s*Wiring/, heading: /^Wiring$/, stub: 'Wiring' },
   { title: /^2\s*Fonts/, heading: /^Fonts$/, stub: 'FontChoice' },
   { title: /^3\s*Presets/, heading: /^Presets$/, stub: 'Presets', mode: 'install' },
-  { title: /^4\s*Card/, heading: /^Card$/, stub: 'Fonts', mode: 'install' },
-  { title: /^5\s*Build & Flash/, heading: /^Build & Flash$/, stub: 'Build' },
+  { title: /^4\s*Display/, heading: /^Display$/, stub: 'Display' },
+  { title: /^5\s*Card/, heading: /^Card$/, stub: 'Fonts', mode: 'install' },
+  { title: /^6\s*Build & Flash/, heading: /^Build & Flash$/, stub: 'Build' },
   { title: /Presets/, heading: /^Live presets$/, stub: 'Presets', mode: 'live' },
   { title: /^Controls/, heading: /^Controls$/, stub: 'Controls' },
   { title: /Card/, heading: /Card/, stub: 'Fonts', mode: 'live' },
   { title: /^Styles/, heading: /^Styles$/, stub: 'Looks' },
   { title: /^Style editor/, heading: /^Style editor$/, stub: 'StyleEditor' },
   { title: /^Font library/, heading: /^Font library$/, stub: 'FontLibrary' },
+  { title: /^Visualizers/, heading: /^Visualizers$/, stub: 'Visualizers' },
+  { title: /^Visualizer editor/, heading: /^Visualizer editor$/, stub: 'VisualizerEditor' },
   { title: /^Contributors/, heading: /^Contributors$/, stub: 'Contributors' },
   { title: /^Demo room/, heading: /^Demo room$/, stub: 'Demo' },
   { title: /^Settings/, heading: /^Settings$/, stub: 'Settings' },
   { title: /^About/, heading: /^About$/, stub: 'About' },
 ];
-const ARMORY = 0, WIRING = 1, PRESETS_I = 3, BUILD = 5, LIVE_PRESETS = 6, CONTROLS = 7, STYLES = 9, EDITOR = 10, DEMO = 13, SETTINGS = 14, ABOUT = 15;
+const ARMORY = 0, WIRING = 1, PRESETS_I = 3, DISPLAY = 4, CARD = 5, BUILD = 6, LIVE_PRESETS = 7, CONTROLS = 8, LIVE_CARD = 9, STYLES = 10, EDITOR = 11, VISUALIZERS = 13, VIZ_EDITOR = 14, DEMO = 16, SETTINGS = 17, ABOUT = 18;
 
 const nav = () => screen.getByRole('navigation');
 const links = () => within(nav()).getAllByRole('link');
@@ -227,9 +233,9 @@ describe('moving between pages', () => {
     expect(screen.getByRole('listbox', { name: 'Sabers to pick from' })).toBeTruthy();
   });
 
-  it('shows the step number before each Install title', async () => {
+  it('numbers Install\'s pages one to six, Display among them, and no other page', async () => {
     await start();
-    expect(links().slice(1, 6).map((l) => norm(l.textContent).slice(0, 1))).toEqual(['1', '2', '3', '4', '5']);
+    expect(links().map((l) => l.querySelector('.stepn')?.textContent ?? null)).toEqual(PAGES.map((_p, i) => (i >= WIRING && i <= BUILD ? String(i) : null)));
   });
 
   it('gives Install the picked saber and Live the plugged-in one', async () => {
@@ -242,10 +248,12 @@ describe('moving between pages', () => {
     await go(user, LIVE_PRESETS);
     expect(shown('Presets', 'saber')).toBe('Kylo');
     expect(shown('Presets', 'mode')).toBe('live');
-    await go(user, 8);
+    await go(user, LIVE_CARD);
     expect(shown('Fonts', 'saber')).toBe('Kylo');
     expect(shown('Fonts', 'mode')).toBe('live');
-    await go(user, 4);
+    await go(user, DISPLAY);
+    expect(shown('Display', 'saber')).toBe('Ahab');
+    await go(user, CARD);
     expect(shown('Fonts', 'saber')).toBe('Ahab');
     expect(shown('Fonts', 'mode')).toBe('install');
   });
@@ -305,6 +313,40 @@ describe('Ctrl and a number', () => {
 
 // ---------------- 4. leave guard ----------------
 
+describe('visualizers and their editor', () => {
+  const call = async (stub: string, prop: string, ...args: unknown[]) => { await act(async () => { (F.lastProps[stub][prop] as (...a: unknown[]) => void)(...args); }); await settle(); };
+  const viz = (id: string) => ({ id, name: id, by: '', about: '', play: 'loop', seconds: 2, for: [], elements: [] });
+
+  it('opens the one picked on Visualizers or Display, each time afresh, and a new one from nothing', async () => {
+    const { user } = await start(connected(kylo()));
+    await go(user, VISUALIZERS);
+    await call('Visualizers', 'onEdit', viz('viz_one'));
+    expect(heading()).toBe('Visualizer editor');
+    expect(shown('VisualizerEditor', 'editing')).toBe('viz_one');
+    await go(user, DISPLAY);
+    await call('Display', 'onEdit', viz('viz_two'));
+    expect(shown('VisualizerEditor', 'editing')).toBe('viz_two');
+    const before = F.mounts.VisualizerEditor;
+    await call('VisualizerEditor', 'onOpen', null);
+    expect(shown('VisualizerEditor', 'editing')).toBe('null');
+    expect(F.mounts.VisualizerEditor).toBe(before + 1);
+    await call('VisualizerEditor', 'onLibrary');
+    expect(heading()).toBe('Visualizers');
+    await call('Visualizers', 'onDisplay');
+    expect(heading()).toBe('Display');
+  });
+
+  it('asks before unsaved work in the editor is left', async () => {
+    const { user } = await start();
+    await go(user, VIZ_EDITOR);
+    await user.click(screen.getByRole('button', { name: 'Install leave guard' }));
+    await user.click(link(STYLES)); await settle();
+    expect(heading()).toBe('Visualizer editor');
+    await act(async () => { F.guard.proceed!(); }); await settle();
+    expect(heading()).toBe('Styles');
+  });
+});
+
 describe('unsaved work in the Style editor', () => {
   async function inEditorWithGuard() {
     const s = await start();
@@ -326,7 +368,7 @@ describe('unsaved work in the Style editor', () => {
 
   it('asks before a shortcut leaves too', async () => {
     await inEditorWithGuard();
-    await ctrl('6');
+    await ctrl('7');
     await settle();
     expect(F.guard.calls).toBe(1);
     expect(heading()).toBe('Style editor');
@@ -1300,7 +1342,7 @@ describe('the assistant', () => {
     expect(seen.size).toBe(PAGES.length);
     expect(ai.reset).toHaveBeenCalledTimes(1); // the panel was not made again
     // The sidebar can be down to its icons now, so each says its page.
-    expect(links().slice(5, 11).map((l) => l.getAttribute('title'))).toEqual(['Install › Build & Flash · Ctrl+6', 'Live › Presets · Ctrl+7', 'Live › Controls · Ctrl+8', 'Live › Card · Ctrl+9', 'Styles', 'Style editor']);
+    expect(links().slice(BUILD, EDITOR + 1).map((l) => l.getAttribute('title'))).toEqual(['Install › Build & Flash · Ctrl+7', 'Live › Presets · Ctrl+8', 'Live › Controls · Ctrl+9', 'Live › Card', 'Styles', 'Style editor']);
     await user.click(within(panel()!).getByRole('button', { name: 'What can you do for me?' })); await settle();
     expect(ai.send.mock.calls[0][0]).toMatchObject({ app: expect.stringMatching(/on the page About\.[\s\S]*"Kylo"/), style: null });
     await user.click(button()); expect(panel()).toBeNull();

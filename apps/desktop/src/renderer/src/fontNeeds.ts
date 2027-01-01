@@ -2,6 +2,7 @@
 // Moved out of Fonts.tsx unchanged so it can be tested (sd-fonts-test-coverage).
 
 import type { FontEntry, LibraryFont, PackInfo } from '../../shared/api';
+import { splitFont } from './presetFields';
 
 /** The part of a pack the page needs: enough to tell whether it is a font that may be copied, and to credit it. */
 export type FontPack = Pick<PackInfo, 'id' | 'kind' | 'name' | 'creator' | 'licence' | 'allow'>;
@@ -27,7 +28,7 @@ export function packCredit(pack: Pick<FontPack, 'name' | 'creator' | 'licence'>)
 }
 
 export function fontsForPresets(presets: { font: string }[], cardFonts: Pick<FontEntry, 'name'>[], library: LibraryFont[], packs: FontPack[] = []): FontNeeds {
-  const needed = [...new Set(presets.map((p) => p.font.split(';')[0]?.trim() ?? '').filter((f) => f && f.toLowerCase() !== 'common'))];
+  const needed = [...new Set(presets.map((p) => splitFont(p.font).folder).filter((f) => f && f.toLowerCase() !== 'common'))];
   const onCard = (f: string) => cardFonts.some((x) => x.name.toLowerCase() === f.toLowerCase());
   const inLibrary = (f: string) => library.find((x) => x.folder.toLowerCase() === f.toLowerCase()) ?? null;
   const inPack = (f: string) => packs.find((p) => p.kind === 'font' && p.allow.copyToCard && p.name.toLowerCase() === f.toLowerCase()) ?? null;
@@ -64,7 +65,7 @@ export interface MissingFontWarning {
 export function missingFontWarning(presets: { font: string }[], cardFonts: string[] | null): MissingFontWarning | null {
   if (!cardFonts) return null;
   const onCard = (f: string) => cardFonts.some((x) => x.toLowerCase() === f.toLowerCase());
-  const first = (p: { font: string }) => p.font.split(';')[0]?.trim() ?? '';
+  const first = (p: { font: string }) => splitFont(p.font).folder;
   const bad = presets.filter((p) => { const f = first(p); return f && f.toLowerCase() !== 'common' && !onCard(f); });
   if (!bad.length) return null;
   const fonts: string[] = [];

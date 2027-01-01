@@ -66,6 +66,8 @@ interface Opts {
   cardLostWhileShared?: boolean;
   /** Hold every sd.look until the test says. */
   holdLook?: boolean;
+  /** What the card has for the display, and which of its fonts bring pictures. */
+  display?: FontApi['state']['display'];
 }
 
 async function setup(o: Opts = {}) {
@@ -78,6 +80,7 @@ async function setup(o: Opts = {}) {
     contents: structuredClone(o.contents ?? { [E]: { fonts: ['Kylo', 'Graflex'], voice: GOOD_VOICE } }),
     reports: o.reports,
     tracks: o.tracks,
+    ...(o.display ? { display: o.display } : {}),
   });
   await installApi(f);
   const look = deferred<void>();
@@ -802,8 +805,14 @@ describe("Install › Card's trip", () => {
   it('says the card is ready, and goes on to Build & Flash', async () => {
     const { go, user } = await setup({ mode: 'install', linked: true, contents: { [E]: { fonts: ['Kylo', 'Graflex'], voice: GOOD_VOICE } }, fonts: ['Kylo', 'Graflex'] });
     await seeMatch(apos(`${NAME}’s card is ready for the flash: it has the chosen fonts and a working voice pack.`));
-    await user.click(button('On to Build & Flash'));
+    await seeText('The card is ready. Build the firmware and put it on the board.');
+    await user.click(button('Build & Flash', screen.getByRole('group', { name: 'Next step' })));
     expect(go).toHaveBeenCalledWith('build');
+  });
+
+  it('has the way on to the next step in Install only', async () => {
+    await setup({ mode: 'live', linked: true, contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: ['Kylo'] });
+    expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull();
   });
 
   it('says nothing of a voice pack when the prop is not Fett263', async () => {
@@ -833,6 +842,132 @@ describe("Install › Card's trip", () => {
     noText('Before Nihilus is flashed');
     noText('is ready for the flash');
     expect(screen.queryByRole('button', { name: 'Prepare the card' })).toBeNull();
+  });
+});
+
+describe("Install › Card's display pictures", () => {
+  const SCREEN: Partial<SaberConfigModel> = { prop: 'sa22c', display: { type: 'oled-128x32', shows: { on: 'hwv_hum', boot: 'hwv_levels' } } };
+  const pictures = () => screen.getByRole('region', { name: 'Pictures for the display' });
+  const yes = () => screen.queryByRole('button', { name: apos(`Yes, it’s ${NAME}’s card`) });
+  beforeEach(() => { HTMLCanvasElement.prototype.getContext = (() => null) as never; });
+
+  it('are on show, and go on the card by themselves, leaving the fonts to do', async () => {
+    const { f, user } = await setup({ mode: 'install', linked: true, contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: ['Kylo', 'Graflex'], model: SCREEN });
+    await seeText('Before Nihilus is flashed, its card needs:');
+    await seeMatch(/· Copy the display’s pictures \(2 pictures, \d+ KB\)\./);
+    await user.click(tab('Display'));
+    expect(within(pictures()).getAllByText('To copy')).toHaveLength(2);
+    expect(hasText(pictures(), 'These pictures are not on the card yet.')).toBe(true);
+    await user.click(button('Copy to the card', pictures()));
+    await seeMatch(/Hiltwright copied the display’s pictures into the card’s common folder\. The card still needs the rest of what is listed here\./);
+    expect(f.writes).toEqual(['writeDisplay E:\\ boot on']);
+    expect(f.api.fontLibrary.copyToCard).not.toHaveBeenCalled();
+    await waitFor(() => expect(within(pictures()).getAllByText('On the card')).toHaveLength(2));
+    expect(within(pictures()).queryByRole('button', { name: 'Copy to the card' })).toBeNull();
+    // The fonts are still there to do.
+    await seeText('· Copy Graflex (40 MB)');
+  });
+
+  it('come first when they are all the card needs, with no word of a flash before them', async () => {
+    const { user, go } = await setup({ mode: 'install', linked: true, contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: ['Kylo'], presets: ['Kylo;common'], model: SCREEN });
+    await seeMatch(apos(`${NAME}’s card needs:`));
+    noText('Before Nihilus is flashed');
+    expect(selectedTab()).toBe('Display');
+    await user.click(button('Change what shows', pictures()));
+    expect(go).toHaveBeenCalledWith('display');
+    await user.click(button('Prepare the card'));
+    await seeMatch(/The card is ready: Hiltwright copied the display’s pictures into the card’s common folder\. Put the card back in the saber\. New pictures need no flash/);
+    expect(selectedTab()).toBe('Display');
+  });
+
+  it('wait for the owner to say whose card is in the reader', async () => {
+    const { f, s, user } = await setup({ mode: 'install', cards: [card({ volumeSerial: 'AAAA0001', label: 'SPARE' })], contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: [], model: SCREEN });
+    await seeMatch(apos(`There is a card at E:\\, but Hiltwright can’t tell whether it is ${NAME}’s. Nothing is copied to it until you say so.`));
+    noText('Take the card out of Nihilus');
+    expect(screen.queryByRole('button', { name: 'Prepare the card' })).toBeNull();
+    await user.click(tab('Display'));
+    expect(norm(pictures().textContent)).toMatch(apos(`These pictures are not on the card yet. Say at the top that the card is ${NAME}’s first.`));
+    expect(within(pictures()).queryByRole('button', { name: 'Copy to the card' })).toBeNull();
+    // Main remembers the card, so the saber list read after it has the card in it.
+    f.api.library.linkCard.mockImplementation(async () => { s.cards = [{ serial: 'AAAA0001', label: 'SPARE', at: '2027-01-01T10:00:00.000Z' }]; return s; });
+    await user.click(yes()!);
+    await waitFor(() => expect(f.api.library.linkCard).toHaveBeenCalledWith(s.id, { serial: 'AAAA0001', label: 'SPARE' }));
+    expect(f.writes).toEqual([]);
+  });
+
+  it('never go on another saber’s card', async () => {
+    const other = saberRecord({ id: 'other', name: 'Revan', cards: LINKED });
+    const { f } = await setup({ mode: 'install', others: [other], contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: [], model: SCREEN });
+    await seeMatch(apos(`The card at E:\\ is Revan’s. Put ${NAME}’s own card in the reader.`));
+    expect(yes()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Prepare the card' })).toBeNull();
+    expect(f.writes).toEqual([]);
+  });
+
+  it('ask for the card when none is in, and for a planned saber say when its card can be got ready', async () => {
+    await setup({ mode: 'install', cards: [], fonts: [], model: SCREEN });
+    await seeText('Take the card out of Nihilus and put it in a card reader on this computer:');
+    expect(norm(pictures().textContent)).toMatch(apos(`Put ${NAME}’s card in a card reader to copy them.`));
+    cleanup();
+    await setup({ mode: 'install', fonts: [], record: { planned: true }, model: SCREEN });
+    await seeText('Nihilus is only planned so far. Once the real saber has been plugged in');
+    expect(yes()).toBeNull();
+  });
+
+  describe('for single presets', () => {
+    const on = (name: string, picture?: string) => ({ name, font: `common/hw-${name.toLowerCase()};${name};common`, track: '', ...(picture ? { picture } : {}) });
+    /** The same presets on the saber, as after the flash that gave them their folders. */
+    const flashed = (...names: string[]) => ({ presets: names.map((n) => preset(on(n).font, n)) });
+    const rows = () => [...pictures().querySelectorAll('.moment')].map((r) => norm(r.textContent));
+    const both = { [E]: { fonts: ['Kylo', 'Graflex'], voice: GOOD_VOICE } };
+
+    it('have a row each, and a font that keeps its own is not waited for', async () => {
+      const { f, user } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo', 'Graflex'], display: { mark: null, ours: false, fonts: [{ font: 'Graflex', moments: ['font'] }] }, record: flashed('Kylo', 'Graflex'),
+        model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: { font: 'hwv_nameshuffle', bladein: 'hwv_nameshuffle' } }, presets: [on('Kylo', 'hwv_namejump'), on('Graflex')] } });
+      await user.click(tab('Display'));
+      await waitFor(() => expect(rows()).toEqual(['KyloOut of lightspeedTo copy', 'GraflexShuffled nameGraflex shows its ownFont’s own', 'KyloShuffled name, Blade put inTo copy', 'GraflexShuffled name, Blade put inTo copy']));
+      await user.click(button('Copy to the card', pictures()));
+      await waitFor(() => expect(within(pictures()).getAllByText('On the card')).toHaveLength(3));
+      expect(f.writes).toEqual(['writeDisplay E:\\ hw-kylo:bladein,font hw-graflex:bladein,font']);
+      expect(within(pictures()).getAllByText('Font’s own')).toHaveLength(1);
+    });
+
+    it('say that they show only after the flash, while the presets on the saber do not name their folders', async () => {
+      const staged = { name: 'picture folders for the display', at: '2027-01-01T19:14:32.942Z', base: [] };
+      const { f, user, go } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo', 'Graflex'], presets: ['Kylo;common', 'Graflex;common'],
+        model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: { on: 'hwv_hum', font: 'hwv_namedecoded' } }, presets: [on('Kylo'), on('Graflex')], presetsFrom: staged } });
+      await user.click(tab('Display'));
+      const told = `${NAME} shows the ones for Preset change only after the next flash`;
+      await waitFor(() => expect(hasText(pictures(), told)).toBe(true));
+      await user.click(button('Copy to the card', pictures()));
+      await seeMatch(apos(`then flash it on Build & Flash. ${NAME} shows the pictures for Preset change only after that flash.`));
+      noText('New pictures need no flash');
+      noText('still needs the rest');
+      await waitFor(() => expect(rows()).toEqual(['KyloDecoded nameAfter the flash', 'GraflexDecoded nameAfter the flash', 'Blade onHumOn the card']));
+      expect(hasText(pictures(), told)).toBe(true);
+      expect(f.writes).toEqual(['writeDisplay E:\\ on hw-kylo:font hw-graflex:font']);
+      await user.click(button('Build & Flash', pictures()));
+      expect(go).toHaveBeenCalledWith('build');
+    });
+
+    it('need their folders made even with no picture picked', async () => {
+      const { f, user } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo'], record: flashed('Kylo'), model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: {} }, presets: [on('Kylo')] } });
+      await user.click(tab('Display'));
+      await waitFor(() => expect(hasText(pictures(), 'The presets look for pictures of their own in folders this card does not have yet.')).toBe(true));
+      await user.click(button('Make the folders', pictures()));
+      await waitFor(() => expect(f.writes).toEqual(['writeDisplay E:\\ hw-kylo:']));
+      await waitFor(() => expect(within(pictures()).queryByRole('button', { name: 'Make the folders' })).toBeNull());
+    });
+  });
+
+  it('have no tab without a display, or on Live › Card', async () => {
+    await setup({ mode: 'install', linked: true, fonts: ['Kylo'], model: { prop: 'sa22c' } });
+    await seeMatch(apos(`${NAME}’s card is ready for the flash`));
+    expect(screen.queryByRole('tab', { name: 'Display' })).toBeNull();
+    cleanup();
+    await setup({ mode: 'live', linked: true, fonts: ['Kylo'], model: SCREEN });
+    await waitFor(() => expect(norm(heading().textContent)).toBe('ProffieOS card at E:\\ (NIHILUS)'));
+    expect(screen.queryByRole('tab', { name: 'Display' })).toBeNull();
   });
 });
 

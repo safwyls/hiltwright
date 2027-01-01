@@ -60,6 +60,27 @@ const useIn = (row: HTMLElement) => within(row).getAllByRole('button').find((b) 
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+describe('the way on', () => {
+  const card = () => within(screen.getByRole('group', { name: 'Next step' }));
+  it('goes on to Display, or straight to Card for a saber without a screen', async () => {
+    const s = await setup('install', twoPresets());
+    await s.user.click(card().getByRole('button', { name: 'Display' }));
+    expect(s.go).toHaveBeenLastCalledWith('display');
+    await s.user.click(card().getByRole('button', { name: 'Go straight to Card' }));
+    expect(s.go).toHaveBeenLastCalledWith('card');
+  });
+
+  it('does not offer to skip Display for a saber that has one', async () => {
+    await setup('install', twoPresets({}, { display: { type: 'oled-128x32' } }));
+    expect(card().queryByRole('button', { name: 'Go straight to Card' })).toBeNull();
+  });
+
+  it('is not in Live', async () => {
+    await setup('live', twoPresets());
+    expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull();
+  });
+});
+
 describe('with no saber', () => {
   it('says the sabers are being read while the list loads', async () => {
     await setup('install', saber(), { noSaber: true, libraryLoaded: false });

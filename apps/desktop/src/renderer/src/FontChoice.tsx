@@ -18,6 +18,7 @@ import { RemoveFonts, type RemoveFontsAsk } from './RemoveFonts';
 import { FavouriteMark, mb } from './FontLibrary';
 import { favouritesFirst, favouritesOnTop } from './favouritesFirst';
 import { Icon } from './Icon';
+import { NextStep } from './NextStep';
 import { Loader, LoadingSpace } from './Loader';
 import { Select } from './Select';
 import type { Board } from './board';
@@ -149,6 +150,12 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
   };
   const offered = favouritesOnTop(library, favFirst).filter((f) => !chosen.some((c) => same(c, f.folder)) && (!filter.trim() || `${f.folder} ${f.meta.name} ${f.meta.maker}`.toLowerCase().includes(filter.trim().toLowerCase())));
 
+  const copyWords = [
+    toCopy.length ? `${toCopy.length} font${toCopy.length === 1 ? '' : 's'}, ${mb(copyBytes)}, to copy onto the card on the Card step.` : '',
+    missing.length ? `${missing.length} not in the font library.` : '',
+    !toCopy.length && !missing.length && chosen.length && cardFonts ? 'Nothing to copy: the card has every chosen font, as last read.' : '',
+  ].filter(Boolean).join(' ');
+
   return (
     <>
       <div className="note"><Icon name="info" /><span>Choose the sound fonts {saber.name} will carry. They are copied onto its card on the Card step, with the card in a card reader. Presets, the next step, pick their fonts from this list.</span></div>
@@ -201,14 +208,7 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
               })}
             </>}
           </div>
-          <div className="row between" style={{ marginTop: 'auto', padding: '12px 18px', borderTop: '1px solid var(--line)', gap: 12 }}>
-            <span className="hint">{[
-              toCopy.length ? `${toCopy.length} font${toCopy.length === 1 ? '' : 's'}, ${mb(copyBytes)}, to copy onto the card on the Card step.` : '',
-              missing.length ? `${missing.length} not in the font library.` : '',
-              !toCopy.length && !missing.length && chosen.length && cardFonts ? 'Nothing to copy: the card has every chosen font, as last read.' : '',
-            ].filter(Boolean).join(' ')}</span>
-            <button type="button" className="btn sm pri" disabled={!chosen.length} onClick={() => go('presets')}><span className="b"><span className="i"><Icon name="chev" />Continue with Presets</span></span></button>
-          </div>
+          {copyWords && <div className="hint" style={{ marginTop: 'auto', padding: '12px 18px', borderTop: '1px solid var(--line)' }}>{copyWords}</div>}
         </section>
 
         {fett263 && (
@@ -236,6 +236,7 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
         )}
         </div>
 
+        <div className="stepcol">
         <section className="panel" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Font library" data-tour="fontchoice-library">
           <div className="ph"><h2>Font library</h2>
             <div className="row" style={{ gap: 6 }}>
@@ -258,6 +259,8 @@ export function FontChoice({ ws, board, go, show }: { ws: Workspace; board: Boar
           </div>
           <div className="hint" style={{ marginTop: 'auto', padding: '12px 18px', borderTop: '1px solid var(--line)' }}>Listen to fonts and edit their details in the <button type="button" className="holo" onClick={() => go('library')}>Font library</button>.</div>
         </section>
+        <NextStep from="fonts" go={go} ready={chosen.length > 0}>{chosen.length ? 'Give each preset a font, a track and a style for each blade.' : 'Choose at least one font first.'}</NextStep>
+        </div>
       </div>
       {removing && <RemoveFonts ask={removing} saberName={saber.name} presets={info?.presets ?? []} carried={chosen} route={board.card.shared && removing.card.root === board.card.root ? 'saber' : 'reader'} onClose={() => setRemoving(null)} onChanged={card.again} />}
     </>

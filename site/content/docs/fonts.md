@@ -58,7 +58,7 @@ Choose another voice from the list to change the voice. Like the fonts, the pack
 
 ## What happens next
 
-Press **Continue with Presets**. The button stays off until at least one font is chosen.
+Press **Presets** on the **Next** card, in the bottom right corner. The button stays off until at least one font is chosen.
 
 > **Note:** This page chooses, and copies nothing to the card. To put a font on the card of a saber that's already installed, without a new install, use [Live › Card](fonts-and-sd.html).
 

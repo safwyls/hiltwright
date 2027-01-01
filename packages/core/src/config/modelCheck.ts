@@ -10,6 +10,7 @@ import { BOARD_PINS, BUTTON_KINDS, BUTTON_PIN_OPTIONS, TOUCH_MAX_THRESHOLD } fro
 import { defineName, isCarriedDefine } from './boardDefines';
 import { isGestureSettings } from './gestures';
 import { boardPads } from './boardPads';
+import { isDisplaySetup } from '../display';
 
 const BOARDS = ['V2', 'V3'];
 const BOARD_FROM = ['bootloader', 'firmware', 'owner'];
@@ -122,6 +123,8 @@ export function modelFormProblems(raw: unknown): string[] {
   // each name once, so nothing else an imported or shared model holds is ever printed into CONFIG_TOP this way.
   if (m.boardDefines !== undefined && (!Array.isArray(m.boardDefines) || !m.boardDefines.every(isCarriedDefine)
     || new Set(m.boardDefines.map((d) => defineName(d as string))).size !== m.boardDefines.length)) out.push('A board setting from the installer\'s config is not one Hiltwright accepts.');
+  // The display prints only fixed defines; its visualizers are drawn into files for the card, so each must be one.
+  if (m.display !== undefined && !isDisplaySetup(m.display)) out.push('The display is not in the expected form.');
   if (!Array.isArray(m.blades) || m.blades.length > 16) out.push('The blades are not in the expected form.');
   else {
     const ids = new Set(m.blades.map((b) => (isObj(b) ? b.id : null)));
@@ -149,6 +152,7 @@ export function modelFormProblems(raw: unknown): string[] {
   }
   if (!Array.isArray(m.presets) || m.presets.length > 200) out.push('The presets are not in the expected form.');
   else if (!m.presets.every((p) => isObj(p) && isStr(p.font) && isStr(p.track) && isStr(p.name)
+    && (p.picture === undefined || (isStr(p.picture) && /^[a-z][a-z0-9_]{0,60}$/.test(p.picture)))
     && (p.looks === undefined || (Array.isArray(p.looks) && p.looks.every((x) => x === null || isStr(x))))
     && (p.lookArgs === undefined || (Array.isArray(p.lookArgs) && p.lookArgs.every((x) => x === null || isStr(x))))
     && (p.compiledArgs === undefined || (Array.isArray(p.compiledArgs) && p.compiledArgs.every((x) => x === null || isStr(x)))))) out.push('A preset is not in the expected form.');

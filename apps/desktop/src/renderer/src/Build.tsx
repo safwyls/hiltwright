@@ -19,7 +19,7 @@ import type { Board } from './board';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
 import { SaveDiagnostics } from './SaveDiagnostics';
-import { readTransfer } from './transfer';
+import { addToLog, readTransfer } from '../../shared/transfer';
 import { toolchainBlockers } from '../../shared/toolchainChecks';
 import { duringWork } from './work';
 import { errorText } from './errorText';
@@ -100,12 +100,9 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
   // Transfer progress from the flasher: percentage of the current read (backup) or write.
   const [xfer, setXfer] = useState<number | null>(null);
   useEffect(() => api().onJobEvent((e) => {
-    if (e.job === 'flash') {
-      const t = readTransfer(e.line);
-      if (t.pct != null) setXfer(t.pct);
-      if (t.fragment) return;
-    }
-    setLog((l) => [...l, e].slice(-300));
+    const t = e.job === 'flash' ? readTransfer(e.line) : null;
+    if (t && (t.doing === 'Upload' || t.doing === 'Download')) setXfer(t.pct);
+    setLog((l) => addToLog(l, e));
   }), []);
   // The log follows its newest line unless the owner has scrolled up to read something.
   const logBox = useRef<HTMLDivElement>(null);
@@ -479,10 +476,10 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
         </div>
 
         <div className={`stepc ${cardReady ? 'done' : ''}`} data-tour="build-card">
-          <div className="head"><span className="nbox">{cardReady ? <Icon name="check" /> : <Icon name="sd" />}</span><b>Card</b><span className="what">{trip.prepping ? 'getting it ready' : copyWork ? [fontsToCopy.length ? `${fontsToCopy.length} font${fontsToCopy.length === 1 ? '' : 's'}, ${mb(copyBytes)}` : '', voiceNeed ? 'a voice pack' : '', clearPresets ? 'your preset list' : ''].filter(Boolean).join(', ') : cardChecking ? 'checking the card' : cardReady ? 'ready' : cardKnown ? 'not ready' : 'not read yet'}</span></div>
+          <div className="head"><span className="nbox">{cardReady ? <Icon name="check" /> : <Icon name="sd" />}</span><b>Card</b><span className="what">{trip.prepping ? 'getting it ready' : copyWork ? [fontsToCopy.length ? `${fontsToCopy.length} font${fontsToCopy.length === 1 ? '' : 's'}, ${mb(copyBytes)}` : '', voiceNeed ? 'a voice pack' : '', trip.displayNeed ? 'the display’s pictures' : '', clearPresets ? 'your preset list' : ''].filter(Boolean).join(', ') : cardChecking || trip.displayPending ? 'checking the card' : cardReady ? 'ready' : cardKnown ? 'not ready' : 'not read yet'}</span></div>
           {/* Only the old presets file: the flash removes it itself, so there is nothing to do first (cardTrip presetsAtFlash). */}
           {presetsAtFlash && <span className="small">The card{'’'}s old presets file is removed during the flash, so {saber.name} starts with your staged list. Leave the card in the saber, or in a card reader on this computer. A snapshot of {saber.name}{'’'}s own presets is kept first.</span>}
-          {copyWork && <span className="small">{saber.name}{'’'}s card needs {[fontsToCopy.length ? `${fontsToCopy.length === 1 ? fontsToCopy[0].folder : `${fontsToCopy.length} fonts`} copied` : '', voiceNeed ? 'its voice pack put on' : '', clearPresets ? 'its old presets file removed' : ''].filter(Boolean).join(', ')} before the flash. Do it with the card in a card reader.</span>}
+          {copyWork && <span className="small">{saber.name}{'’'}s card needs {[fontsToCopy.length ? `${fontsToCopy.length === 1 ? fontsToCopy[0].folder : `${fontsToCopy.length} fonts`} copied` : '', voiceNeed ? 'its voice pack put on' : '', trip.displayNeed ? `its display’s pictures ${trip.displayNeed === 'remove' ? 'taken off' : 'copied'}` : '', clearPresets ? 'its old presets file removed' : ''].filter(Boolean).join(', ')} before the flash. Do it with the card in a card reader.</span>}
           {notInLibrary.length > 0 && <div className="note amber" style={{ padding: '8px 10px' }}><Icon name="warn" /><span>{notInLibrary.join(', ')} {notInLibrary.length === 1 ? 'is' : 'are'} not in your font library, so {notInLibrary.length === 1 ? 'it' : 'they'} cannot be copied. <button type="button" className="holo" onClick={() => go('fonts')}>Fonts</button></span></div>}
           {!copyWork && !cardKnown && !cardChecking && <span className="hint">Put {saber.name}{'’'}s card in a card reader, or plug the saber in. Hiltwright finds the card either way.</span>}
           <span className="row" style={{ gap: 8 }}>

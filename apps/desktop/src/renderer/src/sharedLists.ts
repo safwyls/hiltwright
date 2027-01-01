@@ -6,6 +6,7 @@
 // changes one (adding fonts, putting a voice pack on) calls `refresh` so the others see it straight away.
 
 import { useEffect, useState } from 'react';
+import type { Visualizer } from '@hiltwright/core';
 import type { FontMeasures, HiltwrightApi, LibraryFont, PackInfo, VoicePackChoice } from '../../shared/api';
 
 // Through globalThis: this module is also checked without the page's types (its tests run under Node).
@@ -56,6 +57,8 @@ export const fontLibraryList = sharedList<LibraryFont[]>(() => api().fontLibrary
 export const packList = sharedList<PackInfo[]>(() => api().packs.list());
 /** How the fonts sound, for the assistant. The first time in a run takes a moment for each font. */
 export const fontMeasures = sharedList<FontMeasures>(() => api().fontLibrary.measures());
+/** The owner's own display visualizers. Ours come with core. */
+export const visualizerList = sharedList<Visualizer[]>(() => api().visualizers.list());
 export type VoicePackList = { packs: VoicePackChoice[]; support: string | null; source: string | null; credit: string | null };
 export const voicePackList = sharedList<VoicePackList>(() => api().sd.voicePacks());
 

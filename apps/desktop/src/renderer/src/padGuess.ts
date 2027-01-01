@@ -57,7 +57,7 @@ export function gapWords(g: PadGaps, within: 'wiring' | 'guess' = 'wiring'): str
   usually((p) => isButtonPad(p.id), 'That is usually another button.', 'Those are usually buttons.');
   usually((p) => p.label.startsWith('Free'), 'A Free pad can be a button, a small LED or another pixel strip.', 'Free pads can be buttons, small LEDs or more pixel strips.');
   usually((p) => /^[RT]X$/.test(p.label), 'That is usually a Bluetooth or serial module, and its setting comes from the installer’s config file.', 'Those usually go to a Bluetooth or serial module, and its setting comes from the installer’s config file.');
-  usually((p) => p.id.startsWith('i2c'), 'That is usually a small display, and its setting comes from the installer’s config file.', 'Those usually go to a small display, and its setting comes from the installer’s config file.');
+  usually((p) => p.id.startsWith('i2c'), 'That is usually a small display. Say which one on Install, Display.', 'Those usually go to a small display. Say which one on Install, Display.');
   const byUse = new Map<string, string[]>();
   for (const b of g.bare) byUse.set(b.use.words, [...(byUse.get(b.use.words) ?? []), b.pad.label]);
   for (const [words, on] of byUse) out.push(`${list(on)} ${on.length > 1 ? 'are' : 'is'} in the ${within} (${words}), but no solder is marked there.`);

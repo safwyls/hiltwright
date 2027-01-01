@@ -10,7 +10,7 @@
 // model back to the saber's record.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { wiringConfirmed, type SaberConfigModel } from '@hiltwright/core';
+import { displayOf, wiringConfirmed, withPictureFolders, type SaberConfigModel } from '@hiltwright/core';
 import type { SaberRecord } from '../../shared/api';
 import type { Board } from './board';
 import { draftModel, infoFromRecord } from './saberModel';
@@ -51,7 +51,9 @@ export function useWorkspace(board: Board, follow: 'pick' | 'board' = 'pick'): W
   const info = useMemo(() => (live ? board.info : saber ? infoFromRecord(saber) : null), [live, board.info, saber]);
   const model = useMemo(() => (saber && info ? draftModel(info, saber) : null), [saber, info]);
   useEffect(() => { if (follow === 'pick') setWorkingSaber(saber?.id ?? null); }, [saber?.id, follow]);
-  const saveModel = useCallback(async (next: SaberConfigModel) => { if (saber) await board.updateSaber({ model: next }, saber.id); }, [board, saber]);
+  // A list for the next install goes with folders for its presets' own display pictures, whoever wrote it. The saber's
+  // own list is left as the saber has it.
+  const saveModel = useCallback(async (next: SaberConfigModel) => { if (saber) await board.updateSaber({ model: next.presetsFrom ? withPictureFolders(next) : next }, saber.id); }, [board, saber]);
   return { saber, info, live, model, choose: setChosenId, saveModel, plans: board.library.filter((s) => s.planned), loading: !live && !board.libraryLoaded };
 }
 
@@ -61,7 +63,9 @@ export function starterModel(saber: SaberRecord): SaberConfigModel {
 }
 
 /** Where the saber is in the flow, for the Armory's progress card and the next-step buttons. */
-export type FlowStep = 'wiring' | 'fonts' | 'presets' | 'card' | 'build';
+export type FlowStep = 'wiring' | 'fonts' | 'presets' | 'display' | 'card' | 'build';
+/** How many pictures are picked for the saber's display, for a moment or for one preset; 0 for a saber without one. */
+export const picturesPicked = (m: SaberConfigModel | null): number => { const d = m && displayOf(m); return d ? Object.keys(d.shows ?? {}).length + m.presets.filter((p) => p.picture).length : 0; };
 /**
  * The chosen fonts the card lacked when the saber last listed its fonts; null when it never has. Only a guess at the
  * card as it is now: Install › Card reads the card itself.
@@ -77,15 +81,18 @@ export function flowStatus(ws: Workspace): { step: FlowStep; label: string }[] {
   const presets = m?.presets.length ?? 0;
   const fonts = chosenFonts(m).length;
   const missing = fontsMissingAsLastRead(ws);
+  const pictures = picturesPicked(m);
   const installed = s?.firmware?.at ? new Date(s.firmware.at).toLocaleDateString() : null;
   return [
     { step: 'wiring', label: !m ? 'not started' : `${m.blades.length} blade${m.blades.length === 1 ? '' : 's'}, ${wired ? 'confirmed' : 'not confirmed yet'}` },
     { step: 'fonts', label: fonts ? `${fonts} chosen` : 'none chosen yet' },
     { step: 'presets', label: presets ? `${presets}${m?.presetsFrom ? ', staged for the next flash' : ''}` : 'none yet' },
+    { step: 'display', label: !m || !displayOf(m) ? 'no screen set up' : pictures ? `${pictures} picture${pictures === 1 ? '' : 's'} picked` : 'no pictures picked yet' },
     { step: 'card', label: !missing ? 'not read yet' : missing.length ? `${missing.length} font${missing.length === 1 ? '' : 's'} to copy, as last read` : 'has every font, as last read' },
     { step: 'build', label: installed ? `flashed ${installed}` : 'not flashed yet' },
   ];
 }
+/** The step to go on with. Never Display: most sabers have no screen, and nothing waits for its pictures. */
 export function nextStep(ws: Workspace): FlowStep {
   const m = ws.model;
   if (!m || !wiringConfirmed(m)) return 'wiring';
