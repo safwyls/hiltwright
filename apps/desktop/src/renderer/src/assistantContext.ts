@@ -8,14 +8,14 @@ import { APP_PAGES, type AppPage } from '../../shared/appTools';
 import type { Board } from './board';
 import { noBattery } from './battery';
 import { gapShort, padGaps, padNames, solderedOn } from './padGuess';
+import { stepTitle } from './installSteps';
 import { chosenFonts } from './saberFonts';
 import { queuedLookIds } from './slotModel';
-import { flowStatus, nextStep, type FlowStep, type Workspace } from './workspace';
+import { flowStatus, nextStep, type Workspace } from './workspace';
 
 /** Names are the owner's or a font maker's own words: kept to one short line, in quotation marks. */
 export const quoted = (s: string | null | undefined, max = 60): string => { const t = (s ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim(); return `"${t.length > max ? `${t.slice(0, max - 1)}…` : t}"`; };
 export const ROLE_WORDS: Record<BladeRole, string> = { main: 'main blade', side: 'side blade', crystal: 'crystal', accent: 'accent', motor: 'motor' };
-export const STEP_WORDS: Record<FlowStep, string> = { wiring: 'Wiring', fonts: 'Fonts', presets: 'Presets', card: 'Card', build: 'Build & Flash' };
 
 export type AppState = {
   page: AppPage;
@@ -62,7 +62,7 @@ export function appNote(s: AppState): string {
       out.push(`Blades: ${model.blades.map((b, i) => `${i + 1} ${ROLE_WORDS[b.role]}${b.type === 'pixel' ? `, ${b.pixels} pixels` : ''}`).join('; ')}.`);
       out.push(...(s.page === 'wiring' ? padWords(model) : guessWords(model)));
       const next = nextStep(s.ws as Workspace);
-      out.push(`Its setup for the next install: ${flowStatus(s.ws as Workspace).map((x, i) => `${i + 1} ${STEP_WORDS[x.step]}: ${x.label}`).join('; ')}. The next step is ${STEP_WORDS[next]}.`);
+      out.push(`Its setup for the next install: ${flowStatus(s.ws as Workspace).map((x, i) => `${i + 1} ${stepTitle(x.step)}: ${x.label}`).join('; ')}. The next step is ${stepTitle(next)}.`);
       const queued = queuedLookIds(model, saber.firmware).length;
       if (queued) out.push(`${queued} ${queued === 1 ? 'style is' : 'styles are'} waiting for a build.`);
     }

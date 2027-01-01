@@ -60,6 +60,20 @@ const useIn = (row: HTMLElement) => within(row).getAllByRole('button').find((b) 
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+describe('the way on', () => {
+  const card = () => within(screen.getByRole('group', { name: 'Next step' }));
+  it('goes on to Card', async () => {
+    const s = await setup('install', twoPresets());
+    await s.user.click(card().getByRole('button', { name: 'Card' }));
+    expect(s.go).toHaveBeenLastCalledWith('card');
+  });
+
+  it('is not in Live', async () => {
+    await setup('live', twoPresets());
+    expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull();
+  });
+});
+
 describe('with no saber', () => {
   it('says the sabers are being read while the list loads', async () => {
     await setup('install', saber(), { noSaber: true, libraryLoaded: false });

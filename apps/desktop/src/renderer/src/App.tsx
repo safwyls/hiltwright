@@ -29,6 +29,7 @@ import { About } from './About';
 import { Settings } from './Settings';
 import { UpdateChip, useUpdates } from './Updates';
 import { QUICK_COMMANDS, destructiveReason } from './consoleCommands';
+import { INSTALL_STEPS, stepTitle } from './installSteps';
 import { flowStatus, fontsMissingAsLastRead, nextStep, starterModel, useWorkspace, type Workspace } from './workspace';
 import { Assistant } from './Assistant';
 import type { AppHandle } from './assistantActions';
@@ -57,13 +58,7 @@ const Demo = lazy(() => import('./Demo').then((m) => ({ default: m.Demo })));
 type Page = 'armory' | 'wiring' | 'fonts' | 'presets' | 'card' | 'build' | 'live-presets' | 'diag' | 'live-card' | 'looks' | 'editor' | 'library' | 'contributors' | 'demo' | 'settings' | 'about';
 const NAV: { section: string; pages: { id: Page; title: string; icon: Parameters<typeof Icon>[0]['name']; step?: number }[] }[] = [
   { section: '', pages: [{ id: 'armory', title: 'Armory', icon: 'armory' }] },
-  { section: 'Install', pages: [
-    { id: 'wiring', title: 'Wiring', icon: 'blade', step: 1 },
-    { id: 'fonts', title: 'Fonts', icon: 'fonts', step: 2 },
-    { id: 'presets', title: 'Presets', icon: 'presets', step: 3 },
-    { id: 'card', title: 'Card', icon: 'sd', step: 4 },
-    { id: 'build', title: 'Build & Flash', icon: 'build', step: 5 },
-  ] },
+  { section: 'Install', pages: INSTALL_STEPS.map((s, i) => ({ ...s, step: i + 1 })) },
   { section: 'Live', pages: [
     { id: 'live-presets', title: 'Presets', icon: 'presets' },
     { id: 'diag', title: 'Controls', icon: 'diag' },
@@ -481,8 +476,6 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
   };
   const steps = flowStatus(ws);
   const next = nextStep(ws);
-  const stepPage: Record<string, Page> = { wiring: 'wiring', presets: 'presets', fonts: 'fonts', card: 'card', build: 'build' };
-  const stepTitle: Record<string, string> = { wiring: 'Wiring', presets: 'Presets', fonts: 'Fonts', card: 'Card', build: 'Build & Flash' };
   const cur = ws.saber;
   const plans = ws.plans;
   // A plan is offered only to a saber Hiltwright knows nothing about yet: no setup made here and no install recorded.
@@ -677,15 +670,15 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
                     const done = (st.step === 'wiring' && wiringConfirmed(ws.model)) || (st.step === 'fonts' && chosenFonts(ws.model).length > 0) || (st.step === 'presets' && !!ws.model?.presets.length) || (st.step === 'card' && fontsMissingAsLastRead(ws)?.length === 0) || (st.step === 'build' && !!cur.firmware && !queuedLookIds(ws.model ?? undefined, cur.firmware).length && !ws.model?.presetsFrom);
                     const now = st.step === next;
                     return (
-                      <button key={st.step} type="button" className="row" style={{ gap: 10, padding: '7px 10px', minWidth: 0, textAlign: 'left', borderTop: i ? '1px solid var(--line)' : 0, background: now ? 'color-mix(in srgb,var(--sel) 10%,transparent)' : undefined }} onClick={() => go(stepPage[st.step])}>
+                      <button key={st.step} type="button" className="row" style={{ gap: 10, padding: '7px 10px', minWidth: 0, textAlign: 'left', borderTop: i ? '1px solid var(--line)' : 0, background: now ? 'color-mix(in srgb,var(--sel) 10%,transparent)' : undefined }} onClick={() => go(st.step)}>
                         <span className="mono small" aria-hidden="true" style={{ display: 'flex', justifyContent: 'center', width: 16, flex: 'none', color: done ? 'var(--green)' : now ? 'var(--holo)' : 'var(--mute)' }}>{done ? <span style={{ display: 'flex', width: 14 }}><Icon name="check" /></span> : i + 1}</span>
-                        <b style={{ fontWeight: now ? 700 : 600, fontSize: 13, width: 112, flex: 'none' }}>{stepTitle[st.step]}{done && <span className="sr"> (done)</span>}{now && <span className="sr"> (next)</span>}</b>
+                        <b style={{ fontWeight: now ? 700 : 600, fontSize: 13, width: 112, flex: 'none' }}>{stepTitle(st.step)}{done && <span className="sr"> (done)</span>}{now && <span className="sr"> (next)</span>}</b>
                         <span className="hint ellip" style={{ minWidth: 0 }} title={st.label}>{st.label}</span>
                       </button>
                     );
                   })}
                 </div>
-                <button type="button" className={`btn full ${focus === 'setup' ? 'pri' : ''}`} onClick={() => go(stepPage[next])}><span className="b"><span className="i"><Icon name="chev" />Continue with {stepTitle[next]}</span></span></button>
+                <button type="button" className={`btn full ${focus === 'setup' ? 'pri' : ''}`} onClick={() => go(next)}><span className="b"><span className="i"><Icon name="chev" />Continue with {stepTitle(next)}</span></span></button>
               </div>
             </section>
             </div>

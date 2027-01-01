@@ -15,6 +15,7 @@ import { XenoImport } from './XenoImport';
 import { fontsForPresets, packCredit } from './fontNeeds';
 import { FEATURES } from './features';
 import { Icon } from './Icon';
+import { NextStep } from './NextStep';
 import { Loader, LoadingSpace } from './Loader';
 import { cardKind, chooseCard, rememberCardChoice, rememberedCardChoice } from './cardChoice';
 import { ownedByText, ownerOfCard } from './cardOwner';
@@ -461,7 +462,6 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
                     : `Take the card out of ${ws.saber.name} and put it in a card reader on this computer: it is found by itself. ${trip.copyBytes > 0 ? `About ${aboutTime(copySeconds(trip.copyBytes, 'reader')).replace(/^about /, '')} in a reader; ${aboutTime(copySeconds(trip.copyBytes, 'saber'))} if you borrow the card from the saber over USB.` : ''}`}</span>
                 </>}
                 {trip.notInLibrary.length > 0 && <span className="small">{trip.notInLibrary.join(', ')} {trip.notInLibrary.length === 1 ? 'is' : 'are'} not in your font library, so {trip.notInLibrary.length === 1 ? 'it' : 'they'} cannot be copied. <button type="button" className="holo" onClick={() => go('fonts')}>Fonts</button></span>}
-                {trip.cardReady && <span className="row" style={{ gap: 8 }}><button type="button" className="holo" onClick={() => go('build')}>On to Build &amp; Flash</button></span>}
               </span>
               {trip.cardWork && trip.inReader && !trip.prepping && <button type="button" className={`btn sm ${trip.presetsAtFlash ? '' : 'pri'}`} style={{ alignSelf: 'center' }} disabled={working || usbBusy} onClick={() => void trip.prepare().then(() => scan(true))}><span className="b"><span className="i"><Icon name="sd" />{trip.presetsAtFlash ? 'Remove it now' : 'Prepare the card'}</span></span></button>}
             </div>}
@@ -551,6 +551,7 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
           )}
         </section>
 
+        <div className="stepcol">
         <aside className="panel fill" aria-label="Fonts: presets, adding, detail" data-tour="fonts-side">
           <div className="tabs" role="tablist">
             {needed.length > 0 && <button type="button" role="tab" aria-selected={tab === 'presets'} className={tab === 'presets' ? 'on' : ''} data-tour="fonts-tab-presets" onClick={() => setSide('presets')}>Preset fonts</button>}
@@ -622,6 +623,11 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
           </section>}
           </div>
         </aside>
+        {inInstall && ws.saber && ws.model && <NextStep from="card" go={go} ready={!busy && !trip.prepping}>{busy || trip.prepping ? 'Wait until the work on the card is done.'
+          : trip.cardReady ? 'The card is ready. Build the firmware and put it on the board.'
+          : trip.cardWork ? 'The card still needs the work listed at the top of this page.'
+          : 'Build the firmware and put it on the board.'}</NextStep>}
+        </div>
       </div>
       {removing && <RemoveFonts ask={removing} saberName={owner?.saber.name ?? me?.name ?? null}
         presets={othersCard ? owner!.saber.presets : (inInstall ? ws.info : board.info)?.presets ?? me?.presets ?? []}

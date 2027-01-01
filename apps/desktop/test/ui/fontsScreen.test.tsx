@@ -802,8 +802,14 @@ describe("Install › Card's trip", () => {
   it('says the card is ready, and goes on to Build & Flash', async () => {
     const { go, user } = await setup({ mode: 'install', linked: true, contents: { [E]: { fonts: ['Kylo', 'Graflex'], voice: GOOD_VOICE } }, fonts: ['Kylo', 'Graflex'] });
     await seeMatch(apos(`${NAME}’s card is ready for the flash: it has the chosen fonts and a working voice pack.`));
-    await user.click(button('On to Build & Flash'));
+    await seeText('The card is ready. Build the firmware and put it on the board.');
+    await user.click(button('Build & Flash', screen.getByRole('group', { name: 'Next step' })));
     expect(go).toHaveBeenCalledWith('build');
+  });
+
+  it('has the way on to the next step in Install only', async () => {
+    await setup({ mode: 'live', linked: true, contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: ['Kylo'] });
+    expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull();
   });
 
   it('says nothing of a voice pack when the prop is not Fett263', async () => {

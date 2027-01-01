@@ -119,6 +119,7 @@ export const TOUR: TourChapter[] = [
         text: [
           'Check every data pin and power pin against what the installer wrote down, then turn this on.',
           'Nothing is installed until you do: a wrong power pin can damage hardware. Any change to the wiring turns it off again.',
+          'The Next card in the corner goes on to Fonts, and every Install page has one.',
         ],
       },
     ],

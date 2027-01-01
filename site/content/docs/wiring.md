@@ -183,4 +183,8 @@ Wiring is compiled into the saber's firmware, so after you change the wiring, Bu
 
 If the wiring changes while this page is open (for example when you adopt a plan in the Armory), the page shows the new version. If you had an unsaved change, the page says "This saber's wiring was changed elsewhere; your last change was not applied."
 
+## On to the next step
+
+The **Next** card in the bottom right corner goes on to Fonts. The button stays off until the wiring is checked. Every Install page before Build & Flash has the same card in the same corner, so you can work through the whole install from there.
+
 Next: [Fonts](fonts.html).

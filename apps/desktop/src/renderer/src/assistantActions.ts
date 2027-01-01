@@ -10,7 +10,8 @@ import { anotherColour, assistantColour, bestMatches, canSimulateLook, colourNam
 import { APP_PAGES, APP_PARTS, LOOK_UPS, SABER_EFFECTS, SHOW_ON, isAppPage, isShowKind, type AppPage, type AppPart, type AppToolName, type AppToolResult, type ShowKind } from '../../shared/appTools';
 import type { AssistantProposal } from '../../shared/assistant';
 import { THEMES } from '../../shared/themes';
-import { ROLE_WORDS, STEP_WORDS, quoted } from './assistantContext';
+import { ROLE_WORDS, quoted } from './assistantContext';
+import { stepTitle } from './installSteps';
 import { byName, near, onPresets, plural, presetsAfter, readChanges, readSettings, saberWords, setupWords, settingWords, settingWordsForAi, stylesFrom, stylesWords, styleCalled, summed, type PresetRow } from './assistantEdits';
 import type { Board } from './board';
 import { SABER_SETTINGS } from './Controls';
@@ -646,7 +647,7 @@ async function lookUp(a: Record<string, unknown>, app: App): Promise<AppToolResu
       return good([
         say('These stop a build:', r.errors), say('Worth fixing or knowing:', r.warnings),
         r.errors.length || r.warnings.length ? '' : 'Nothing in the setup stops a build. Only a build proves that everything compiles.',
-        `The steps: ${flowStatus(ws).map((s) => `${STEP_WORDS[s.step]}: ${s.label}`).join('; ')}. The next one is ${STEP_WORDS[nextStep(ws)]}.`,
+        `The steps: ${flowStatus(ws).map((s) => `${stepTitle(s.step)}: ${s.label}`).join('; ')}. The next one is ${stepTitle(nextStep(ws))}.`,
       ].filter(Boolean).join('\n'));
     }
     default: throw new Error(`"what" must be one of ${LOOK_UPS.join(', ')}.`);

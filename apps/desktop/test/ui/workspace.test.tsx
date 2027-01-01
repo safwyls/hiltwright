@@ -8,6 +8,7 @@ import type { SaberRecord } from '../../src/shared/api';
 import type { Board } from '../../src/renderer/src/board';
 import { draftModel, infoFromRecord } from '../../src/renderer/src/saberModel';
 import { EXAMPLE_ID } from '../../src/renderer/src/tourSaber';
+import { INSTALL_STEPS, STEP_AFTER, stepNumber } from '../../src/renderer/src/installSteps';
 import { flowStatus, fontsMissingAsLastRead, nextStep, starterModel, useWorkspace, type Workspace } from '../../src/renderer/src/workspace';
 
 const KEY = 'hiltwright.saber';
@@ -237,6 +238,13 @@ describe('fonts the saber lacked when last read', () => {
 describe('flowStatus', () => {
   it('lists the five steps in order', () => {
     expect(flowStatus(ws(model())).map((s) => s.step)).toEqual(['wiring', 'fonts', 'presets', 'card', 'build']);
+  });
+
+  it('goes through the steps one after the other, to the last', () => {
+    const ids = INSTALL_STEPS.map((s) => s.id);
+    expect(ids).toEqual(flowStatus(ws(model())).map((s) => s.step));
+    expect(Object.entries(STEP_AFTER)).toEqual(ids.slice(0, -1).map((id, i) => [id, ids[i + 1]]));
+    expect([stepNumber('wiring'), stepNumber('build')]).toEqual([1, 5]);
   });
 
   it('says wiring is not started without a model', () => {

@@ -701,14 +701,16 @@ describe('the footer', () => {
     await seeText('Nothing to copy: the card has every chosen font, as last read.');
   });
 
-  it('holds Continue with Presets until a font is chosen', async () => {
+  const next = () => within(screen.getByRole('group', { name: 'Next step' })).getByRole('button', { name: 'Presets' }) as HTMLButtonElement;
+  it('holds the way on to Presets until a font is chosen', async () => {
     await setup({ fonts: [] });
-    expect((screen.getByRole('button', { name: 'Continue with Presets' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(next().disabled).toBe(true);
+    expect(screen.getByText('Choose at least one font first.')).toBeTruthy();
   });
 
   it('goes on to Presets, and to the Font library', async () => {
     const { user, go } = await setup({ fonts: ['Graflex'] });
-    await user.click(screen.getByRole('button', { name: 'Continue with Presets' }));
+    await user.click(next());
     expect(go).toHaveBeenCalledWith('presets');
     const link = screen.queryByRole('link', { name: 'Font library' }) ?? screen.getByRole('button', { name: 'Font library' });
     await user.click(link);
