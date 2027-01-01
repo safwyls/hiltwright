@@ -25,6 +25,8 @@ const bridge = {
     list: vi.fn(async () => kept),
     save: vi.fn(async (v: Visualizer) => { if (failSave) throw new Error(failSave); kept = [...kept.filter((x) => x.id !== v.id), v]; return v; }),
     remove: vi.fn(async (id: string) => { kept = kept.filter((x) => x.id !== id); }),
+    exportFile: vi.fn(async (ids: string[], as: string, fps?: number): Promise<unknown> => ({ file: `C:\\Users\\me\\out.${as}`, count: ids.length, fps: fps ?? 15 })),
+    importFile: vi.fn(async (): Promise<unknown> => null),
   },
   drafts: {
     get: vi.fn(async () => (draft ? { at: '2026-12-31T10:00:00.000Z', value: draft } : null)),
@@ -250,6 +252,51 @@ describe('Workshop, Visualizers', () => {
     await user.click(button('Remove it'));
     await waitFor(() => expect(cards()).not.toContain('Night watch'));
     expect(bridge.visualizers.remove).toHaveBeenCalledWith('viz_mine');
+  });
+
+  it('exports any of them as a Hiltwright file, a stacked BMP or a PBM, at the saber’s speed', async () => {
+    await own(MINE);
+    const { user } = show(withDisplay({ type: 'oled-128x32', fps: 24, shows: {} }));
+    const { exportFile } = bridge.visualizers;
+    await user.click(card(OURS.name)); await user.click(button('Export'));
+    const kinds = screen.getByRole('group', { name: `Export ${OURS.name} as` });
+    expect(within(kinds).getAllByRole('button').map((b) => b.textContent)).toEqual(['Hiltwright file', 'Stacked BMP', 'PBM']);
+    await user.click(within(kinds).getByRole('button', { name: 'Stacked BMP' }));
+    expect(exportFile).toHaveBeenLastCalledWith([OURS.id], 'bmp', 24);
+    expect(pageText()).toContain(`${OURS.name} is saved as out.bmp: ${frameCount(OURS, 24)} frames stacked in one tall image, for 24 frames a second.`);
+    expect(screen.queryByRole('group', { name: `Export ${OURS.name} as` })).toBeNull();
+    await user.click(card('Night watch')); await user.click(button('Export')); await user.click(button('Hiltwright file'));
+    expect(exportFile).toHaveBeenLastCalledWith(['viz_mine'], 'hwviz', 24);
+    expect(pageText()).toContain('No name is filled in under By');
+    exportFile.mockRejectedValueOnce(new Error('the disk is full'));
+    await user.click(button('Export')); await user.click(button('PBM'));
+    expect(pageText()).toContain('Not exported: the disk is full');
+    exportFile.mockResolvedValueOnce(null);
+    await user.click(button('PBM'));
+    expect(pageText()).not.toContain('Not exported');
+    expect(screen.getByRole('group', { name: 'Export Night watch as' })).toBeTruthy();
+  });
+
+  it('exports all of the owner’s in one file, once there are any', async () => {
+    const { user } = show(withDisplay());
+    expect(screen.queryByRole('button', { name: 'Export yours' })).toBeNull();
+    await act(() => own(MINE, { ...MINE, id: 'viz_b', name: 'Second' }));
+    await user.click(button('Export yours'));
+    expect(bridge.visualizers.exportFile.mock.lastCall!.slice(0, 2)).toEqual([['viz_mine', 'viz_b'], 'hwviz']);
+    expect(pageText()).toContain('Your 2 visualizers are saved in out.hwviz.');
+  });
+
+  it('imports a file, shows the first one it brought whatever the list was narrowed to, and says what was left out', async () => {
+    const { user } = show(withDisplay());
+    await user.click(button('Hiltwright’s'));
+    bridge.visualizers.importFile.mockImplementationOnce(async () => { kept = [MINE]; return { added: ['viz_mine'], same: 2, refused: 1 }; });
+    await user.click(button('Import'));
+    expect(cards()).toEqual(['Night watch', ...STARTER_VISUALIZERS.map((v) => v.name)]);
+    expect(button('Edit')).toBeTruthy();
+    expect(pageText()).toContain('1 visualizer added; 2 already here; 1 left out, either damaged or made with a newer Hiltwright.');
+    bridge.visualizers.importFile.mockRejectedValueOnce(new Error('notes.txt is not a visualizers file from Hiltwright.'));
+    await user.click(button('Import'));
+    expect(pageText()).toContain('Not imported: notes.txt is not a visualizers file from Hiltwright.');
   });
 
   it('opens one in the editor, or starts a new one', async () => {

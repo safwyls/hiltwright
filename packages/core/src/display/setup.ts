@@ -160,6 +160,25 @@ export function pbmFile(v: Visualizer, screen: ScreenSize, fps: number): Uint8Ar
   return out;
 }
 
+/**
+ * A visualizer as one tall BMP, its frames stacked with the first on top. ProffieOS plays this too, always as a loop: it
+ * takes a 0 for a lit pixel whatever the colors say, so 0 is white here and an image viewer shows what the screen does.
+ */
+export function bmpFile(v: Visualizer, screen: ScreenSize, fps: number): Uint8Array {
+  const n = frameCount(v, fps), from = Math.ceil(screen.w / 8), row = Math.ceil(from / 4) * 4, rows = screen.h * n, start = 14 + 40 + 8;
+  const out = new Uint8Array(start + row * rows), head = new DataView(out.buffer);
+  out.set([0x42, 0x4d]); head.setUint32(2, out.length, true); head.setUint32(10, start, true);
+  head.setUint32(14, 40, true); head.setInt32(18, screen.w, true); head.setInt32(22, rows, true); head.setUint16(26, 1, true); head.setUint16(28, 1, true);
+  head.setUint32(34, row * rows, true); head.setInt32(38, 2835, true); head.setInt32(42, 2835, true); head.setUint32(46, 2, true);
+  out.set([255, 255, 255, 0, 0, 0, 0, 0], start - 8);
+  // The rows of a BMP go from the bottom up.
+  for (let i = 0; i < n; i++) {
+    const bits = monoFrame(v, screen, fps, i);
+    for (let y = 0; y < screen.h; y++) for (let x = 0; x < from; x++) out[start + (rows - 1 - i * screen.h - y) * row + x] = ~bits[y * from + x] & 255;
+  }
+  return out;
+}
+
 export const displayFileName = (m: DisplayMomentId): string => `${m}.pbm`;
 /** The image files for a card's `common` folder. */
 export function displayFiles(c: DisplayCard): { moment: DisplayMomentId; name: string; bytes: Uint8Array }[] {

@@ -2,7 +2,8 @@
 // Font library. Any of them can go on any moment of a saber that has a display, and any can be opened in the editor.
 
 import { useMemo, useState } from 'react';
-import { DISPLAY_MOMENTS, STARTER_VISUALIZERS, displayMoment, displayOf, withDisplay, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, STARTER_VISUALIZERS, displayMoment, displayOf, frameCount, withDisplay, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
+import type { VisualizerFileKind } from '../../shared/api';
 import type { Board } from './board';
 import type { Workspace } from './workspace';
 import { DisplayScreen } from './DisplayScreen';
@@ -15,6 +16,11 @@ import { useSharedList, visualizerList } from './sharedLists';
 import { VizCard, isOwn, momentsOf, playWords, sabersUsing } from './visualizerWords';
 
 const NONE: Visualizer[] = [];
+const FILE_KINDS: readonly { as: VisualizerFileKind; name: string; about: string }[] = [
+  { as: 'hwviz', name: 'Hiltwright file', about: 'Keeps every layer and setting, so the visualizer can be imported and edited again.' },
+  { as: 'bmp', name: 'Stacked BMP', about: 'One tall image with every frame, the first on top. Opens in any image editor.' },
+  { as: 'pbm', name: 'PBM', about: 'The file Hiltwright puts on a saber’s card. ProffieOS plays it as it is.' },
+];
 
 export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Workspace; board: Board; onEdit: (v: Visualizer) => void; onNew: () => void; /** Install › Display. */ onDisplay: () => void }) {
   const { saber, model } = ws;
@@ -27,6 +33,9 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
   const [target, setTarget] = useState<DisplayMomentId | null>(null);
   const [note, setNote] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  /** The visualizer whose kinds of file are on offer. */
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const words = q.trim().toLowerCase();
   const visible = all.filter((v) => (whose === 'all' || isOwn(v) === (whose === 'own')) && (!forMoment || v.for.includes(forMoment)) && (!words || `${v.name} ${v.about} ${v.by} ${v.for.map((m) => displayMoment(m).name).join(' ')}`.toLowerCase().includes(words)));
@@ -46,6 +55,31 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
     try { await window.hiltwright.visualizers.remove(v.id); await visualizerList.refresh(); setAsking(null); setNote({ tone: 'green', text: `${v.name} is removed.` }); }
     catch (err) { setNote({ tone: 'red', text: `Not removed: ${errorText(err)}` }); }
   };
+  /** One visualizer as a file of this kind, or all of the owner's in one Hiltwright file. */
+  const exportAs = async (v: Visualizer | 'yours', as: VisualizerFileKind) => {
+    setNote(null); setBusy(true);
+    try {
+      const r = await window.hiltwright.visualizers.exportFile(v === 'yours' ? library.map((x) => x.id) : [v.id], as, display?.fps);
+      if (!r) return;
+      setExporting(null);
+      const file = r.file.split(/[\\/]/).pop();
+      setNote({ tone: 'green', text: v === 'yours' ? `Your ${r.count === 1 ? 'visualizer is' : `${r.count} visualizers are`} saved in ${file}. Anyone with Hiltwright can import the file here.`
+        : as === 'hwviz' ? `${v.name} is saved as ${file}. Anyone with Hiltwright can import the file here and change the visualizer.${isOwn(v) && !v.by ? ' No name is filled in under By, so the visualizer will show as made by whoever imports the file. Add your name in the editor, under The whole picture.' : ''}`
+        : `${v.name} is saved as ${file}: ${frameCount(v, r.fps)} frames${as === 'bmp' ? ' stacked in one tall image' : ', as they go on a card'}, for ${r.fps} frames a second.` });
+    } catch (err) { setNote({ tone: 'red', text: `Not exported: ${errorText(err)}` }); } finally { setBusy(false); }
+  };
+  const importFile = async () => {
+    setNote(null); setBusy(true);
+    try {
+      const r = await window.hiltwright.visualizers.importFile();
+      if (!r) return;
+      await visualizerList.refresh();
+      // Whatever narrowed the list would hide what just came in.
+      if (r.added[0]) { setSelected(r.added[0]); setQ(''); setWhose('all'); setForMoment(''); setTarget(null); setAsking(null); setExporting(null); }
+      const parts = [r.added.length ? `${r.added.length} ${r.added.length === 1 ? 'visualizer' : 'visualizers'} added` : 'No new visualizers', r.same ? `${r.same} already here` : '', r.refused ? `${r.refused} left out, either damaged or made with a newer Hiltwright` : ''].filter(Boolean);
+      setNote({ tone: r.refused && !r.added.length ? 'red' : 'green', text: `${parts.join('; ')}.` });
+    } catch (err) { setNote({ tone: 'red', text: `Not imported: ${errorText(err)}` }); } finally { setBusy(false); }
+  };
 
   return (
     <div className="work" style={{ gridTemplateColumns: 'minmax(0,1fr) 420px' }}>
@@ -55,13 +89,17 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
           {([['own', `Yours ${library.length}`], ['ours', 'Hiltwright’s']] as const).map(([id, name]) => <button key={id} type="button" className={`chip ${whose === id ? 'sel' : ''}`} aria-pressed={whose === id} onClick={() => setWhose(whose === id ? 'all' : id)}>{name}</button>)}
           <label className="input sans" style={{ width: 190, height: 32 }}><span className="ellip">{forMoment ? `For ${displayMoment(forMoment).name}` : 'For any moment'}</span><span className="caret"><Icon name="down" /></span>
             <Select value={forMoment} aria-label="Made for" onChange={(e) => setForMoment(e.target.value as DisplayMomentId | '')}><option value="">For any moment</option>{DISPLAY_MOMENTS.filter((m) => all.some((v) => v.for.includes(m.id))).map((m) => <option key={m.id} value={m.id}>For {m.name}</option>)}</Select></label>
-          <button type="button" className="btn sm pri" style={{ marginLeft: 'auto' }} onClick={onNew}><span className="b"><span className="i"><Icon name="plus" />Build a visualizer</span></span></button>
+          <span className="row" style={{ marginLeft: 'auto', gap: 8 }}>
+            <button type="button" className="btn sm" disabled={busy} title="Add the visualizers from a .hwviz file, saved here or by someone else with Hiltwright" onClick={() => void importFile()}><span className="b"><span className="i"><Icon name="import" />Import</span></span></button>
+            {library.length > 0 && <button type="button" className="btn sm" disabled={busy} title="Save all of your own visualizers in one .hwviz file" onClick={() => void exportAs('yours', 'hwviz')}><span className="b"><span className="i"><Icon name="export" />Export yours</span></span></button>}
+            <button type="button" className="btn sm pri" onClick={onNew}><span className="b"><span className="i"><Icon name="plus" />Build a visualizer</span></span></button>
+          </span>
         </div>
         {failed && <div className="note red"><Icon name="warn" /><span>Your own visualizers could not be read: {failed}</span></div>}
         <div className="scroll" style={{ paddingRight: 4 }} data-tour="viz-grid">
           {!read ? <LoadingSpace text="Reading your visualizers…" /> : (
             <div className="vizgrid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))', gap: 10 }}>
-              {visible.map((v) => <VizCard key={v.id} v={v} on={v.id === sel.id} sub={[isOwn(v) ? `By ${v.by || 'you'}` : '', playWords(v)].filter(Boolean).join(' · ')} onPick={() => { setSelected(v.id); setNote(null); setAsking(null); setTarget(null); }} />)}
+              {visible.map((v) => <VizCard key={v.id} v={v} on={v.id === sel.id} sub={[isOwn(v) ? `By ${v.by || 'you'}` : '', playWords(v)].filter(Boolean).join(' · ')} onPick={() => { setSelected(v.id); setNote(null); setAsking(null); setExporting(null); setTarget(null); }} />)}
               {!visible.length && <span className="hint">No visualizer matches.</span>}
             </div>
           )}
@@ -91,8 +129,18 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
 
           <span className="row wrap" style={{ gap: 8 }}>
             <button type="button" className="btn sm" onClick={() => onEdit(sel)}><span className="b"><span className="i"><Icon name="gear" />{isOwn(sel) ? 'Edit' : 'Edit a copy'}</span></span></button>
-            {isOwn(sel) && <button type="button" className="btn sm ghost" onClick={() => setAsking(sel.id)}><span className="b"><span className="i"><Icon name="trash" />Remove</span></span></button>}
+            <button type="button" className="btn sm" aria-expanded={exporting === sel.id} disabled={busy} onClick={() => { setNote(null); setAsking(null); setExporting(exporting === sel.id ? null : sel.id); }}><span className="b"><span className="i"><Icon name="export" />Export</span></span></button>
+            {isOwn(sel) && <button type="button" className="btn sm ghost" onClick={() => { setExporting(null); setAsking(sel.id); }}><span className="b"><span className="i"><Icon name="trash" />Remove</span></span></button>}
           </span>
+          {exporting === sel.id && (
+            <div className="col" role="group" aria-label={`Export ${sel.name} as`} style={{ gap: 10 }}>
+              <span className="label">Export as</span>
+              {FILE_KINDS.map((k) => <span key={k.as} className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+                <button type="button" className="btn sm" style={{ flex: 'none', width: 136 }} disabled={busy} onClick={() => void exportAs(sel, k.as)}><span className="b"><span className="i">{k.name}</span></span></button>
+                <span className="hint">{k.about}</span>
+              </span>)}
+            </div>
+          )}
           {asking === sel.id && (() => {
             const users = sabersUsing(sel.id, board.library);
             return <div className="note amber" role="group" aria-label={`Remove ${sel.name}`}><Icon name="warn" /><span className="col grow" style={{ gap: 8 }}>

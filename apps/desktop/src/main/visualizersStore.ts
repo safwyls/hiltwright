@@ -2,7 +2,7 @@
 // (jsonStore.ts) like their styles. Core's cleanVisualizer checks both what is saved and what is read back.
 
 import { join } from 'node:path';
-import { STARTER_PREFIX, cleanVisualizer, type Visualizer } from '@hiltwright/core';
+import { STARTER_PREFIX, cleanVisualizer, placeImportedVisualizers, type Visualizer } from '@hiltwright/core';
 import { JsonStore } from './jsonStore';
 
 interface VisualizersFile { version: 1; visualizers: Visualizer[] }
@@ -33,6 +33,14 @@ export class VisualizersStore {
       const i = f.visualizers.findIndex((x) => x.id === v.id);
       if (i >= 0) f.visualizers[i] = v; else f.visualizers.push(v);
       return [...f.visualizers];
+    });
+  }
+  /** Add the ones from a file that are not here yet (core's placeImportedVisualizers). `added` are their ids. */
+  import(incoming: readonly Visualizer[]): Promise<{ added: string[]; same: number }> {
+    return this.store.update((f) => {
+      const { add, same } = placeImportedVisualizers(incoming, f.visualizers);
+      f.visualizers.push(...add);
+      return { added: add.map((v) => v.id), same };
     });
   }
   remove(id: string): Promise<Visualizer[]> {

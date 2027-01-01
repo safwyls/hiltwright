@@ -30,7 +30,7 @@ export const TOUR_BLOCKED: ReadonlySet<string> = new Set([
   'library:upsert', 'library:rename', 'library:remove', 'library:linkCard', 'library:unlinkCard', 'library:update', 'library:plan', 'library:adopt', 'library:noteBootloader', 'library:exportShare', 'library:importShare',
   'banks:save', 'banks:remove',
   'looks:add', 'looks:remove', 'looks:update', 'looks:importFile',
-  'visualizers:save', 'visualizers:remove',
+  'visualizers:save', 'visualizers:remove', 'visualizers:exportFile', 'visualizers:importFile',
   'snapshots:save',
   'usb:wantSerial',
   'sd:eject', 'sd:pickFont', 'sd:copyFont', 'sd:removeFont', 'sd:clearPresets', 'sd:writeDisplay', 'voicePack:pick', 'voicePack:install',

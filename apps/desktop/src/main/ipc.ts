@@ -11,7 +11,7 @@ import { LooksStore, cleanLook, looksPath } from './looksStore';
 import { BanksStore, banksPath } from './banksStore';
 import { VisualizersStore, cleanOwnVisualizer, visualizersPath } from './visualizersStore';
 import { readDisplayOnCard, writeDisplay } from './displayCard';
-import { cleanDisplayCard, type LookDef } from '@hiltwright/core';
+import { DEFAULT_FPS, DISPLAY_TYPES, FRAME_RATES, STARTER_VISUALIZERS, VISUALIZER_SHARE_EXTENSION, VISUALIZER_SHARE_MAX_BYTES, bmpFile, cleanDisplayCard, makeVisualizerShare, pbmFile, readVisualizerShare, type LookDef } from '@hiltwright/core';
 import { Snapshots } from './snapshots';
 import { lookUpWanted, portHolders, proffieBoards, proffieSerials } from './usb';
 import { activeWant, wantSerial } from './serialGate';
@@ -190,6 +190,38 @@ export function registerIpc(): void {
   handle('visualizers:list', () => visualizersStore.list());
   handle('visualizers:save', (_e, v: unknown) => { const clean = cleanOwnVisualizer(v); if (!clean) throw new Error('Expected a display visualizer'); return visualizersStore.save(clean); });
   handle('visualizers:remove', (_e, id: unknown) => visualizersStore.remove(str(id, 80)));
+  // To a file, by id: ours or the owner's. A Hiltwright file (core's display/share.ts) holds any number, with all that
+  // the editor needs. A BMP or a PBM is one visualizer's finished frames.
+  handle('visualizers:exportFile', async (_e, ids: unknown, as: unknown, fps: unknown) => {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 1000) throw new Error('Expected the visualizers to export');
+    if (as !== VISUALIZER_SHARE_EXTENSION && as !== 'bmp' && as !== 'pbm') throw new Error('Expected a kind of file');
+    const all = new Map([...STARTER_VISUALIZERS, ...(await visualizersStore.list())].map((v) => [v.id, v]));
+    const chosen = [...new Set(ids)].map((id) => { const v = all.get(str(id, 80)); if (!v) throw new Error('That visualizer is not here any more.'); return v; });
+    if (as !== VISUALIZER_SHARE_EXTENSION && chosen.length !== 1) throw new Error('An image file holds one visualizer.');
+    const rate = FRAME_RATES.find((r) => r === fps) ?? DEFAULT_FPS;
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const stem = chosen.length === 1 ? chosen[0].name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim() || 'Visualizer' : `Hiltwright visualizers ${day}`;
+    const kind = { hwviz: 'Hiltwright visualizers', bmp: 'BMP image', pbm: 'PBM image' }[as];
+    const r = process.env.HILTWRIGHT_DIALOG_FILE ? { canceled: false, filePath: process.env.HILTWRIGHT_DIALOG_FILE } : await dialog.showSaveDialog({ title: chosen.length === 1 ? `Export ${chosen[0].name}` : 'Export your visualizers', defaultPath: join(dialogFolders.start('visualizerShare') ?? app.getPath('documents'), `${stem}.${as}`), filters: [{ name: kind, extensions: [as] }] });
+    if (r.canceled || !r.filePath) return null;
+    if (!process.env.HILTWRIGHT_DIALOG_FILE) await dialogFolders.remember('visualizerShare', r.filePath);
+    const data = as === 'bmp' ? bmpFile(chosen[0], DISPLAY_TYPES[0], rate) : as === 'pbm' ? pbmFile(chosen[0], DISPLAY_TYPES[0], rate) : JSON.stringify(makeVisualizerShare(chosen, app.getVersion()), null, 2);
+    await writeFile(`${r.filePath}.part`, data);
+    await rename(`${r.filePath}.part`, r.filePath);
+    console.log(`[visualizers] exported ${chosen.length} to ${basename(r.filePath)}`);
+    return { file: r.filePath, count: chosen.length, fps: rate };
+  });
+  handle('visualizers:importFile', async () => {
+    const r = process.env.HILTWRIGHT_DIALOG_FILE ? { canceled: false, filePaths: [process.env.HILTWRIGHT_DIALOG_FILE] } : await openDialog('visualizerShare', { title: 'Import visualizers', properties: ['openFile'], filters: [{ name: 'Hiltwright visualizers', extensions: [VISUALIZER_SHARE_EXTENSION] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const file = r.filePaths[0];
+    if ((await statFile(file)).size > VISUALIZER_SHARE_MAX_BYTES) throw new Error(`${basename(file)} is far bigger than a visualizers file should be.`);
+    let raw: unknown;
+    try { raw = JSON.parse(await readFile(file, 'utf8')); } catch { throw new Error(`${basename(file)} is not a visualizers file from Hiltwright.`); }
+    const share = readVisualizerShare(raw), done = await visualizersStore.import(share.visualizers);
+    console.log(`[visualizers] imported ${basename(file)} (from ${share.from}): ${done.added.length} added, ${done.same} already here, ${share.refused} refused`);
+    return { ...done, refused: share.refused };
+  });
   handle('looks:list', () => looksStore.list());
   handle('looks:add', (_e, l: unknown) => looksStore.add(look(l)));
   handle('looks:remove', (_e, id: unknown) => looksStore.remove(str(id, 80)));

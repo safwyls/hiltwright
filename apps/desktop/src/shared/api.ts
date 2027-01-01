@@ -6,6 +6,8 @@ import type { BusyFacts, UpdateState } from './updates';
 import type { AssistantApi } from './assistant';
 import type { CustomProp, DisplayCard, DisplayMomentId, FirmwareManifest, FontReport, LookDef, PresetBank, PresetRecord, SaberConfigModel, SoundFacts, Visualizer, VoicePackStatus } from '@hiltwright/core';
 
+/** The files a visualizer can be exported as, by extension. */
+export type VisualizerFileKind = 'hwviz' | 'bmp' | 'pbm';
 /** A demo-room hilt the owner loaded, as the room lists it: everything but the model's bytes. */
 export interface HiltInfo { id: string; name: string; format: 'glb' | 'obj' | 'stl'; fit: HiltFit; creator?: string }
 /** A hilt's model and the files that came with it (an OBJ's .mtl and textures), by the names the model uses. */
@@ -366,6 +368,14 @@ export interface HiltwrightApi {
     /** Add one, or replace the one with its id. */
     save(v: Visualizer): Promise<Visualizer[]>;
     remove(id: string): Promise<Visualizer[]>;
+    /**
+     * Ask where to, and save these there, ours or the owner's. `hwviz` keeps all that the editor needs and holds any
+     * number; `bmp` (frames stacked in one tall image) and `pbm` (as on the card) hold one, drawn at `fps` frames a
+     * second. Null when nothing was chosen.
+     */
+    exportFile(ids: string[], as: VisualizerFileKind, fps?: number): Promise<{ file: string; count: number; fps: number } | null>;
+    /** Ask for a .hwviz file and add its visualizers: `added` are their ids, `same` were already here, `refused` failed the check. Null when nothing was chosen. */
+    importFile(): Promise<{ added: string[]; same: number; refused: number } | null>;
   };
   snapshots: {
     list(saberId: string): Promise<SnapshotMeta[]>;

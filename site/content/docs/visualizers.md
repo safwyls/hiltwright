@@ -16,9 +16,30 @@ Press one to see it large. From there you can:
 
 - put it on a moment of the saber you're working on, with **Use it**, if that saber has a display;
 - open one of yours with **Edit**, or one of ours with **Edit a copy**, which leaves ours as it was;
+- save it as a file, with **Export**;
 - remove one of yours. A saber that shows it keeps a copy, so nothing disappears from a saber.
 
 **Build a visualizer** opens the editor with an empty screen.
+
+### Export and import
+
+**Export** works on any visualizer, ours or yours, and asks which kind of file you want:
+
+| File | What's in it | Use it to |
+| --- | --- | --- |
+| Hiltwright file (`.hwviz`) | Every layer and setting | Pass a visualizer on, or keep a copy you can still edit |
+| Stacked BMP | Every frame in one tall image, the first on top | Work on the frames in an image editor |
+| PBM | The file Hiltwright puts on the card | Put the picture on a card yourself |
+
+Only the `.hwviz` file can be imported again. The two images hold finished frames, and the layers can't be worked out from those.
+
+Both images are drawn for the 128 × 32 display, at the frame rate set for the saber you're working on, or 15 frames a second if that saber has no display. Hiltwright tells you which rate it used.
+
+ProffieOS plays either one from a card's `common` folder once the file has the name of a moment, like `on.bmp` or `clsh.pbm`. The [Card](card.html) step sets the speed for you. If you never use that step for the display, add a line like `ProffieOSAnimationFrameRate=15` to `config.ini` in `common`, since without one ProffieOS squeezes a whole loop into one second. A BMP always plays as a loop, so use the PBM for a visualizer that plays once.
+
+**Export yours** saves all of your own in one `.hwviz` file, which is handy as a backup. If you plan to share one, put your name in **By** first, in the editor under **The whole picture**.
+
+**Import** takes a `.hwviz` file. Visualizers you already have are skipped. One that shares a name with a different visualizer gets "(2)" after its name, so an import never replaces anything of yours. One made with a newer Hiltwright may use an element yours doesn't have, and gets left out until you update.
 
 ## The Visualizer editor
 
