@@ -8,6 +8,8 @@ Some hilts have a small screen on the electronics. Step 4 is Display, where you 
 
 This page works on the saber picked in the [Armory](armory.html), plugged in or not.
 
+![Install › Display with a screen set up: how it sits at the top, the moments on the left, and the visualizers to pick from on the right](shots/display-set.png)
+
 ## Which displays work
 
 For now that's one: the small OLED of 128 × 32 dots with an SSD1306 chip, which is the one most sabers with a screen have. The display connects with four wires:

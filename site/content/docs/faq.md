@@ -48,7 +48,7 @@ Yes. Hiltwright isn't signed yet, so Windows shows warnings such as "Windows pro
 
 ## Can I redo a saber completely, fonts and all?
 
-Yes. The five Install steps cover the whole saber: the wiring, buttons and [gestures](wiring.html#gestures), the fonts, the presets with their styles, the card and the firmware. Fonts that are already on the card stay there unless you say otherwise. To clear them out, use **Back up and remove…** on [Install › Fonts](fonts.html#fonts-already-on-the-card) or on either Card page, which keeps a copy of each font on your computer first.
+Yes. The six Install steps cover the whole saber: the wiring, buttons and [gestures](wiring.html#gestures), the fonts, the presets with their styles, the [display](display.html) if the saber has one, the card and the firmware. Fonts that are already on the card stay there unless you say otherwise. To clear them out, use **Back up and remove…** on [Install › Fonts](fonts.html#fonts-already-on-the-card) or on either Card page, which keeps a copy of each font on your computer first.
 
 ## Where do sound fonts come from?
 
