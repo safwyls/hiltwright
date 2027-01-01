@@ -6,7 +6,7 @@ order: 2
 ---
 The Style editor is where you make a style of your own. The editor has two ways to work, **Simple** and **Full**, with a live blade beside them so you can see each change as you make it. You reach the editor from **Build a style** on the [Styles](styles.html) page, or from **Edit the layers** on a style you built.
 
-![The Style editor in Simple mode, with the block stack on the left and the live blade on the right](shots/clean-38.png)
+![The Style editor in Simple mode, with the block stack on the left and the live blade on the right](shots/clean-39.png)
 
 ## Simple or Full
 
@@ -49,7 +49,7 @@ You can also make a light of your own in Full by setting a layer to show **On an
 
 ## Full: every layer
 
-![The Style editor in Full mode, with the layer list on the left and one layer's card open](shots/clean-40.png)
+![The Style editor in Full mode, with the layer list on the left and one layer's card open](shots/clean-41.png)
 
 On the left is the list of layers, with **Add** at the top and the reminder "Top paints over the ones below." The bottom layer is the blade itself, and that one and the ignition and retraction layer are pinned underneath the others. Those two can't be moved, hidden or removed.
 

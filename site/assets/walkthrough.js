@@ -4,7 +4,7 @@
   const data = JSON.parse(document.getElementById('tour-data').textContent);
   const steps = data.chapters.flatMap((c) => c.steps.map((s) => ({ ...s, chapter: c })));
   // Where each chapter's page is explained in the docs.
-  const DOCS = { armory: 'armory', wiring: 'wiring', presets: 'presets', fonts: 'fonts-and-sd', build: 'build-and-install', looks: 'styles', editor: 'style-editor', library: 'font-library', contributors: 'contributors', demo: 'demo-room', diag: 'diagnostics', welcome: 'quick-start', about: 'faq' };
+  const DOCS = { armory: 'armory', wiring: 'wiring', presets: 'presets', fonts: 'fonts', display: 'display', card: 'card', build: 'build-and-install', 'live-presets': 'live-presets', diag: 'diagnostics', 'live-card': 'fonts-and-sd', looks: 'styles', editor: 'style-editor', library: 'font-library', visualizers: 'visualizers', 'viz-editor': 'visualizers', contributors: 'contributors', demo: 'demo-room', settings: 'settings', welcome: 'quick-start', about: 'faq' };
   const $ = (s) => root.querySelector(s);
   const img = $('.wt-shot img'), count = $('.wt-count'), title = $('.wt-title'), text = $('.wt-text'), prev = $('.wt-prev'), next = $('.wt-next'), doc = $('.wt-doc'), bar = $('.wt-bar i'), chapters = $('.wt-chapters');
 

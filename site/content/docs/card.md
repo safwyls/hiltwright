@@ -10,7 +10,7 @@ The same page is under Live as [Live › Card](fonts-and-sd.html), for a quick f
 
 ## The card, in one trip
 
-![Install › Card: what the card needs before the flash, above the fonts on the card](shots/clean-22.png)
+![Install › Card: what the card needs before the flash, above the fonts on the card](shots/clean-23.png)
 
 Do this with the card out of the saber, in a card reader. We recommend a card reader, since it's about 30 times faster than the saber's own USB: in one of our tests, one font took about 4 seconds in a reader and about 120 seconds over the saber's USB.
 

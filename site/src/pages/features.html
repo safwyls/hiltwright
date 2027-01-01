@@ -1,12 +1,12 @@
 ---
 title: Features
-description: What every page of Hiltwright does: wiring, fonts, presets, the SD card, build and flash, live changes, styles, the style editor, the demo room, the font library and the assistant.
+description: What every page of Hiltwright does: wiring, fonts, presets, displays, the SD card, build and flash, live changes, styles, the style editor, the demo room, the font library, visualizers and the assistant.
 nav: features
 ---
 <section class="pagehead">
   <div class="wrap">
     <h1>Everything between a bare board and a finished saber.</h1>
-    <p class="lede">Hiltwright has three parts. Install takes one saber from a plan to flashed firmware. Live edits a flashed saber while it is plugged in, with nothing built. The workshop is where you browse, build and try styles and fonts for any saber.</p>
+    <p class="lede">Hiltwright has three parts. Install takes one saber from a plan to flashed firmware. Live edits a flashed saber while it is plugged in, with nothing built. The workshop is where you browse, build and try styles, fonts and display pictures for any saber.</p>
     <nav class="jump" aria-label="On this page">
       <a href="#saber-path">The saber path</a><a href="#workshop">The workshop</a><a href="#assistant">The assistant</a><a href="#safety">Safety</a><a href="#not-yet">Not in it yet</a>
     </nav>
@@ -15,7 +15,7 @@ nav: features
 
 <section class="band scene deep s-crait" id="saber-path">
   <div class="wrap">
-    <h2>One saber, five numbered steps.</h2>
+    <h2>One saber, six numbered steps.</h2>
   </div>
   <div class="pic" aria-hidden="true"></div>
 
@@ -25,12 +25,12 @@ nav: features
       <p>Hiltwright remembers every saber it has seen, plugged in or not. Pick the one you are working on, then adjust it live or change its setup.</p>
       <ul class="points">
         <li>Plug a saber in with a USB data cable and it connects by itself.</li>
-        <li>"Change its setup" shows the five Install steps and how far this saber has got.</li>
+        <li>"Change its setup" shows the six Install steps and how far this saber has got.</li>
         <li>"New saber" plans one ahead: wiring, fonts, presets and styles, ready to flash. When the real saber is plugged in, Hiltwright asks whether it is the one you planned.</li>
       </ul>
       <a class="more" href="docs/armory.html">Armory in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-07.png" width="1480" height="980" alt="The Armory: a list of remembered sabers, and for the one picked, Adjust it live and Change its setup with its five steps"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-07.png" width="1480" height="980" alt="The Armory: a list of remembered sabers, and for the one picked, Adjust it live and Change its setup with its six steps"></figure>
   </div>
 
   <div class="wrap feature flip" id="wiring">
@@ -77,25 +77,41 @@ nav: features
     <figure class="frame"><img loading="lazy" src="assets/shots/clean-16.png" width="1480" height="980" alt="The Presets page: the preset list on the left, and one preset's font, track and blade styles on the right"></figure>
   </div>
 
-  <div class="wrap feature" id="card">
+  <div class="wrap feature" id="display">
     <div>
-      <h3>4 Card</h3>
+      <h3>4 Display</h3>
+      <p>Some hilts have a small screen on the electronics. Tell Hiltwright how yours sits, then pick what it shows when the saber waits, lights up or takes a hit. (No screen? Skip this step.)</p>
+      <ul class="points">
+        <li>Works with the small 128 × 32 OLED on four wires (SSD1306, I2C), which is the one most sabers with a screen have.</li>
+        <li>Each moment gets a picture of its own: start-up, preset change, igniting, blade on, clash, lockup, low battery and a few more. A new display starts with a set of ours.</li>
+        <li>Eight of our pictures end on the name of the preset you just chose, and any preset can have one of its own.</li>
+        <li>The previews play the same frames the saber will, dot for dot.</li>
+        <li>After the first flash, changing a picture needs only the card. The first one that shows a preset's name, or belongs to a single preset, needs one more flash.</li>
+      </ul>
+      <a class="more" href="docs/display.html">Display in the docs</a>
+    </div>
+    <figure class="frame"><img loading="lazy" src="assets/feature/display.jpg" width="1480" height="980" alt="Install › Display: how the screen sits at the top, what the saber shows at each moment on the left, and each preset's own name on its picture"></figure>
+  </div>
+
+  <div class="wrap feature flip" id="card">
+    <div>
+      <h3>5 Card</h3>
       <p>Sound fonts live on the saber's SD card. Put the card in a card reader and Hiltwright gets it ready in one go.</p>
       <ul class="points">
         <li>We recommend a card reader: it's about 30 times faster than the saber's own USB, which runs at USB 1.1 speed. Hiltwright finds the card as soon as it's in.</li>
-        <li>"Prepare the card" copies the chosen fonts it lacks, puts the voice pack on, and removes the old presets file so the new list takes effect.</li>
+        <li>"Prepare the card" copies the chosen fonts it lacks and the display's pictures, puts the voice pack on, and removes the old presets file so the new list takes effect.</li>
         <li>Every font on the card is checked for the usual faults, such as a missing hum.</li>
         <li>"Back up and remove" takes old fonts off the card. Each one is copied to your font library and checked first.</li>
         <li>No card reader? "Borrow the saber's card" has the saber lend its card over USB, more slowly.</li>
       </ul>
       <a class="more" href="docs/card.html">Card in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-22.png" width="1480" height="980" alt="Install › Card: what the card needs before the flash, and the fonts on the card with their verdicts"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-23.png" width="1480" height="980" alt="Install › Card: what the card needs before the flash, and the fonts on the card with their verdicts"></figure>
   </div>
 
-  <div class="wrap feature flip" id="build-install">
+  <div class="wrap feature" id="build-install">
     <div>
-      <h3>5 Build &amp; Flash</h3>
+      <h3>6 Build &amp; Flash</h3>
       <p>Build &amp; Flash turns the wiring, presets and styles into firmware, and flashes the firmware over USB.</p>
       <ul class="points">
         <li>The compiler is a one-time download of about 360 MB. After that, a build takes about a minute.</li>
@@ -105,10 +121,10 @@ nav: features
       </ul>
       <a class="more" href="docs/build-and-install.html">Build &amp; Flash in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-27.png" width="1480" height="980" alt="Build and Flash with the Backups tab open, where every firmware backup is kept, and the build steps beside it"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-28.png" width="1480" height="980" alt="Build and Flash with the Backups tab open, where every firmware backup is kept, and the build steps beside it"></figure>
   </div>
 
-  <div class="wrap feature" id="live">
+  <div class="wrap feature flip" id="live">
     <div>
       <h3>Live</h3>
       <p>Live is for a saber that is already flashed and plugged in. Changes are written to the saber at once, with nothing built, and Live works with any ProffieOS firmware.</p>
@@ -119,13 +135,13 @@ nav: features
       </ul>
       <a class="more" href="docs/live-presets.html">Live in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-28.png" width="1480" height="980" alt="Live › Presets: the saber's own preset list, changed on the saber as you edit"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-29.png" width="1480" height="980" alt="Live › Presets: the saber's own preset list, changed on the saber as you edit"></figure>
   </div>
 </section>
 
 <section class="band scene deep s-naboo" id="workshop">
   <div class="wrap">
-    <h2>Styles and fonts, for any saber.</h2>
+    <h2>Styles, fonts and display pictures, for any saber.</h2>
   </div>
   <div class="pic" aria-hidden="true"></div>
 
@@ -141,7 +157,7 @@ nav: features
       </ul>
       <a class="more" href="docs/styles.html">Styles in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-33.png" width="1480" height="980" alt="The Styles page: a searchable grid of blade styles, each with a preview"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-34.png" width="1480" height="980" alt="The Styles page: a searchable grid of blade styles, each with a preview"></figure>
   </div>
 
   <div class="wrap feature flip" id="style-editor">
@@ -158,7 +174,7 @@ nav: features
       </ul>
       <a class="more" href="docs/style-editor.html">The editor in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-38.png" width="1480" height="980" alt="The Style editor in Simple mode: stacked blocks for the blade, effects, ignition and retraction"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-39.png" width="1480" height="980" alt="The Style editor in Simple mode: stacked blocks for the blade, effects, ignition and retraction"></figure>
   </div>
 
   <div class="wrap feature" id="demo-room">
@@ -174,7 +190,7 @@ nav: features
       </ul>
       <a class="more" href="docs/demo-room.html">The demo room in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-45.png" width="1480" height="980" alt="The demo room: a lit saber on a 3D hilt, with style, color and effect controls"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-48.png" width="1480" height="980" alt="The demo room: a lit saber on a 3D hilt, with style, color and effect controls"></figure>
   </div>
 
   <div class="wrap feature flip" id="font-library">
@@ -188,7 +204,37 @@ nav: features
       </ul>
       <a class="more" href="docs/font-library.html">The font library in the docs</a>
     </div>
-    <figure class="frame"><img loading="lazy" src="assets/shots/clean-43.png" width="1480" height="980" alt="The Font library with one font open: its sounds, its maker and a button to copy it to a card"></figure>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-44.png" width="1480" height="980" alt="The Font library with one font open: its sounds, its maker and a button to copy it to a card"></figure>
+  </div>
+
+  <div class="wrap feature" id="visualizers">
+    <div>
+      <h3>Visualizers</h3>
+      <p>A visualizer is a moving picture for the small display in a hilt. Hiltwright comes with 37 of them, and you don't need a saber with a screen to play around with them.</p>
+      <ul class="points">
+        <li>Watch them all move, or narrow the list to the ones made for a clash, a preset change or any other moment.</li>
+        <li>We built every one of ours from the same elements the editor has, so you can open a copy and change whatever you like.</li>
+        <li>Share one as a Hiltwright file with every layer in it, or export its frames as a stacked BMP or a PBM.</li>
+        <li>Import a stacked BMP or PBM too, like the font.bmp many sound fonts come with.</li>
+      </ul>
+      <a class="more" href="docs/visualizers.html">Visualizers in the docs</a>
+    </div>
+    <figure class="frame"><img loading="lazy" src="assets/shots/clean-45.png" width="1480" height="980" alt="The Visualizers page: a grid of small white-on-black pictures, such as a waveform, gears, twin suns and a preset's name"></figure>
+  </div>
+
+  <div class="wrap feature flip" id="visualizer-editor">
+    <div>
+      <h3>Visualizer editor</h3>
+      <p>Build your own picture out of 22 elements: waveforms, starfields, lightning, a radar, a turning kyber crystal, your own words and a ton more.</p>
+      <ul class="points">
+        <li>Drag an element to place it, pull its corners to size it, and turn it by the round handle above it. Group a few and they always move together.</li>
+        <li>Each layer has a bar that says when it shows, so the name can arrive after the stars do.</li>
+        <li>Write in plain letters, Aurebesh, or one of six other alphabets, Tengwar and Yautja among them. Type in ordinary letters and we'll do the swapping.</li>
+        <li>The editor's screen has the same 128 × 32 dots as the real one, so what you see is what you get.</li>
+      </ul>
+      <a class="more" href="docs/visualizers.html#the-visualizer-editor">The visualizer editor in the docs</a>
+    </div>
+    <figure class="frame"><img loading="lazy" src="assets/feature/vizeditor.jpg" width="1480" height="980" alt="The Visualizer editor: elements to pick from on the left, the screen with a radar, strange signs and level bars in the middle, and the picked element's settings on the right"></figure>
   </div>
 </section>
 
@@ -218,7 +264,7 @@ nav: features
       <div class="card"><h3>Wiring is confirmed</h3><p>Nothing is installed until you have checked the pins and turned the confirm switch on. Any wiring change turns it off again.</p></div>
       <div class="card"><h3>Presets have a history</h3><p>A copy of the saber's own presets is kept before staged ones replace them. Each restore lists what it will change first.</p></div>
       <div class="card"><h3>Fonts are checked</h3><p>Before a build, Hiltwright warns if a preset names a font that is not on the card. Your original font files are never changed.</p></div>
-      <div class="card"><h3>Risky commands ask first</h3><p>In Diagnostics, a command that restarts the saber or changes its files asks before it is sent.</p></div>
+      <div class="card"><h3>Risky commands ask first</h3><p>On Live › Controls, a command that restarts the saber or changes its files asks before it is sent.</p></div>
       <div class="card"><h3>Diagnostics stay with you</h3><p>"Save diagnostics" writes one file on your computer and sends nothing. You choose whether to attach it to a report.</p></div>
     </div>
   </div>
@@ -231,6 +277,8 @@ nav: features
       <li>Linux. Hiltwright runs on Windows and macOS.</li>
       <li>Automatic updates on a Mac. From 0.4.1, the Mac app tells you when a newer version is out and opens the download page, and you put the new version in place yourself.</li>
       <li>Code signing. Windows warns about the installer, and Smart App Control must be off. macOS asks before it opens the app the first time.</li>
+      <li>Color displays. Hiltwright sets up the small 128 × 32 OLED for now, and color displays on four SPI wires are next.</li>
+      <li>Display pictures that follow the sound or a swing. ProffieOS plays them as finished pictures, so they move the same way every time.</li>
       <li>Card formatting. Hiltwright warns about a card in the wrong format, but does not format it.</li>
       <li>Blade ID and the Xenopixel import are hidden for now.</li>
     </ul>

@@ -6,8 +6,9 @@
 //
 // Writes site/assets/shots/tour-NN.png (each tour step, with its card), clean-NN.png (the same page with the tour
 // hidden, for the steps listed in CLEAN), wiring-guess.png and wiring-marks.png (the soldered pads, after Wiring's last
-// step), site/assets/themes/<theme>.jpg and site/data/themes.json (the Styles page in
-// every theme, and the themes' names) and site/data/tour.json (chapters, titles and text, from tourSteps.ts).
+// step), display-set.png and viz-editor-set.png (a display that is set up, and one of our visualizers in the editor),
+// site/assets/themes/<theme>.jpg and site/data/themes.json (the Styles page in every theme, and the themes' names) and
+// site/data/tour.json (chapters, titles and text, from tourSteps.ts).
 //
 // It runs the app in development mode with the main process's development aids, as apps/desktop/scripts/shots.mjs
 // does. It never reaches a board or a real card: HILTWRIGHT_NO_BOARD is always set (the script stops if it cannot
@@ -27,17 +28,21 @@ const outDir = join(site, 'assets/shots');
 const W = 1480, H = 980;
 
 // Steps (counted from 1) that are also photographed without the tour over them.
-const CLEAN = [7, 11, 14, 16, 20, 22, 23, 27, 28, 29, 33, 35, 38, 40, 43, 44, 45, 46, 48, 49];
+const CLEAN = [7, 11, 14, 16, 20, 23, 24, 28, 29, 30, 34, 36, 39, 41, 44, 45, 47, 48, 49, 51, 52];
 // The step photographed once in every theme, for the home page's hero: the Styles page, a grid of lit blades on the
 // theme's own painting and cards. (The Demo room's dark 3D scene covered most of the page, so the themes looked alike.)
-const THEME_STEP = 33;
+const THEME_STEP = 34;
 // The theme the assistant's picture is taken in.
 const ASSISTANT_THEME = 'original';
 // Steps photographed for the promo pages' feature rows, and the theme each is taken in.
-const FEATURE = { 7: 'kashyyyk', 11: 'hull', 14: 'hoth', 16: 'coruscant', 22: 'ronin', 23: 'naboo', 27: 'original', 28: 'hull', 33: 'ninth', 35: 'hoth', 38: 'station', 40: 'crait', 43: 'naboo', 45: 'crait' };
+const FEATURE = { 7: 'kashyyyk', 11: 'hull', 14: 'hoth', 16: 'coruscant', 23: 'ronin', 24: 'naboo', 28: 'original', 29: 'hull', 34: 'ninth', 36: 'hoth', 39: 'station', 41: 'crait', 44: 'naboo', 45: 'coruscant', 48: 'crait' };
 
 // Wiring's last step. The soldered pads are photographed after it, on the tour's example saber.
 const PADS_STEP = 13;
+// Display's step and the Visualizer editor's. The tour's example saber has no screen and the tour saves nothing, so a
+// display that is set up, and a visualizer with more to it, are photographed in a run of their own, in these themes.
+const DISPLAY_STEP = 21, DISPLAY_THEME = 'kashyyyk';
+const VIZ_EDITOR_STEP = 46, VIZ_EDITOR_THEME = 'ronin';
 // --steps 10-13: only what is taken on these steps. The rest of the site's pictures stay as they are.
 const range = process.argv.includes('--steps') ? /^(\d+)(?:-(\d+))?$/.exec(process.argv[process.argv.indexOf('--steps') + 1] ?? '') : null;
 if (process.argv.includes('--steps') && !range) { console.error('Usage: --steps <first>[-<last>]'); process.exit(2); }
@@ -102,8 +107,8 @@ const HIDE = "(() => { if (!document.getElementById('site-hide')) { const s = do
 // path is on the page, it is shown as a neutral one. Every step waits, then cleans, then is photographed.
 const NEUTRAL = 'D:\\Sabers';
 // The made-up card is a plain folder, so the app marks it as a developer's stand-in and cannot read its size or
-// format. In the pictures it reads as the example card it stands for.
-const EXAMPLE_CARD = [[' (dev override)', ''], ['— free of —', '14.2 GB free of 29.7 GB'], ['format not reported', 'FAT32']];
+// format. In the pictures it reads as the example card it stands for. So does the pretend port of the display's run.
+const EXAMPLE_CARD = [[' (dev override)', ''], ['— free of —', '14.2 GB free of 29.7 GB'], ['format not reported', 'FAT32'], ['FAKE', 'Example']];
 // A copy run from source has the version in package.json, which only a release build sets. The pictures show the newest
 // full release's, as the rest of the site does.
 const newest = latestFull(tagsIn(root));
@@ -131,7 +136,7 @@ for (const [n, theme] of Object.entries(FEATURE)) {
   if (taken(Number(n))) shots.push({ file: join(featureDir, `${pad(Number(n))}.jpg`), js: step(`${HIDE} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(theme)}); window.hiltwrightTour(${Number(n) - 1})`, 900) });
 }
 mkdirSync(featureDir, { recursive: true });
-writeFileSync(join(site, 'data/feature.json'), JSON.stringify(Object.fromEntries([...Object.entries(FEATURE).map(([n, id]) => [pad(Number(n)), id]), ['assistant', ASSISTANT_THEME]].map(([n, id]) => [n, { id, name: THEMES.find((t) => t.id === id).name }])), null, 2) + '\n');
+writeFileSync(join(site, 'data/feature.json'), JSON.stringify(Object.fromEntries([...Object.entries(FEATURE).map(([n, id]) => [pad(Number(n)), id]), ['display', DISPLAY_THEME], ['vizeditor', VIZ_EDITOR_THEME], ['assistant', ASSISTANT_THEME]].map(([n, id]) => [n, { id, name: THEMES.find((t) => t.id === id).name }])), null, 2) + '\n');
 // What the snippets below need: something to press, by its words, and a wait until something is on the page.
 const HELP = `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const find = (sel, words) => [...document.querySelectorAll(sel)].find((e) => !words || e.textContent.trim().toLowerCase().includes(words));
@@ -144,6 +149,24 @@ const SOLDER = ['bladePin', 'bladePowerPin2', 'bladePowerPin3', 'bladePowerPin6'
 if (taken(PADS_STEP)) shots.push(
   { file: join(outDir, 'wiring-guess.png'), js: step(`${HIDE} ${HELP} document.documentElement.classList.add('site-clean'); window.hiltwrightTheme(${JSON.stringify(DEFAULT_THEME)}); await window.hiltwrightTour(${PADS_STEP - 1}); await press('button', 'soldered pads'); for (const p of ${JSON.stringify(SOLDER)}) { (await until('[role=dialog] [data-pad="' + p + '"]')).dispatchEvent(new MouseEvent('click', { bubbles: true })); await sleep(120); } document.activeElement?.blur()`, 700) },
   { file: join(outDir, 'wiring-marks.png'), js: step(`${HELP} await press('[role=dialog] button', 'keep my wiring'); document.activeElement?.blur()`, 700) },
+);
+// The display, set up, in a run of its own on a made-up saber: with the set of pictures a new display starts with and one
+// of ours that shows the preset's name. Then one of our fuller visualizers in the editor, with an element picked. Each
+// is taken twice: a PNG for its help page, and a JPEG in its own theme for its feature row.
+const screens = [];
+const inTheme = (theme) => `window.hiltwrightTheme(${JSON.stringify(theme)})`;
+// Shuffled name is readable from 1.6 to 2.6 seconds in, then dark until it plays again. This waits for it to start over,
+// then until the name will be up when the picture is taken (the app takes it about half a second after the script ends).
+const NAME_UP = `const dots = document.querySelector('.moment.one canvas'); const lit = () => { const d = dots.getContext('2d').getImageData(0, 0, dots.width, dots.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] > 180) return true; return false; };
+  const turns = async (on) => { for (let i = 0; i < 150; i++) { if (lit() === on) return; await sleep(40); } throw new Error('the preset names never played'); };
+  await turns(false); await turns(true); await sleep(1350)`;
+if (taken(DISPLAY_STEP)) screens.push(
+  { file: join(outDir, 'display-set.png'), js: step(`${HELP} ${inTheme(DEFAULT_THEME)}; window.hiltwrightGoto('fake:display'); await press('button', 'add this display'); await press('button.moment', 'preset change'); await press('[data-tour=display-pick] .vizcard', 'shuffled name'); document.activeElement?.blur(); await sleep(600); ${NAME_UP}`, 50) },
+  { file: join(featureDir, 'display.jpg'), js: step(`${HELP} ${inTheme(DISPLAY_THEME)}; await sleep(600); ${NAME_UP}`, 50) },
+);
+if (taken(VIZ_EDITOR_STEP)) screens.push(
+  { file: join(outDir, 'viz-editor-set.png'), js: step(`${HELP} ${inTheme(DEFAULT_THEME)}; window.hiltwrightGoto('fake:visualizers'); await press('[data-tour=viz-grid] .vizcard', 'long watch'); await press('[data-tour=viz-detail] button', 'edit a copy'); await press('.vname'); if (!document.querySelector('input[aria-label="Name"]').value.includes('Long watch')) throw new Error('the editor has another visualizer open'); document.activeElement?.blur()`, 1200) },
+  { file: join(featureDir, 'vizeditor.jpg'), js: step(inTheme(VIZ_EDITOR_THEME), 1200) },
 );
 // The assistant, last, since the style it makes is saved: site/assets/feature/assistant.jpg. The words are from a real
 // chat with ChatGPT, played again by the tests' stand-in for OpenAI on this computer, so there is no account and nothing
@@ -177,23 +200,49 @@ if (process.argv.includes('--assistant')) shots.length = 0;
 if (!range) shots.push(...assistant);
 shots.push({ file: join(base, 'reset.png'), js: `window.hiltwrightTheme(${JSON.stringify(DEFAULT_THEME)})` });
 writeFileSync(join(site, 'data/themes.json'), JSON.stringify(THEMES.map((t) => ({ id: t.id, name: t.name, about: t.about, accent: t.swatch[2] })), null, 2) + '\n');
-env.HILTWRIGHT_SHOTS = JSON.stringify(shots);
 mkdirSync(outDir, { recursive: true });
 mkdirSync(themeDir, { recursive: true });
 
-const child = spawn(process.execPath, [join(root, 'node_modules/electron-vite/bin/electron-vite.js'), 'dev'], { cwd: desktop, env });
-let log = ''; let finished = false;
-const finish = (ok) => {
-  if (finished) return; finished = true;
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else child.kill('SIGKILL');
-  rmSync(base, { recursive: true, force: true });
-  const count = (log.match(/\[main\] screenshot /g) ?? []).length;
-  console.log(ok ? `${count} screenshots in ${outDir}` : `FAILED after ${count} screenshots\n${log.split('\n').slice(-15).join('\n')}`);
-  for (const l of log.split('\n')) if (/screenshot script failed|\[tour\] (refused|not )/.test(l)) console.log('  ' + l.trim());
-  void openai.stop();
-  setTimeout(() => process.exit(ok ? 0 : 1), 1200);
-};
-const onData = (d) => { log += d; if (log.includes('[main] screenshots done')) finish(true); };
-child.stdout.on('data', onData); child.stderr.on('data', onData);
-child.on('exit', () => finish(log.includes('[main] screenshots done')));
-setTimeout(() => finish(false), 600000);
+// The saber the display is set up on: the tour's example again, in a data folder of its own. The tour's run does not see
+// it, so the Armory's pictures list the tour's example alone.
+const screenData = join(base, 'screenData');
+mkdirSync(screenData, { recursive: true });
+const AT = '2026-11-01T18:00:00.000Z';
+const presets = [['Jedi', 'SmthJedi', 'hw_aurora'], ['Grey', 'SmthGrey', 'hw_hum'], ['Fuzz', 'SmthFuzz', 'hw_unstable'], ['Rogue', 'RgueCmdr', 'hw_lava'], ['Teensy', 'TeensySF', 'hw_pulse'], ['Crystal', 'TthCrstl', 'hw_film']]
+  .map(([name, font, look]) => ({ name, font: `${font};common`, track: '', look }));
+writeFileSync(join(screenData, 'library.json'), JSON.stringify({ version: 1, sabers: [{
+  id: 'site-example', name: 'Example saber', firstSeen: AT, lastSeen: AT,
+  identity: { usbSerial: 'EXAMPLE', configName: 'config/hiltwright_example_saber.h', version: 'v8.10 hiltwright', prop: 'fett263', buttons: 2, installed: 'Nov 1 2026 18:00:00', pixelBlades: [132], bladeConfig: 0 },
+  presets: presets.map(({ look: _look, ...p }, i) => ({ ...p, styles: [`builtin ${i} 1`], variation: 0 })),
+  fonts: ['common', 'SmthJedi', 'SmthGrey', 'SmthFuzz', 'RgueCmdr', 'TeensySF', 'TthCrstl'], tracks: [],
+  model: {
+    name: 'hiltwright_example_saber', board: 'V2', boardFrom: 'firmware', buttons: 2, prop: 'fett263', looks: [], generator: 'hiltwright site',
+    blades: [{ id: 'b1', role: 'main', type: 'pixel', pixels: 132, order: 'GRB', extra: [], leds: [], parallel: 1, wiring: { kind: 'own', dataPin: 'bladePin', powerPins: ['bladePowerPin2', 'bladePowerPin3'] } }],
+    presets: presets.map(({ look, ...p }) => ({ ...p, looks: [look] })),
+  },
+}] }));
+
+// Starts the app, takes one list of pictures, and closes the app again.
+const take = (list, more = {}) => new Promise((done) => {
+  const child = spawn(process.execPath, [join(root, 'node_modules/electron-vite/bin/electron-vite.js'), 'dev'], { cwd: desktop, env: { ...env, ...more, HILTWRIGHT_SHOTS: JSON.stringify(list) } });
+  let log = '', over = false;
+  const finish = (ended) => {
+    if (over) return; over = true;
+    clearTimeout(limit);
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else child.kill('SIGKILL');
+    const count = (log.match(/\[main\] screenshot /g) ?? []).length, lines = log.split('\n');
+    console.log(ended ? `${count} screenshots in ${outDir}` : `FAILED after ${count} screenshots\n${lines.slice(-15).join('\n')}`);
+    for (const l of lines) if (/screenshot script failed|\[tour\] (refused|not )/.test(l)) console.log('  ' + l.trim());
+    // A picture whose steps failed shows the wrong page, so the whole run counts as failed.
+    setTimeout(() => done(ended && !log.includes('screenshot script failed')), 1200);
+  };
+  const limit = setTimeout(() => finish(false), 600000);
+  const onData = (d) => { log += d; if (log.includes('[main] screenshots done')) finish(true); };
+  child.stdout.on('data', onData); child.stderr.on('data', onData);
+  child.on('exit', () => finish(log.includes('[main] screenshots done')));
+});
+let good = await take(shots);
+if (screens.length && !process.argv.includes('--assistant')) good = (await take(screens, { HILTWRIGHT_USER_DATA: screenData })) && good;
+rmSync(base, { recursive: true, force: true });
+void openai.stop();
+setTimeout(() => process.exit(good ? 0 : 1), 200);

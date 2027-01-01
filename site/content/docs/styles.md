@@ -6,7 +6,7 @@ order: 1
 ---
 A style is what a blade does: its color, its flicker, how it ignites and retracts, and how it reacts to clashes and swings. The Styles page is where you browse styles, try them out and put them on your saber's presets, and the page sits in the Workshop beside the [Style editor](style-editor.html), the [Font library](font-library.html) and the [Demo room](demo-room.html).
 
-![The Styles page: a grid of style cards, each with a small blade preview](shots/clean-33.png)
+![The Styles page: a grid of style cards, each with a small blade preview](shots/clean-34.png)
 
 ## What is on the page
 

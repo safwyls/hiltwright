@@ -40,7 +40,7 @@ If the build fails, the problem is listed in red. Press **Save diagnostics** to 
 
 If you change the setup after a build, the step says "out of date" with "The setup changed after this build. Build again to install it." Build again (changing the setup back makes the build current again).
 
-![The Build step with the flash meter](shots/tour-25.png)
+![The Build step with the flash meter](shots/tour-26.png)
 
 ## Before you install
 
@@ -71,7 +71,7 @@ One bar shows all four stages, and the whole flash takes about two minutes. **Le
 
 > **Warning:** If the saber cannot restart into bootloader mode, hold BOOT, tap RESET, release BOOT, then press Flash again.
 
-![The Flash step and its backup note](shots/tour-26.png)
+![The Flash step and its backup note](shots/tour-27.png)
 
 ## The driver prompt
 
@@ -93,7 +93,7 @@ Press **Put back**, then **Yes, put it back**. **Put back** writes that backup o
 
 Presets and fonts on the SD card aren't touched.
 
-![The Backups tab with Put back](shots/clean-27.png)
+![The Backups tab with Put back](shots/clean-28.png)
 
 ## The Config tab
 

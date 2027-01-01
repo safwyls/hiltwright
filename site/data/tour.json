@@ -27,7 +27,7 @@
           "n": 3,
           "title": "From plan to installed saber",
           "text": [
-            "Install's numbered steps take a saber from a plan to an installed board: 1 Wiring, 2 Fonts, 3 Presets, 4 Card, 5 Build & Flash.",
+            "Install's numbered steps take a saber from a plan to an installed board: 1 Wiring, 2 Fonts, 3 Presets, 4 Display, 5 Card, 6 Build & Flash.",
             "Live, below them, changes a saber that is plugged in now. The Armory, on top, is where you pick a saber."
           ],
           "shot": "tour-03.png"
@@ -132,7 +132,8 @@
           "title": "Check it, then confirm",
           "text": [
             "Check every data pin and power pin against what the installer wrote down, then turn this on.",
-            "Nothing is installed until you do: a wrong power pin can damage hardware. Any change to the wiring turns it off again."
+            "Nothing is installed until you do: a wrong power pin can damage hardware. Any change to the wiring turns it off again.",
+            "The Next card in the corner goes on to Fonts, and every Install page has one."
           ],
           "shot": "tour-13.png"
         }
@@ -216,78 +217,94 @@
       ]
     },
     {
-      "id": "card",
-      "name": "4 Card",
-      "page": "card",
+      "id": "display",
+      "name": "4 Display",
+      "page": "display",
       "steps": [
         {
           "n": 21,
+          "title": "A saber with a screen",
+          "text": [
+            "Some hilts have a small screen. Say which kind and how it sits, then pick what it shows when the saber is waiting, lit or in a clash.",
+            "The example saber has none, and neither do most sabers: skip this step then."
+          ],
+          "shot": "tour-21.png"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "name": "5 Card",
+      "page": "card",
+      "steps": [
+        {
+          "n": 22,
           "title": "The card, in one trip",
           "text": [
             "Take the SD card out of the saber and put it in a card reader: it is found by itself. \"Prepare the card\" copies the fonts it lacks, puts on the voice pack and readies it for your preset list.",
             "Borrowing the card over the saber's USB works too, but is about 30 times slower."
           ],
-          "shot": "tour-21.png"
+          "shot": "tour-22.png"
         },
         {
-          "n": 22,
+          "n": 23,
           "title": "Everything else on the card",
           "text": [
             "The same page is under Live, for a quick fix on a saber that is already flashed. Here it works on the saber picked in the Armory."
           ],
-          "shot": "tour-22.png"
+          "shot": "tour-23.png"
         }
       ]
     },
     {
       "id": "build",
-      "name": "5 Build & Flash",
+      "name": "6 Build & Flash",
       "page": "build",
       "steps": [
         {
-          "n": 23,
+          "n": 24,
           "title": "Four steps to the saber",
           "text": [
             "This turns the saber's wiring, presets and styles into firmware, and flashes it onto the saber. The Card line says whether its card is ready.",
             "Each step turns green when it is done. The bright one is next."
           ],
-          "shot": "tour-23.png"
+          "shot": "tour-24.png"
         },
         {
-          "n": 24,
+          "n": 25,
           "title": "The compiler",
           "text": [
             "The first build needs the compiler: a one-time download of about 360 MB, into Hiltwright's own folder.",
             "After that, a build takes about a minute, and nothing more is downloaded."
           ],
-          "shot": "tour-24.png"
+          "shot": "tour-25.png"
         },
         {
-          "n": 25,
+          "n": 26,
           "title": "Build",
           "text": [
             "Build makes the firmware. Queued styles are built in here.",
             "Hiltwright writes the settings file for you; you never have to read C++. The Config tab shows it, if you are curious."
           ],
-          "shot": "tour-25.png"
+          "shot": "tour-26.png"
         },
         {
-          "n": 26,
+          "n": 27,
           "title": "Flash, with a backup first",
           "text": [
             "Flash reads the saber's whole firmware into a backup file first. Then it writes the new firmware, and waits for the saber to start again.",
             "Leave the saber plugged in until it says Installed. Windows asks once for a driver the first time."
           ],
-          "shot": "tour-26.png"
+          "shot": "tour-27.png"
         },
         {
-          "n": 27,
+          "n": 28,
           "title": "Putting the old firmware back",
           "text": [
             "Every backup is kept here. \"Put back\" writes one onto the saber exactly as it was, to undo an install.",
             "Presets and fonts on the SD card are not touched."
           ],
-          "shot": "tour-27.png"
+          "shot": "tour-28.png"
         }
       ]
     },
@@ -297,13 +314,13 @@
       "page": "live-presets",
       "steps": [
         {
-          "n": 28,
+          "n": 29,
           "title": "Change a saber as it runs",
           "text": [
             "Live is for a saber that is already installed and plugged in. The saber’s presets change on it at once, with nothing built or flashed.",
             "\"Live on the saber\" means a change is written to it now, and shows as saved when the saber reads it back. Live works with any ProffieOS firmware."
           ],
-          "shot": "tour-28.png"
+          "shot": "tour-29.png"
         }
       ]
     },
@@ -313,22 +330,22 @@
       "page": "diag",
       "steps": [
         {
-          "n": 29,
+          "n": 30,
           "title": "Talk to the saber",
           "text": [
             "With a saber plugged in, this page changes its volume and brightness, plays effects, and sends ProffieOS commands.",
             "A command that restarts the saber or changes its files asks first."
           ],
-          "shot": "tour-29.png"
+          "shot": "tour-30.png"
         },
         {
-          "n": 30,
+          "n": 31,
           "title": "Reporting a problem",
           "text": [
             "Something went wrong? Press \"Save diagnostics\". That writes one file on this computer about what happened, and sends nothing.",
             "Attach that file when you report the problem. The same button shows up when a build or install fails."
           ],
-          "shot": "tour-30.png"
+          "shot": "tour-31.png"
         }
       ]
     },
@@ -338,22 +355,22 @@
       "page": "live-card",
       "steps": [
         {
-          "n": 31,
+          "n": 32,
           "title": "A small fix on the card",
           "text": [
             "\"Borrow the saber's card\" has the saber lend its card over the USB cable, for a small fix such as one font. Borrowing is slow: a card reader is about 30 times faster.",
             "The card shown is the one this computer can see, borrowed or in a reader."
           ],
-          "shot": "tour-31.png"
+          "shot": "tour-32.png"
         },
         {
-          "n": 32,
+          "n": 33,
           "title": "Fonts on the card",
           "text": [
             "Every font folder on the card, checked for the usual faults, such as a missing hum or mixed sound files.",
             "\"Ready\" means the saber should play it. Pick a font to see its sounds."
           ],
-          "shot": "tour-32.png"
+          "shot": "tour-33.png"
         }
       ]
     },
@@ -363,48 +380,48 @@
       "page": "looks",
       "steps": [
         {
-          "n": 33,
+          "n": 34,
           "title": "Styles",
           "text": [
             "A style is what a blade does: its colour, flicker, ignition, and how it reacts to clashes and swings.",
             "Hiltwright's own styles are here, with any you build or paste."
           ],
-          "shot": "tour-33.png"
+          "shot": "tour-34.png"
         },
         {
-          "n": 34,
+          "n": 35,
           "title": "On the saber, queued, or needs a build",
           "text": [
             "\"On the saber\": in its firmware now. \"Queued\": chosen for a preset, and goes on with the next build.",
             "\"Needs a build\": not in the saber's firmware yet, so a build is needed before the saber can use it."
           ],
-          "shot": "tour-34.png"
+          "shot": "tour-35.png"
         },
         {
-          "n": 35,
+          "n": 36,
           "title": "Try it first",
           "text": [
             "The preview runs the same maths as the saber. Try other colours here; nothing is sent.",
             "The colours you try go with the style when you put it on a preset."
           ],
-          "shot": "tour-35.png"
+          "shot": "tour-36.png"
         },
         {
-          "n": 36,
+          "n": 37,
           "title": "Put it on a preset",
           "text": [
             "Choose a preset and a blade, then put the style in.",
             "If the saber's firmware has it, it switches at once. If not, it is queued for the next build."
           ],
-          "shot": "tour-36.png"
+          "shot": "tour-37.png"
         },
         {
-          "n": 37,
+          "n": 38,
           "title": "Make your own",
           "text": [
             "\"Build a style\" opens the Style editor. \"Paste style code\", beside it, takes a style from the Fett263 style library or anywhere else, with its credit."
           ],
-          "shot": "tour-37.png"
+          "shot": "tour-38.png"
         }
       ]
     },
@@ -414,40 +431,40 @@
       "page": "editor",
       "steps": [
         {
-          "n": 38,
+          "n": 39,
           "title": "Simple or Full",
           "text": [
             "Simple builds a style from a few plain blocks. Full shows every ProffieOS layer, nested however you like.",
             "You can open a Simple style in Full at any time."
           ],
-          "shot": "tour-38.png"
+          "shot": "tour-39.png"
         },
         {
-          "n": 39,
+          "n": 40,
           "title": "Simple: blocks",
           "text": [
             "A blade underneath, effects stacked on top (the top one paints over the rest), then the ignition and retraction.",
             "Each block has its own colours and sliders."
           ],
-          "shot": "tour-39.png"
+          "shot": "tour-40.png"
         },
         {
-          "n": 40,
+          "n": 41,
           "title": "Full: every layer",
           "text": [
             "Pick a layer on the left, then say what it shows, where on the blade and when.",
             "When the preview can show part of a style only roughly, a note says it is approximate. That part may differ a little on the saber."
           ],
-          "shot": "tour-40.png"
+          "shot": "tour-41.png"
         },
         {
-          "n": 41,
+          "n": 42,
           "title": "Watch it, then save it",
           "text": [
             "The blade here shows the style as you change it.",
             "\"Save as a style\" adds it to your Styles, ready for any preset. Saving is off during the tour."
           ],
-          "shot": "tour-41.png"
+          "shot": "tour-42.png"
         }
       ]
     },
@@ -457,22 +474,54 @@
       "page": "library",
       "steps": [
         {
-          "n": 42,
+          "n": 43,
           "title": "Your font library",
           "text": [
             "Your sound fonts, kept in one place on this computer. Add a font package as you downloaded it (.zip), or a font folder.",
             "They are copied in; your originals are left alone. These are your own fonts, not the example saber's."
           ],
-          "shot": "tour-42.png"
+          "shot": "tour-43.png"
         },
         {
-          "n": 43,
+          "n": 44,
           "title": "One font up close",
           "text": [
             "Pick a font to play its sounds, note who made it, and copy it to a card.",
             "\"Demo room\" lets you hear it on a blade."
           ],
-          "shot": "tour-43.png"
+          "shot": "tour-44.png"
+        }
+      ]
+    },
+    {
+      "id": "visualizers",
+      "name": "Visualizers",
+      "page": "visualizers",
+      "steps": [
+        {
+          "n": 45,
+          "title": "Pictures for the screen",
+          "text": [
+            "Visualizers are the moving pictures a saber's small screen can show. Hiltwright's own are here, with any you build.",
+            "Each one plays here dot for dot, as the screen shows it."
+          ],
+          "shot": "tour-45.png"
+        }
+      ]
+    },
+    {
+      "id": "viz-editor",
+      "name": "Visualizer editor",
+      "page": "viz-editor",
+      "steps": [
+        {
+          "n": 46,
+          "title": "Build your own picture",
+          "text": [
+            "Pick elements on the left, such as a waveform, a starfield or your own words, and drag them where they belong.",
+            "The settings are on the right, and the bars underneath say when each element shows."
+          ],
+          "shot": "tour-46.png"
         }
       ]
     },
@@ -482,13 +531,13 @@
       "page": "contributors",
       "steps": [
         {
-          "n": 44,
+          "n": 47,
           "title": "Who made what",
           "text": [
             "Everyone whose work you use: font makers, style authors and hilt makers, each with a logo and a link.",
             "Names come from the fonts, styles and hilts themselves. Spell a name the same way and its work is counted together."
           ],
-          "shot": "tour-44.png"
+          "shot": "tour-47.png"
         }
       ]
     },
@@ -498,30 +547,30 @@
       "page": "demo",
       "steps": [
         {
-          "n": 45,
+          "n": 48,
           "title": "Try before you install",
           "text": [
             "Try any style with any font on a saber in a dark room, before it goes near a real one.",
             "Choose the style on the Blade tab and a font on the Sound tab."
           ],
-          "shot": "tour-45.png"
+          "shot": "tour-48.png"
         },
         {
-          "n": 46,
+          "n": 49,
           "title": "Swing it",
           "text": [
             "Ignite with Space or a double-click. Drag to swing, and scroll to twist the hilt.",
             "Clash, blast, lockup and the rest are here, each with its key. Press ? to see every control."
           ],
-          "shot": "tour-46.png"
+          "shot": "tour-49.png"
         },
         {
-          "n": 47,
+          "n": 50,
           "title": "The scene",
           "text": [
             "Set the light, the blade's length and thickness, and the hilt model."
           ],
-          "shot": "tour-47.png"
+          "shot": "tour-50.png"
         }
       ]
     },
@@ -531,12 +580,12 @@
       "page": "settings",
       "steps": [
         {
-          "n": 48,
+          "n": 51,
           "title": "Your settings",
           "text": [
             "Your own preferences for Hiltwright, not about any one saber. Start with the theme: it sets the colours and textures of every page."
           ],
-          "shot": "tour-48.png"
+          "shot": "tour-51.png"
         }
       ]
     },
@@ -546,21 +595,21 @@
       "page": "about",
       "steps": [
         {
-          "n": 49,
+          "n": 52,
           "title": "About",
           "text": [
             "The version you are running, the licence, and a link to the source of this exact build."
           ],
-          "shot": "tour-49.png"
+          "shot": "tour-52.png"
         },
         {
-          "n": 50,
+          "n": 53,
           "title": "That is the tour",
           "text": [
             "Your own sabers are back when you press Finish. Start in the Armory: plug a saber in, or press \"New saber\" to plan one.",
             "\"Show me this page\" and \"Take the tour\" are there whenever you need them."
           ],
-          "shot": "tour-50.png"
+          "shot": "tour-53.png"
         }
       ]
     }
@@ -571,20 +620,21 @@
     14,
     16,
     20,
-    22,
     23,
-    27,
+    24,
     28,
     29,
-    33,
-    35,
-    38,
-    40,
-    43,
+    30,
+    34,
+    36,
+    39,
+    41,
     44,
     45,
-    46,
+    47,
     48,
-    49
+    49,
+    51,
+    52
   ]
 }

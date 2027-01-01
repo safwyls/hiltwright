@@ -16,7 +16,7 @@ The settings are in tabs by subject: **Appearance**, **Fonts**, **Assistant** an
 
 > **Note:** While the guided tour runs, nothing is saved, so the themes are shown but can't be chosen. Pick one after the tour.
 
-![The Settings page with its themes](shots/clean-48.png)
+![The Settings page with its themes](shots/clean-51.png)
 
 ### Fonts
 
@@ -39,7 +39,7 @@ On a Mac, both switches work from 0.4.1 on. Before that, the Mac app didn't chec
 
 The **About** page shows the version you're running and the license: GPL-3.0-or-later. The About page has **Show the licence** and **Show the third-party notices** buttons, plus **Open the source**, which opens the source code of this exact build on GitHub. The page also says that Hiltwright's own styles were composed from ProffieOS building blocks, taking ideas only from public style descriptions.
 
-![The About page with the version, license and source link](shots/clean-49.png)
+![The About page with the version, license and source link](shots/clean-52.png)
 
 The version is also at the bottom right of the window, in the bar along the bottom, with the update chip beside it.
 

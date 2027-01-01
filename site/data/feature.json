@@ -11,49 +11,61 @@
     "id": "coruscant",
     "name": "Coruscant at night"
   },
-  "22": {
+  "23": {
     "id": "ronin",
     "name": "Ronin"
   },
-  "23": {
+  "24": {
     "id": "naboo",
     "name": "Naboo"
   },
-  "27": {
+  "28": {
     "id": "original",
     "name": "Original"
   },
-  "28": {
+  "29": {
     "id": "hull",
     "name": "Scorched hull"
   },
-  "33": {
+  "34": {
     "id": "ninth",
     "name": "The Ninth Jedi"
   },
-  "35": {
+  "36": {
     "id": "hoth",
     "name": "Hoth"
   },
-  "38": {
+  "39": {
     "id": "station",
     "name": "Station"
   },
-  "40": {
+  "41": {
     "id": "crait",
     "name": "Crait"
   },
-  "43": {
+  "44": {
     "id": "naboo",
     "name": "Naboo"
   },
   "45": {
+    "id": "coruscant",
+    "name": "Coruscant at night"
+  },
+  "48": {
     "id": "crait",
     "name": "Crait"
   },
   "07": {
     "id": "kashyyyk",
     "name": "Kashyyyk"
+  },
+  "display": {
+    "id": "kashyyyk",
+    "name": "Kashyyyk"
+  },
+  "vizeditor": {
+    "id": "ronin",
+    "name": "Ronin"
   },
   "assistant": {
     "id": "original",

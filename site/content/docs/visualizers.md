@@ -8,6 +8,8 @@ A visualizer is a moving picture for the small display in a hilt. The Visualizer
 
 To set the display up and pick what it shows when, see [Display](display.html).
 
+![The Visualizers page: a grid of visualizers, each one playing, and the picked one larger on the right](shots/clean-45.png)
+
 ## The Visualizers page
 
 Hiltwright comes with 37 visualizers, and yours show up beside them. We built every one of ours from the same elements the editor has, so opening one is a good way to see how a picture is put together. Narrow the list with the search, with **Yours** and **Hiltwright's**, or by the moment a visualizer was made for.
@@ -52,6 +54,8 @@ Each file becomes one visualizer, with the frames in a **Picture** layer that fi
 ## The Visualizer editor
 
 A visualizer is a stack of elements: a waveform, a starfield, a few words, a frame around the edge. You pick the elements, place them, and say when each one shows.
+
+![The Visualizer editor: the elements on the left, the screen and its layers in the middle, and the picked element's settings on the right](shots/viz-editor-set.png)
 
 1. **Pick an element** from the library on the left. There are 22 of them in four groups: Signals, Scenes, Shapes, and Words and signs.
 2. **Place it on the screen.** Drag the element to move it, drag its corners or edges to size it, and drag the round handle above it to turn it. The box catches on the edges and the middle of the screen. Hold Alt to place it freely.
