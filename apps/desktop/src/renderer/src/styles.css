@@ -433,6 +433,45 @@ td.fit{width:100%;max-width:0}
 .lookcard.on{border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
 .lookcard:hover{border-color:var(--line2)}
 
+/* A saber's small display, dot for dot (DisplayScreen.tsx) */
+/* The glass is four to one inside its border, so that dots can fill it exactly. */
+.dscreen{position:relative;width:calc(100% - 2px);background:#06080b;border:1px solid var(--line2);border-radius:3px;box-sizing:content-box}
+.dscreen canvas{display:block;position:absolute;inset:0;width:100%;height:100%;border-radius:2px}
+/* In the editor the picture's own edge shows, as the glass can be a little wider than the dots. */
+.dscreen .dpic{position:absolute;inset:0;touch-action:none;outline:1px solid rgba(230,244,255,.16)}
+.dscreen.bare{display:flex;align-items:center;justify-content:center;text-align:center;color:#8d98a5;font-size:12.5px}
+.dscreen.bare span{padding:0 12px}
+.vizcard .dscreen{width:100%;border-width:0 0 1px;border-radius:0;border-color:var(--line)}
+.vizcard.on{box-shadow:0 0 0 1px var(--sel)}
+.vizcard .cap{display:flex;flex-direction:column;gap:2px;padding:7px 10px 9px;min-width:0;width:100%;box-sizing:border-box}
+/* The Visualizer editor: the screen with its elements' boxes over it, and the layers with the time each shows */
+.veditor{grid-template-columns:190px minmax(0,1fr) 320px}
+@media (max-width:1300px){.veditor{grid-template-columns:150px minmax(0,1fr) 290px;gap:12px}}
+.veditor input[type=number]::-webkit-inner-spin-button{display:none}
+.vstage{padding:26px 30px 20px;overflow:hidden}
+.vbox{position:absolute;box-sizing:border-box;cursor:move;border:1px dashed transparent}
+.vbox:hover{border-color:color-mix(in srgb,var(--sel) 70%,transparent)}
+.vbox.on{border:1px solid var(--sel);outline:none}
+.vbox.on:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--sel) 45%,transparent)}
+.vgrips{position:absolute;pointer-events:none}
+.vgrip{position:absolute;pointer-events:auto;width:10px;height:10px;margin:-5px;background:var(--bg1);border:2px solid var(--sel);box-sizing:border-box}
+.vgrip.nw{left:0;top:0;cursor:nwse-resize}.vgrip.n{left:50%;top:0;cursor:ns-resize}.vgrip.ne{left:100%;top:0;cursor:nesw-resize}.vgrip.e{left:100%;top:50%;cursor:ew-resize}
+.vgrip.se{left:100%;top:100%;cursor:nwse-resize}.vgrip.s{left:50%;top:100%;cursor:ns-resize}.vgrip.sw{left:0;top:100%;cursor:nesw-resize}.vgrip.w{left:0;top:50%;cursor:ew-resize}
+.vlayer{display:grid;grid-template-columns:auto minmax(84px,130px) minmax(120px,3fr) auto;align-items:center;gap:10px;padding:5px 14px;border-bottom:var(--rule)}
+.vlayer.on{background:color-mix(in srgb,var(--sel) 9%,transparent)}
+.vlayer.off .vname,.vlayer.off .vspan{opacity:.45}
+.vlayer .vname{text-align:left;font-size:13px;font-weight:600;height:30px}
+.vlayer .chip{padding:0 6px}
+/* In the colour of the bars beside it, which every theme keeps apart from its plain buttons. */
+.vlayer .chip.vdel{color:var(--sel-text);border-color:var(--sel)}
+.vlayer button.chip.vdel:hover:not(:disabled){color:var(--sel-text);border-color:var(--sel);background:color-mix(in srgb,var(--sel) 18%,transparent)}
+.vlane{position:relative;height:22px;background:var(--field);border:1px solid var(--line);touch-action:none}
+.vlane::after{content:"";position:absolute;top:-1px;bottom:-1px;left:calc(var(--at,0)*100%);width:1px;background:var(--hi);pointer-events:none}
+.vspan{position:absolute;top:2px;bottom:2px;min-width:8px;cursor:grab;background:color-mix(in srgb,var(--sel) 45%,var(--field))}
+.vlayer.on .vspan{background:var(--sel)}
+.vspan i{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}.vspan i.l{left:0}.vspan i.r{right:0}
+.vspan i::after{content:"";position:absolute;top:4px;bottom:4px;left:3px;width:1px;background:var(--hi)}
+
 /* Swatch button */
 .swatch{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--field);width:100%;position:relative}
 .swatch.linked{border-style:dashed;border-color:var(--line2)}
