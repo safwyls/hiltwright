@@ -4,7 +4,7 @@ summary: Get the saber's SD card ready for its next flash in one trip to a card 
 section: Install
 order: 4
 ---
-Step 4 is Card, which gets the saber's SD card ready for the next flash: the fonts the card should carry, its voice pack, and the presets file when a new preset list is waiting. This page works on the saber picked in the [Armory](armory.html), plugged in or not.
+Step 5 is Card, which gets the saber's SD card ready for the next flash: the fonts the card should carry, its voice pack, and the presets file when a new preset list is waiting. This page works on the saber picked in the [Armory](armory.html), plugged in or not.
 
 The same page is under Live as [Live › Card](fonts-and-sd.html), for a quick fix on a saber that's already flashed. Everything that page does, this one does too (the fonts on the card with their checks, [removing fonts](fonts-and-sd.html#remove-fonts-from-the-card), **Preset fonts**, **Add a font**, the tracks, changing the voice, and borrowing the card over USB), and this page adds the trip below.
 
@@ -18,6 +18,7 @@ Do this with the card out of the saber, in a card reader. We recommend a card re
 2. The note at the top says what the card needs before the flash, and how long that will take. The note can list:
    - the fonts you chose on [Fonts](fonts.html) that the card does not have yet;
    - with the Fett263 controls, the voice pack, when the card has no working one (none, too old, or mixed with an older pack's files) or when you chose a different voice on [Fonts](fonts.html);
+   - the pictures for the saber's small screen, when it has one and you picked or changed something on [Display](display.html). They go in the card's `common` folder, and any picture of your own that one of them replaces is kept on this computer first;
    - removing the card's presets file, when a new list of presets is waiting. A snapshot of the saber's own presets is kept first.
 3. Press **Prepare the card**, and Hiltwright does all of it in one go and remembers the card as this saber's.
 4. Put the card back in the saber, plug the saber in, and go on to [Build & Flash](build-and-install.html).

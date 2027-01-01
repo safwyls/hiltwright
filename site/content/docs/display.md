@@ -1,0 +1,71 @@
+---
+title: Display
+summary: Set up a small screen in the hilt, choose which way up it sits, and pick what it shows when the saber waits, lights or takes a hit.
+section: Install
+order: 3.5
+---
+Some hilts have a small screen on the electronics. Step 4 is Display, where you tell Hiltwright about the screen and pick what it shows. Most sabers don't have a screen. If yours doesn't, skip this step and go from [Presets](presets.html) to [Card](card.html).
+
+This page works on the saber picked in the [Armory](armory.html), plugged in or not.
+
+## Which displays work
+
+For now that's one: the small OLED of 128 × 32 dots with an SSD1306 chip, which is the one most sabers with a screen have. The display connects with four wires:
+
+| On the display | On the board |
+| --- | --- |
+| SDA | SDA |
+| SCL | SCL |
+| VCC (or VDD) | 3.3V |
+| GND | GND |
+
+Color displays on four SPI wires are planned next.
+
+## Add the display
+
+1. On Install › Display, press **Add this display**. The saber gets a set of our pictures to start from, one for each moment where a picture makes sense.
+2. Under **How it sits**, choose **Right way up** or **Upside down**. There's no way to tell from here which one your hilt needs, so go with your best guess, and change it if the picture comes out the wrong way.
+3. Turn on **Mirror image** only if you see the display in a mirror or through its back.
+4. Under **Goes dark**, choose how long after the blade goes off the display should go dark. **Never** leaves the Blade off picture on for as long as the saber has power, which uses some battery. Lights that show while the blade is off, such as a crystal, go dark at the same time, since ProffieOS has one setting for both.
+
+These four settings are built into the firmware, so changing any of them means a new [Build & Flash](build-and-install.html).
+
+To take the display out of the saber's setup again, choose **No display** under **Kind**. The next build leaves it out.
+
+## Pick what it shows
+
+The list on the left has every moment a picture can go with. Press a moment, then press a visualizer on the right to put it there, and **Take off** to clear the moment again. The previews play the same frames the saber will, dot for dot.
+
+| Moment | When | With nothing picked |
+| --- | --- | --- |
+| Start-up | The saber is switched on | The ProffieOS name and version |
+| Preset change | Another preset is chosen | The preset's name |
+| Blade off | The saber is on and the blade is not | The battery level for a few seconds, then dark |
+| Igniting | The blade lights | Goes straight to Blade on |
+| Blade on | The blade is lit | The battery level |
+| Clash, Blaster block, Lockup, Force | The effect plays | No change |
+| Retracting | The blade goes out | Goes straight to Blade off |
+| Low battery | The battery is nearly empty | The words "low battery" |
+
+Four moments that sabers seldom use are folded away at the end of the list.
+
+We left Preset change empty in the starting set on purpose, because the preset's name is usually what you want to see there.
+
+Blade off, Blade on and Lockup can last a long time, so pick visualizers that loop for them. The page marks the ones that play once as too short.
+
+**Frames a second** is how fast the pictures play. 15 is a good middle. More is smoother and keeps the saber busier, so if the sound ever stutters, try fewer.
+
+## Get the pictures onto the saber
+
+The pictures are files on the SD card, so they go on with the fonts on the [Card](card.html) step. Changing a picture later needs only the card, not a new build.
+
+The files go in the card's `common` folder, where every preset can find them. Two things can keep a picture from showing:
+
+- **A preset whose font leaves `common` out.** The page tells you when a preset does. On [Presets](presets.html), end the preset's font with `;common`.
+- **A sound font with pictures of its own.** ProffieOS shows a font's own picture in place of yours. The Card step names the fonts that bring one.
+
+## What these pictures can't do yet
+
+ProffieOS plays the files as they are, so a picture can't follow the sound, a swing or the battery. The Waveform moves like a hum, but it isn't your hum. Pictures that react need display code of our own inside the firmware, and we plan to add that once the basics have been proven on real sabers.
+
+Next: [Card](card.html). To build a picture of your own, see [Visualizers](visualizers.html).

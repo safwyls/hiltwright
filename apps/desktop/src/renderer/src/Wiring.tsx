@@ -3,7 +3,7 @@
 // it is changed; Build & Flash compiles from it.
 
 import { useEffect, useRef, useState } from 'react';
-import { BUNDLED_PROPS, buttonPins, carriedDefines, compareWiring, differenceText, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel, type StockProp } from '@hiltwright/core';
+import { BUNDLED_PROPS, buttonPins, carriedDefines, compareWiring, differenceText, installerDefines, parseId, wiringConfirmed, wiringFromConfig, withWiringConfirmation, type BladeVariant, type BoardModel, type ConfigWiring, type ModelBlade, type Prop, type SaberConfigModel, type StockProp } from '@hiltwright/core';
 import { saberCardIn } from './cardOwner';
 import { sharedLook } from './cardCache';
 import { bladeWords, buttonWords, boardDefinesDiffer, configGestures, gesturesDiffer, importedBlades, importedBoardDefines, importedButtonKinds, importedButtonPins, importedGestures, referenceFrom } from './wiringImport';
@@ -312,9 +312,9 @@ export function Wiring({ ws, board, go }: { ws: Workspace; board: Board; go: (pa
               {configNote && <span className="small">{configNote}</span>}
             </div>
           )}
-          {(draft.boardDefines?.length ?? 0) > 0 && (
+          {installerDefines(draft).length > 0 && (
             <div className="note"><Icon name="info" /><span className="col" style={{ gap: 6 }}>
-              <span>Builds include these settings from {draft.wiringReference?.file ?? 'the installer’s config'}, which describe how this hilt is built: <span className="mono">{draft.boardDefines!.join(', ')}</span>.</span>
+              <span>Builds include these settings from {draft.wiringReference?.file ?? 'the installer’s config'}, which describe how this hilt is built: <span className="mono">{installerDefines(draft).join(', ')}</span>.</span>
               <span className="row"><button type="button" className="btn sm ghost" onClick={() => change({ boardDefines: undefined })}><span className="b"><span className="i">Leave them out</span></span></button></span>
             </span></div>
           )}

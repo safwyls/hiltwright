@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
-// A saber's small display: the preview, and the Visualizer editor over a faked bridge that keeps the owner's own.
+// A saber's small display: Install › Display (what it is, which way up, what it shows when), the Workshop's Visualizers,
+// and the Visualizer editor. Over the real useWorkspace and a faked bridge that keeps the owner's own visualizers.
 // jsdom draws nothing, so what the screens show is checked in core (display.test.ts); here only when each frame shows.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ELEMENTS, STARTER_VISUALIZERS, cleanVisualizer, frameCount, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, ELEMENTS, STARTER_VISUALIZERS, SUGGESTED_SHOWS, cleanVisualizer, frameCount, type DisplaySetup, type Visualizer } from '@hiltwright/core';
+import { Display } from '../../src/renderer/src/Display';
 import { frameAt } from '../../src/renderer/src/DisplayScreen';
 import { VisualizerEditor } from '../../src/renderer/src/VisualizerEditor';
+import { Visualizers } from '../../src/renderer/src/Visualizers';
 import { visualizerList } from '../../src/renderer/src/sharedLists';
 import { fileBytes, momentsOf, newVisualizerId, offeredFor, sizeWords } from '../../src/renderer/src/visualizerWords';
-import { pageText } from './installScreens.harness';
+import type { SaberRecord } from '../../src/shared/api';
+import { choose, inModel, model, mount, onSaber, pageText, saber } from './installScreens.harness';
 
 const blank: Visualizer = { id: 'viz_a', name: 'A', by: '', about: '', play: 'loop', seconds: 2, for: [], elements: [] };
 const MINE: Visualizer = { ...blank, id: 'viz_mine', name: 'Night watch', for: ['clsh'], elements: [{ id: 'wave1', kind: 'wave', box: [0, 0, 100, 100] }] };
@@ -44,6 +48,8 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const own = async (...v: Visualizer[]) => { kept = v; await visualizerList.refresh(); };
+/** A saber with these fonts as its presets, and this display. */
+const withDisplay = (display?: DisplaySetup, fonts = ['Obi;common']): SaberRecord => saber({ presets: fonts.map((f) => onSaber(f.split(';')[0], f)), model: model({ presets: fonts.map((f) => inModel(f.split(';')[0], f)), ...(display ? { display } : {}) }) });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const region = (name: string | RegExp) => screen.getByRole('region', { name });
 
@@ -81,6 +87,177 @@ describe('words and lists', () => {
     expect([sizeWords(15360), sizeWords(2_340_000)]).toEqual(['15 KB', '2.3 MB']);
     expect(momentsOf({ type: 'oled-128x32', shows: { on: 'viz_mine', clsh: 'viz_mine', idle: 'hwv_x' } }, 'viz_mine')).toEqual(['Blade on', 'Clash']);
     expect(momentsOf(null, 'viz_mine')).toEqual([]);
+  });
+});
+
+// ---------------- Install › Display ----------------
+
+describe('Install, Display', () => {
+  const go = vi.fn(), onEdit = vi.fn();
+  const show = (rec: SaberRecord, o = {}) => { go.mockClear(); onEdit.mockClear(); return { user: userEvent.setup({ delay: null }), ...mount(rec, (ws) => <Display ws={ws} go={go} onEdit={onEdit} />, o) }; };
+  const row = (name: string) => within(region(/^What Nihilus shows$/)).getByRole('button', { name: new RegExp(`^${name}`) });
+  const pick = (name: string) => within(region(/^Pick for/)).getByRole('button', { name: new RegExp(`^${name}`) });
+
+  it('leaves a saber with no display alone until one is added, and then starts it with a full set', async () => {
+    const { user, lastSave, saves } = show(withDisplay());
+    expect(screen.queryByRole('region', { name: /^What Nihilus shows$/ })).toBeNull();
+    expect(saves()).toHaveLength(0);
+    await user.click(button('Add this display'));
+    expect(lastSave().display).toEqual({ type: 'oled-128x32', shows: SUGGESTED_SHOWS });
+    expect(lastSave().presets).toHaveLength(1);
+    expect(row('Blade on').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sets how it sits, and keeps only what differs from a plain one', async () => {
+    const { user, lastSave } = show(withDisplay({ type: 'oled-128x32' }));
+    await user.click(button('Upside down'));
+    expect(lastSave().display).toEqual({ type: 'oled-128x32', flip: true });
+    await user.click(screen.getByRole('switch', { name: 'Mirror image' }));
+    await choose(user, 'When the display goes dark', /^5 minutes/);
+    expect(lastSave().display).toEqual({ type: 'oled-128x32', flip: true, mirror: true, darkAfter: 5 });
+    await user.click(button('Right way up'));
+    await user.click(screen.getByRole('switch', { name: 'Mirror image' }));
+    expect(lastSave().display).toEqual({ type: 'oled-128x32', darkAfter: 5 });
+  });
+
+  it('puts a picture on the chosen moment, and takes it off again', async () => {
+    const { user, lastSave } = show(withDisplay({ type: 'oled-128x32' }));
+    await user.click(row('Clash'));
+    expect(region('Pick for Clash')).toBeTruthy();
+    const clash = offeredFor('clsh', STARTER_VISUALIZERS)[0].list[0];
+    await user.click(pick(clash.name));
+    expect(lastSave().display!.shows).toEqual({ clsh: clash.id });
+    expect(row('Clash').textContent).toContain(clash.name);
+    await user.click(button('Take off'));
+    expect(lastSave().display).toEqual({ type: 'oled-128x32' });
+  });
+
+  it('keeps a copy of the owner’s own with the saber, and shows it after the library has lost it', async () => {
+    await own(MINE);
+    const { user, lastSave } = show(withDisplay({ type: 'oled-128x32' }));
+    await user.click(row('Clash')); await user.click(pick('Night watch'));
+    expect(lastSave().display).toEqual({ type: 'oled-128x32', shows: { clsh: 'viz_mine' }, own: [MINE] });
+    await act(async () => { await own(); });
+    expect(row('Clash').textContent).toContain('Night watch');
+  });
+
+  it('fills only the moments with nothing on them', async () => {
+    const { user, lastSave } = show(withDisplay({ type: 'oled-128x32', shows: { on: OURS.id, pstoff: OURS.id } }));
+    await user.click(button('Fill the gaps'));
+    expect(lastSave().display!.shows).toEqual({ ...SUGGESTED_SHOWS, on: OURS.id, pstoff: OURS.id });
+    expect(screen.queryByRole('button', { name: 'Fill the gaps' })).toBeNull();
+  });
+
+  it('keeps the seldom used moments folded away, except one that has a picture', async () => {
+    const { user } = show(withDisplay({ type: 'oled-128x32', shows: { pstoff: OURS.id } }));
+    const rows = () => within(region(/^What Nihilus shows$/)).getAllByRole('button').filter((b) => b.classList.contains('moment'));
+    const extra = DISPLAY_MOMENTS.filter((m) => m.more).length;
+    expect(rows()).toHaveLength(DISPLAY_MOMENTS.length - extra + 1);
+    expect(row('After retracting')).toBeTruthy();
+    await user.click(button(`${extra - 1} less used moments`));
+    expect(rows()).toHaveLength(DISPLAY_MOMENTS.length);
+  });
+
+  it('takes the display away only after asking, and leaves the rest of the saber as it was', async () => {
+    const { user, lastSave, saves } = show(withDisplay({ type: 'oled-128x32', shows: { on: OURS.id } }));
+    await choose(user, 'Kind of display', 'No display');
+    expect(saves()).toHaveLength(0);
+    await user.click(button('Keep it'));
+    expect(saves()).toHaveLength(0);
+    await choose(user, 'Kind of display', 'No display');
+    await user.click(button('Remove it'));
+    expect(lastSave().display).toBeUndefined();
+    expect(lastSave().presets).toHaveLength(1);
+    expect(button('Add this display')).toBeTruthy();
+  });
+
+  it('says so when a preset’s font leaves out the folder the pictures are in', () => {
+    show(withDisplay({ type: 'oled-128x32', shows: { on: OURS.id } }, ['Obi;common', 'Kylo']));
+    expect(pageText()).toContain('One preset leaves the card’s common folder out of its font');
+  });
+
+  it('opens the shown picture in the editor, and goes on to the Card step', async () => {
+    const { user } = show(withDisplay({ type: 'oled-128x32', shows: { on: OURS.id } }));
+    await user.click(button('Edit a copy'));
+    expect(onEdit).toHaveBeenCalledWith(OURS);
+    await user.click(within(screen.getByRole('group', { name: 'Next step' })).getByRole('button', { name: 'Card' }));
+    expect(go).toHaveBeenCalledWith('card');
+  });
+
+  it('goes on to the Card step without a display too', async () => {
+    const { user } = show(withDisplay());
+    await user.click(within(screen.getByRole('group', { name: 'Next step' })).getByRole('button', { name: 'Card' }));
+    expect(go).toHaveBeenCalledWith('card');
+  });
+
+  it('asks for a saber first when there is none', () => {
+    show(withDisplay(), { noSaber: true });
+    expect(pageText()).toContain('No saber to set a display up for yet');
+  });
+});
+
+// ---------------- Workshop › Visualizers ----------------
+
+describe('Workshop, Visualizers', () => {
+  const onEdit = vi.fn(), onNew = vi.fn(), onDisplay = vi.fn();
+  const show = (rec: SaberRecord) => { for (const f of [onEdit, onNew, onDisplay]) f.mockClear(); return { user: userEvent.setup({ delay: null }), ...mount(rec, (ws, board) => <Visualizers ws={ws} board={board} onEdit={onEdit} onNew={onNew} onDisplay={onDisplay} />) }; };
+  const cards = () => [...document.querySelectorAll('.vizcard b')].map((b) => b.textContent);
+  const card = (name: string) => screen.getAllByRole('button', { name: new RegExp(`^${name}`) }).find((b) => b.classList.contains('vizcard'))!;
+
+  it('shows the owner’s and ours, and narrows them by whose, by moment and by words', async () => {
+    await own(MINE);
+    const { user } = show(withDisplay());
+    expect(cards()).toEqual(['Night watch', ...STARTER_VISUALIZERS.map((v) => v.name)]);
+    await user.click(button('Yours 1'));
+    expect(cards()).toEqual(['Night watch']);
+    await user.click(button('Hiltwright’s'));
+    expect(cards()).toHaveLength(STARTER_VISUALIZERS.length);
+    await user.click(button('Hiltwright’s'));
+    await choose(user, 'Made for', 'For Clash');
+    expect(cards()).toEqual([MINE, ...STARTER_VISUALIZERS].filter((v) => v.for.includes('clsh')).map((v) => v.name));
+    await user.type(screen.getByRole('textbox', { name: 'Search visualizers' }), 'night');
+    expect(cards()).toEqual(['Night watch']);
+  });
+
+  it('puts one on a moment of the saber being worked on', async () => {
+    await own(MINE);
+    const { user, lastSave } = show(withDisplay({ type: 'oled-128x32', shows: { on: OURS.id } }));
+    await user.click(card('Night watch'));
+    await user.click(button('Use it'));
+    expect(lastSave().display).toEqual({ type: 'oled-128x32', shows: { on: OURS.id, clsh: 'viz_mine' }, own: [MINE] });
+    expect(pageText()).toContain('Picked for Clash.');
+    await choose(user, 'Moment', 'Force');
+    await user.click(button('Use it'));
+    expect(lastSave().display!.shows).toEqual({ on: OURS.id, clsh: 'viz_mine', force: 'viz_mine' });
+  });
+
+  it('points to Install, Display for a saber with no display', async () => {
+    const { user } = show(withDisplay());
+    expect(screen.queryByRole('button', { name: 'Use it' })).toBeNull();
+    await user.click(button('Install, Display'));
+    expect(onDisplay).toHaveBeenCalled();
+  });
+
+  it('removes only the owner’s own, after asking, and names the sabers that show it', async () => {
+    await own(MINE);
+    const { user } = show(withDisplay({ type: 'oled-128x32', shows: { clsh: 'viz_mine' }, own: [MINE] }));
+    await user.click(card(OURS.name));
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    await user.click(card('Night watch'));
+    await user.click(button('Remove'));
+    expect(screen.getByRole('group', { name: 'Remove Night watch' }).textContent).toContain('Nihilus shows Night watch, and keeps a copy');
+    expect(bridge.visualizers.remove).not.toHaveBeenCalled();
+    await user.click(button('Remove it'));
+    await waitFor(() => expect(cards()).not.toContain('Night watch'));
+    expect(bridge.visualizers.remove).toHaveBeenCalledWith('viz_mine');
+  });
+
+  it('opens one in the editor, or starts a new one', async () => {
+    const { user } = show(withDisplay());
+    await user.click(card(OURS.name)); await user.click(button('Edit a copy'));
+    expect(onEdit).toHaveBeenCalledWith(OURS);
+    await user.click(button('Build a visualizer'));
+    expect(onNew).toHaveBeenCalled();
   });
 });
 

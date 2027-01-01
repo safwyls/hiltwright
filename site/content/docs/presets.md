@@ -70,4 +70,4 @@ A clean set loads right away.
 
 ![The Sets panel with saved sets](shots/clean-20.png)
 
-Next: [Card](card.html).
+Next: [Display](display.html), if the saber has a small screen. If it doesn't, press **Go straight to Card** on the **Next** card and carry on with [Card](card.html).

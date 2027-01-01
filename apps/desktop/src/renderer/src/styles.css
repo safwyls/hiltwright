@@ -441,6 +441,11 @@ td.fit{width:100%;max-width:0}
 .dscreen .dpic{position:absolute;inset:0;touch-action:none;outline:1px solid rgba(230,244,255,.16)}
 .dscreen.bare{display:flex;align-items:center;justify-content:center;text-align:center;color:#8d98a5;font-size:12.5px}
 .dscreen.bare span{padding:0 12px}
+/* Install, Display: what it shows at each moment */
+.moment{display:grid;grid-template-columns:132px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:9px 14px;text-align:left;border-bottom:var(--rule)}
+.moment:not(.on):hover{background:var(--hover)}
+.moment.on{background:color-mix(in srgb,var(--sel) 9%,transparent);box-shadow:inset 3px 0 0 var(--sel)}
+.vizgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-content:start}
 .vizcard .dscreen{width:100%;border-width:0 0 1px;border-radius:0;border-color:var(--line)}
 .vizcard.on{box-shadow:0 0 0 1px var(--sel)}
 .vizcard .cap{display:flex;flex-direction:column;gap:2px;padding:7px 10px 9px;min-width:0;width:100%;box-sizing:border-box}
@@ -471,6 +476,12 @@ td.fit{width:100%;max-width:0}
 .vlayer.on .vspan{background:var(--sel)}
 .vspan i{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}.vspan i.l{left:0}.vspan i.r{right:0}
 .vspan i::after{content:"";position:absolute;top:4px;bottom:4px;left:3px;width:1px;background:var(--hi)}
+.dfields{display:flex;flex-wrap:wrap;gap:12px 24px;padding:12px 18px 10px}
+.dfields>.field{flex:0 1 auto}
+/* The list and the picks keep room for a few rows in the smallest window; the page scrolls instead. */
+.work.dwork{grid-template-columns:minmax(0,1fr) minmax(340px,440px);flex:1 0 460px;min-height:460px;grid-template-rows:minmax(0,1fr)}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:auto;padding:12px 18px;border-top:1px solid var(--line)}
+.dfoot .hint{flex:1 1 250px}
 
 /* Swatch button */
 .swatch{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-field);background:var(--field);width:100%;position:relative}
@@ -551,6 +562,8 @@ tr.on td{border-bottom-color:var(--line)}
 /* On a page taller than the window the card holds its corner, and the page scrolls behind it. */
 .nextstep{position:sticky;bottom:0;z-index:2}
 .nextstep .hint{min-height:2lh}
+.nextalone{margin-top:auto;display:flex;justify-content:flex-end}
+.nextalone>.nextstep{width:340px}
 .kv{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--dim);min-height:22px;align-items:center}
 .kv span:last-child{font-family:var(--mono);font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
 .dialog-back{position:fixed;inset:0;background:rgba(9,7,5,.74);z-index:40;display:flex;align-items:center;justify-content:center}
@@ -785,9 +798,11 @@ body.dragging-layer,body.dragging-layer *{cursor:grabbing!important;user-select:
 .tourbtn:hover:not(:disabled){color:var(--hi);background:var(--hover)}
 .tourbtn:disabled{opacity:.45}
 /* A short window: the sidebar's rows close up so its foot, with "Take the tour", stays on screen. */
-@media (max-height:860px){.nav{padding:6px 10px}.nav a{height:33px}.nav .sec{padding:9px 12px 4px}}
+@media (max-height:1110px){.nav a{height:36px}.nav .sec{padding:11px 12px 5px}}
+@media (max-height:1010px){.nav{padding:6px 10px}.nav a{height:33px}.nav .sec{padding:9px 12px 4px}}
+@media (max-height:940px){.nav{padding:4px 10px;gap:1px}.nav a{height:28px}.nav .sec{padding:6px 12px 2px}}
 /* The smallest window: every page still in the rail, above the footer. */
-@media (max-height:780px){.nav{padding:4px 10px;gap:1px}.nav a{height:28px}.nav .sec{padding:6px 12px 2px}}
+@media (max-height:780px){.nav a{height:24px}.nav .sec{padding:5px 12px 1px;font-size:11px}}
 
 
 /* Browser surfaces, themed from the palette. */

@@ -3,7 +3,7 @@
 // the Workshop, off to the side, and picked from the Presets step.
 
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { registerLookSim, wiringConfirmed, type LookDef } from '@hiltwright/core';
+import { STARTER_VISUALIZERS, registerLookSim, wiringConfirmed, type LookDef, type Visualizer } from '@hiltwright/core';
 import { useBoard } from './board';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
@@ -24,13 +24,16 @@ import { StyleEditor, type EditorHandle, type LeaveGuard } from './StyleEditor';
 import { DraftOfferNote } from './DraftOffer';
 import { useDraftOffer, type StyleDraft } from './styleDraft';
 import { FontLibrary } from './FontLibrary';
+import { Display } from './Display';
+import { Visualizers } from './Visualizers';
+import { VisualizerEditor } from './VisualizerEditor';
 import { Contributors } from './Contributors';
 import { About } from './About';
 import { Settings } from './Settings';
 import { UpdateChip, useUpdates } from './Updates';
 import { QUICK_COMMANDS, destructiveReason } from './consoleCommands';
 import { INSTALL_STEPS, stepTitle } from './installSteps';
-import { flowStatus, fontsMissingAsLastRead, nextStep, starterModel, useWorkspace, type Workspace } from './workspace';
+import { flowStatus, fontsMissingAsLastRead, nextStep, picturesPicked, starterModel, useWorkspace, type Workspace } from './workspace';
 import { Assistant } from './Assistant';
 import type { AppHandle } from './assistantActions';
 import { appNote, ideaState, type AppState } from './assistantContext';
@@ -55,7 +58,7 @@ const Demo = lazy(() => import('./Demo').then((m) => ({ default: m.Demo })));
 
 // The sidebar (docs/install-live-plan.md): the Armory on top, where a saber is picked; Install, the numbered steps that
 // set a saber up and flash it; Live, for adjusting a saber that is plugged in now; the Workshop; and Tools.
-type Page = 'armory' | 'wiring' | 'fonts' | 'presets' | 'card' | 'build' | 'live-presets' | 'diag' | 'live-card' | 'looks' | 'editor' | 'library' | 'contributors' | 'demo' | 'settings' | 'about';
+type Page = 'armory' | 'wiring' | 'fonts' | 'presets' | 'display' | 'card' | 'build' | 'live-presets' | 'diag' | 'live-card' | 'looks' | 'editor' | 'library' | 'visualizers' | 'viz-editor' | 'contributors' | 'demo' | 'settings' | 'about';
 const NAV: { section: string; pages: { id: Page; title: string; icon: Parameters<typeof Icon>[0]['name']; step?: number }[] }[] = [
   { section: '', pages: [{ id: 'armory', title: 'Armory', icon: 'armory' }] },
   { section: 'Install', pages: INSTALL_STEPS.map((s, i) => ({ ...s, step: i + 1 })) },
@@ -68,6 +71,8 @@ const NAV: { section: string; pages: { id: Page; title: string; icon: Parameters
     { id: 'looks', title: 'Styles', icon: 'looks' },
     { id: 'editor', title: 'Style editor', icon: 'gear' },
     { id: 'library', title: 'Font library', icon: 'fonts' },
+    { id: 'visualizers', title: 'Visualizers', icon: 'display' },
+    { id: 'viz-editor', title: 'Visualizer editor', icon: 'gear' },
     { id: 'contributors', title: 'Contributors', icon: 'people' },
     { id: 'demo', title: 'Demo room', icon: 'play' },
   ] },
@@ -78,7 +83,7 @@ const INSTALL_PAGES = NAV.find((g) => g.section === 'Install')!.pages.map((p) =>
 const LIVE_PAGES = NAV.find((g) => g.section === 'Live')!.pages.map((p) => p.id);
 /** What the owner is doing with the picked saber (the Armory's two panels): adjusting it live, or changing its setup. */
 type Focus = 'live' | 'setup';
-const TITLE: Record<Page, string> = { armory: 'Armory', wiring: 'Wiring', presets: 'Presets', fonts: 'Fonts', card: 'Card', build: 'Build & Flash', 'live-presets': 'Live presets', diag: 'Controls', 'live-card': 'Card', looks: 'Styles', editor: 'Style editor', library: 'Font library', contributors: 'Contributors', demo: 'Demo room', settings: 'Settings', about: 'About' };
+const TITLE: Record<Page, string> = { armory: 'Armory', wiring: 'Wiring', presets: 'Presets', fonts: 'Fonts', display: 'Display', card: 'Card', build: 'Build & Flash', 'live-presets': 'Live presets', diag: 'Controls', 'live-card': 'Card', looks: 'Styles', editor: 'Style editor', library: 'Font library', visualizers: 'Visualizers', 'viz-editor': 'Visualizer editor', contributors: 'Contributors', demo: 'Demo room', settings: 'Settings', about: 'About' };
 const TOUR_STEPS = flattenTour(TOUR);
 /**
  * The guided tour (Tour.tsx). 'starting': the page underneath has closed, and main is being told to refuse writes;
@@ -87,7 +92,7 @@ const TOUR_STEPS = flattenTour(TOUR);
 interface TourRun { phase: 'starting' | 'on' | 'ending'; index: number; from: Page }
 
 /** A page's shortcut, with its name while the assistant is open: the sidebar can be down to its icons then. */
-const navTitle = (p: (typeof PAGES)[number], named: boolean): string | undefined => { const i = PAGES.indexOf(p); return [named ? APP_PAGES[p.id] : '', i < 9 ? `Ctrl+${i + 1}` : ''].filter(Boolean).join(' · ') || undefined; };
+const navTitle = (p: (typeof PAGES)[number], named: boolean): string | undefined => { const i = PAGES.indexOf(p); return [named ? APP_PAGES[p.id] : '', i >= 0 && i < 9 ? `Ctrl+${i + 1}` : ''].filter(Boolean).join(' · ') || undefined; };
 
 export function App() {
   const real = useBoard();
@@ -141,6 +146,10 @@ export function App() {
     if (leaveGuard.current) leaveGuard.current(open); else open();
   };
   const editStyle = (l: LookDef | null) => { setRestoring(null); setEditingLook(l); setEditorOpen((n) => n + 1); setPage('editor'); };
+  // The visualizer in the Visualizer editor, kept while the owner looks at other pages; null for a new one.
+  const [editingViz, setEditingViz] = useState<Visualizer | null>(null);
+  const [vizOpen, setVizOpen] = useState(0);
+  const openViz = (v: Visualizer | null) => setPage('viz-editor', () => { setEditingViz(v); setVizOpen((n) => n + 1); });
   // Saved looks get a simulator at startup (built ones from their layers, pasted ones from their code), so they preview like library looks.
   useEffect(() => { void window.hiltwright.looks.list().then((ls) => { for (const l of ls) registerLookSim(l); }); }, []);
   const { status, info } = board;
@@ -307,6 +316,10 @@ export function App() {
             : page === 'wiring' ? <Wiring ws={ws} board={board} go={go} />
             : page === 'presets' ? <Presets ws={ws} board={board} go={go} mode="install" show={show} />
             : page === 'fonts' ? <FontChoice ws={ws} board={board} go={go} show={show} />
+            : page === 'display' ? <Display ws={ws} go={go} onEdit={openViz} />
+            : page === 'visualizers' ? <Visualizers ws={ws} board={board} onEdit={openViz} onNew={() => openViz(null)} onDisplay={() => setPage('display')} />
+            // The tour shows one of ours open, in place of an empty screen.
+            : page === 'viz-editor' ? <VisualizerEditor key={vizOpen} editing={tour ? STARTER_VISUALIZERS[0] : editingViz} keepDrafts={!tour} onSaved={setEditingViz} onOpen={openViz} onLibrary={() => setPage('visualizers')} onLeaveGuard={(g) => { leaveGuard.current = g; }} />
             : page === 'card' ? <Fonts board={board} ws={ws} go={go} mode="install" show={show} />
             : page === 'build' ? <Build ws={ws} board={board} go={go} />
             : page === 'looks' ? <Looks ws={ws} board={board} show={show} initialCreator={styleCreator} onPresets={() => setPage('presets')} onBuild={() => setPage('build')} onDemo={(id) => { setDemoLook(id); setPage('demo'); }} onEdit={editStyle} onNew={() => editStyle(null)} />
@@ -667,7 +680,7 @@ function Armory({ board, ws, go, focus, setFocus }: { board: ReturnType<typeof u
                 {/* One line per step: done, next (bright) or to come; each goes to its page. */}
                 <div className="col" style={{ gap: 0, border: '1px solid var(--line2)', borderRadius: 'var(--r-field)', overflow: 'hidden' }}>
                   {steps.map((st, i) => {
-                    const done = (st.step === 'wiring' && wiringConfirmed(ws.model)) || (st.step === 'fonts' && chosenFonts(ws.model).length > 0) || (st.step === 'presets' && !!ws.model?.presets.length) || (st.step === 'card' && fontsMissingAsLastRead(ws)?.length === 0) || (st.step === 'build' && !!cur.firmware && !queuedLookIds(ws.model ?? undefined, cur.firmware).length && !ws.model?.presetsFrom);
+                    const done = (st.step === 'wiring' && wiringConfirmed(ws.model)) || (st.step === 'fonts' && chosenFonts(ws.model).length > 0) || (st.step === 'presets' && !!ws.model?.presets.length) || (st.step === 'display' && picturesPicked(ws.model) > 0) || (st.step === 'card' && fontsMissingAsLastRead(ws)?.length === 0) || (st.step === 'build' && !!cur.firmware && !queuedLookIds(ws.model ?? undefined, cur.firmware).length && !ws.model?.presetsFrom);
                     const now = st.step === next;
                     return (
                       <button key={st.step} type="button" className="row" style={{ gap: 10, padding: '7px 10px', minWidth: 0, textAlign: 'left', borderTop: i ? '1px solid var(--line)' : 0, background: now ? 'color-mix(in srgb,var(--sel) 10%,transparent)' : undefined }} onClick={() => go(st.step)}>

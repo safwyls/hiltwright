@@ -77,7 +77,7 @@ describe('what the assistant can reach', () => {
   });
 
   it('shows one thing at a time only on pages that mark it', () => {
-    const at: Record<AppPage, string> = { armory: 'App', wiring: 'Wiring', fonts: 'FontChoice', presets: 'Presets', card: 'Fonts', build: 'Build', 'live-presets': 'Presets', diag: 'Diagnostics', 'live-card': 'Fonts', looks: 'Looks', editor: 'StyleEditor', library: 'FontLibrary', contributors: 'Contributors', demo: 'Demo', settings: 'Settings', about: 'About' };
+    const at: Record<AppPage, string> = { armory: 'App', wiring: 'Wiring', fonts: 'FontChoice', presets: 'Presets', display: 'Display', card: 'Fonts', build: 'Build', 'live-presets': 'Presets', diag: 'Diagnostics', 'live-card': 'Fonts', looks: 'Looks', editor: 'StyleEditor', library: 'FontLibrary', visualizers: 'Visualizers', 'viz-editor': 'VisualizerEditor', contributors: 'Contributors', demo: 'Demo', settings: 'Settings', about: 'About' };
     for (const [what, pages] of Object.entries(SHOW_ON)) for (const page of pages) expect(readFileSync(join(RENDERER, `${at[page]}.tsx`), 'utf8'), `${what} on ${page}`).toContain(`itemOf('${what}', `);
   });
 

@@ -1,0 +1,120 @@
+---
+title: Visualizers
+summary: Browse the moving pictures a saber's small display can show, and build your own out of elements in the Visualizer editor.
+section: The workshop
+order: 3.5
+---
+A visualizer is a moving picture for the small display in a hilt. The Visualizers page in the Workshop keeps them all in one place, ours and your own, and the Visualizer editor is where you build new ones. You don't need a saber with a display for either.
+
+To set the display up and pick what it shows when, see [Display](display.html).
+
+## The Visualizers page
+
+Hiltwright comes with 17 visualizers, and yours show up beside them. Narrow the list with the search, with **Yours** and **Hiltwright's**, or by the moment a visualizer was made for.
+
+Press one to see it large. From there you can:
+
+- put it on a moment of the saber you're working on, with **Use it**, if that saber has a display;
+- open one of yours with **Edit**, or one of ours with **Edit a copy**, which leaves ours as it was;
+- remove one of yours. A saber that shows it keeps a copy, so nothing disappears from a saber.
+
+**Build a visualizer** opens the editor with an empty screen.
+
+## The Visualizer editor
+
+A visualizer is a stack of elements: a waveform, a starfield, a few words, a frame around the edge. You pick the elements, place them, and say when each one shows.
+
+1. **Pick an element** from the library on the left. There are 21 of them in four groups: Signals, Scenes, Shapes, and Words and signs.
+2. **Place it on the screen.** Drag the element to move it, and drag its corners or edges to size it. The box catches on the edges and the middle of the screen. Hold Alt to place it freely.
+3. **Set it up on the right.** Each element has settings of its own, such as the words, the speed or how thick the line is. The place and size can be typed there too, in dots, and the buttons underneath center the element or snap it to an edge of the screen. They place the element's box, and a Text box starts as wide as the screen, so use **Side** to put the words left or right inside it, or make the box narrower first.
+4. **Say when it shows.** Each layer has a bar for the length of the visualizer. Drag the bar's ends to have an element appear late or leave early.
+5. **Name it and press Save.**
+
+The screen in the editor plays the same frames the saber will, so what you see is what you get. The display has only 128 × 32 dots and each is either lit or dark, so shades are made of dots too. Big simple shapes read best.
+
+### Words and alphabets
+
+The **Text** element writes in plain capitals or in one of the alphabets below. Type your words in ordinary letters and pick an alphabet under **Letters**, and we'll do the swapping. Where an alphabet has no sign for a number or a symbol, ours stands in.
+
+| Letters | Height at Small | Good to know |
+| --- | --- | --- |
+| **Plain** | 7 dots | Ordinary capitals, numbers and symbols. |
+| **Aurebesh** | 7 dots | A sign for each letter and number, and most punctuation. |
+| **Aurebesh, SH and TH as one** | 7 dots | Also uses the alphabet's single signs for CH, AE, EO, KH, NG, OO, SH and TH, which some people like and others leave out. |
+| **Aurebesh Pixel** | 5 dots | Smaller and narrower, so more of it fits. We recommend this one for long words. |
+| **S-Foil** | 7 dots | The blocky letters from an X-wing's console. |
+| **Outer Rim** | 9 dots | Loose brush strokes. Reads best at Medium and up. |
+| **Umbaran** | 9 dots | Every sign sits in a ring, which makes this the widest one. |
+| **Boonta** | 7 dots | Has only ten signs, one for each number. The letters share them (A, K and U look the same), so treat this one as decoration. |
+| **Yautja** | 14 dots | The Predator's slashes, a few strokes to a letter. |
+| **Tengwar** | 11 dots | Tolkien's Elvish letters, spelled the way we explain below. |
+
+**Size** goes from Small up to Huge, which takes nearly the whole screen in plain letters. Taller alphabets run out of screen sooner, so Yautja and Tengwar have room up to Large, and Outer Rim and Umbaran up to Extra large. **As big as fits** picks the largest size that has room in the element's box. **Weight** makes the strokes thinner or thicker. Small and Medium letters already have strokes one dot wide, so Light looks the same as Regular at those two sizes.
+
+About 20 letters fit across the screen at the smallest size, and closer to 14 in Umbaran and Yautja. For anything longer, we recommend setting **Movement** to **Runs left** so the words scroll past.
+
+### How Tengwar spells
+
+Tengwar doesn't swap one letter for one sign, so your words come out shorter than you typed them. We follow the common way of writing English by its spelling:
+
+- **Vowels are marks over the next consonant.** With no consonant after them, they stand on a short stem. A doubled vowel, like the one in "moon", stands on a long stem.
+- **Pairs like TH, SH, CH and NG are one sign.** The TH in "the" and the TH in "three" have different signs.
+- **A doubled consonant is written once** with a bar below.
+- **A silent E at the end is a dot** below the last consonant.
+
+People who know Tengwar write English in several ways, so have someone check a word before you engrave it on anything. Numbers stay in our own digits.
+
+### Turning and flipping a shape
+
+The **Shape** element draws a box, a circle, a diamond, a triangle or a right-angle triangle. **Rotate** turns the shape in steps of 5°, and **Flip side to side** and **Flip top to bottom** mirror the shape as you see it, rotation included.
+
+A turned shape shrinks when its corners would stick out of the element's box. If the shape comes out too small, make the box bigger. The right-angle triangle stretches to fill its box, so a wide, low box gives you a ramp.
+
+### Two scanners at once
+
+A **Scanner** sweeps there and back, and **Phase** sets where in that trip the bar starts. At 0° the bar starts at one end, and at 180° at the other. To make two bars cross in the middle, add a Scanner, duplicate its layer and set the copy's Phase to 180°. Keep **Sweeps** the same on both, or they'll drift in and out of step.
+
+### Layers
+
+The top layer is drawn over the ones below it. **Over what is under it** says how:
+
+| Choice | What it does |
+| --- | --- |
+| **Adds light** | Lights its dots on top of everything else. |
+| **Cuts out** | Turns its dots dark, so you can cut words out of a bright shape. |
+| **Inverts** | Swaps lit and dark underneath, so words stay readable over anything. |
+
+The eye hides a layer without removing it. A hidden layer is left out of the picture on the saber too. The buttons at the end of each row move the layer up or down, duplicate it and remove it.
+
+### Moving several layers as one
+
+Hold Ctrl and click layers to choose more than one, in the list or on the screen. Then drag any of them on the screen and the rest come along, each staying exactly as far from the others as before. The arrow keys move them together too, and the **Centre** and **Snap** buttons place them as a group.
+
+The same goes for time and for the order of the layers. Drag the middle of a chosen layer's bar and the other chosen bars move with it, and the up and down buttons on a chosen row move all of the chosen ones. A bar that fills the whole length has nowhere to go and stays put.
+
+Ctrl+click a chosen layer to take it out again. To change a layer's settings or size, click that layer on its own.
+
+### The whole picture
+
+The second tab on the right has what goes for the whole visualizer: how long it is, whether it loops or plays once, and which moments it's made for. Use **Over and over** for moments that last, such as Blade on, and **Once** for moments that pass, such as a clash.
+
+When something won't look right in a loop, such as a progress bar that would jump back to empty, the editor says so under the screen.
+
+### Keys
+
+| Key | What it does |
+| --- | --- |
+| Space | Play or pause |
+| Ctrl+click | Choose one more layer, or take one out |
+| Arrow keys | Move the chosen elements one dot, or eight with Shift |
+| Delete | Remove the chosen elements |
+| Ctrl+D | Duplicate the chosen elements |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+S | Save |
+| Esc | Choose nothing |
+
+Hiltwright asks before you leave with unsaved changes. If the app ever closes on you in the middle of something, the editor offers the work back the next time you open it.
+
+### After a change
+
+Saving a visualizer that a saber already shows doesn't change the saber by itself. The [Card](card.html) step notices that the picture is newer than the one on the card, and puts the new one on.

@@ -43,6 +43,11 @@ export function ideasFor(page: AppPage, s: IdeaState): string[] {
         'When does this list reach my saber?',
         'How do I play music with a preset?',
       ];
+      case 'display': return [
+        'How do I know which display my saber has?',
+        'What does each of these moments mean?',
+        'Does changing a picture need a new build?',
+      ];
       case 'card': return [
         'What does this page put on my card?',
         'Will copying change what is on my card already?',
@@ -88,6 +93,16 @@ export function ideasFor(page: AppPage, s: IdeaState): string[] {
         'How do I add a font I bought?',
         'Which of my fonts have music?',
         'What does it mean when a font is missing sounds?',
+      ];
+      case 'visualizers': return [
+        'What is a visualizer?',
+        'How do I put one of these on my saber?',
+        'Can I make my own?',
+      ];
+      case 'viz-editor': return [
+        'How do I make an element show for only part of the time?',
+        'When would I use "Cuts out" or "Inverts"?',
+        'How do I get this onto my saber?',
       ];
       case 'contributors': return [
         'What is this page for?',

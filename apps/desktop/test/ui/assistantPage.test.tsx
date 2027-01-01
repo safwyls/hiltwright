@@ -38,7 +38,7 @@ describe('the note with a message', () => {
     const note = appNote(state());
     expect(note).toContain('The owner is on the page Install › Presets.');
     expect(note).toMatch(/The saber worked on: "Kylo", plugged in\..*ProffieOS 8\.10, battery 3\.9 V.*preset 2.*"Two"/);
-    expect(note).toMatch(/Its setup for the next install: 1 Wiring: .*; 5 Build & Flash: .*\. The next step is Wiring\./);
+    expect(note).toMatch(/Its setup for the next install: 1 Wiring: .*; 4 Display: no screen set up; 5 Card: .*; 6 Build & Flash: .*\. The next step is Wiring\./);
     expect(note).not.toMatch(/SERIAL-123|COM\d|kylo_house/);
     expect(note.length).toBeLessThan(1500);
   });

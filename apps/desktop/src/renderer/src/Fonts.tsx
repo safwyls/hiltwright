@@ -7,7 +7,7 @@
 // the saber plugged in now, for a small fix with no flash.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FETT263_REQUIRED_VOICE_PACK, propFamily, copyAnywayQuestion, saberCanReadFileSystem, shouldAskBeforeCopy, type VoicePackStatus } from '@hiltwright/core';
+import { FETT263_REQUIRED_VOICE_PACK, displayMoment, propFamily, copyAnywayQuestion, saberCanReadFileSystem, shouldAskBeforeCopy, type VoicePackStatus } from '@hiltwright/core';
 import type { CardInfo, FontEntry, LibraryFont, PackInfo, VoicePackChoice, VoicePackInfo } from '../../shared/api';
 import type { Workspace } from './workspace';
 import type { Board } from './board';
@@ -25,6 +25,8 @@ import { duringWork } from './work';
 import { errorText } from './errorText';
 import { aboutTime, copySeconds } from './copyRate';
 import { rememberVoiceOn, voiceNeedText } from './voiceChoice';
+import { displayNeedText } from './displayChoice';
+import { list as andList } from './padGuess';
 import { useCardCheck } from './useCardCheck';
 import { useCardTrip } from './cardTrip';
 import { itemOf } from './pageParts';
@@ -446,8 +448,8 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
               <span className="col grow" style={{ gap: 6, minWidth: 0 }}>
                 <b style={{ fontWeight: 600 }}>{trip.prepping ? trip.prepping
                   : trip.copyWork ? `Before ${ws.saber.name} is flashed, its card needs:`
-                  : trip.cardReady ? `${ws.saber.name}’s card is ready for the flash${check.cardCheck?.source === 'saber' ? ', as the saber reads it' : ''}: it has the chosen fonts${trip.voiceNeed === null && prop === 'fett263' ? ' and a working voice pack' : ''}.`
-                  : check.cardChecking ? `Checking ${ws.saber.name}’s card…`
+                  : trip.cardReady ? `${ws.saber.name}’s card is ready for the flash${check.cardCheck?.source === 'saber' ? ', as the saber reads it' : ''}: it has ${andList(['the chosen fonts', ...(trip.voiceNeed === null && prop === 'fett263' ? ['a working voice pack'] : []), ...(trip.displayOn ? ['the display’s pictures'] : [])])}.`
+                  : check.cardChecking || trip.displayPending ? `Checking ${ws.saber.name}’s card…`
                   : trip.cardKnown && trip.notInLibrary.length ? `${ws.saber.name}’s card is missing fonts that Hiltwright has no copy of.`
                   : trip.cardKnown ? `${ws.saber.name}’s card has the chosen fonts, but its voice pack could not be checked${check.voiceWhy ? `: ${check.voiceWhy}` : ''}.`
                   : `${ws.saber.name}’s card has not been read yet${check.voiceWhy ? ` (${check.voiceWhy})` : ''}. Put it in a card reader: it is found by itself.`}</b>
@@ -456,12 +458,14 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
                 {trip.copyWork && !trip.prepping && <>
                   {trip.fontsToCopy.length > 0 && <span className="small">· Copy {trip.fontsToCopy.map((f) => f.folder).join(', ')} ({mb(trip.copyBytes)}){trip.onCardNow ? '' : ', skipping any already on it'}.</span>}
                   {trip.voiceNeed && <span className="small">· {voiceNeedText(trip.voiceNeed.why, trip.voiceName, check.voice)} What it replaces is kept on this computer.</span>}
+                  {trip.displayNeed && <span className="small">· {displayNeedText(trip.displayNeed)}{trip.displayNeed === 'put' ? ' Pictures of your own that they replace are kept on this computer.' : ''}</span>}
                   {trip.clearPresets && <span className="small">· Remove its presets file, so it starts with your staged list after the flash. A snapshot of its own presets is kept first.</span>}
                   <span className="hint" style={{ overflowWrap: 'anywhere' }}>{trip.inReader
                     ? (trip.sharedRoot ? `The card is borrowed over ${ws.saber.name}’s USB: slow, ${aboutTime(copySeconds(trip.copyBytes, 'saber'))} for this.` : `In the card reader (${check.cardCheck?.source === 'reader' ? check.cardCheck.root : ''}): ${aboutTime(copySeconds(trip.copyBytes, 'reader'))} for this.`)
                     : `Take the card out of ${ws.saber.name} and put it in a card reader on this computer: it is found by itself. ${trip.copyBytes > 0 ? `About ${aboutTime(copySeconds(trip.copyBytes, 'reader')).replace(/^about /, '')} in a reader; ${aboutTime(copySeconds(trip.copyBytes, 'saber'))} if you borrow the card from the saber over USB.` : ''}`}</span>
                 </>}
                 {trip.notInLibrary.length > 0 && <span className="small">{trip.notInLibrary.join(', ')} {trip.notInLibrary.length === 1 ? 'is' : 'are'} not in your font library, so {trip.notInLibrary.length === 1 ? 'it' : 'they'} cannot be copied. <button type="button" className="holo" onClick={() => go('fonts')}>Fonts</button></span>}
+                {trip.fontPictures.length > 0 && !trip.prepping && <span className="small">{trip.fontPictures.map((f) => `${f.font} brings its own display picture for ${andList(f.moments.map((m) => displayMoment(m).name))}`).join('. ')}. ProffieOS shows a font’s own in place of yours.</span>}
               </span>
               {trip.cardWork && trip.inReader && !trip.prepping && <button type="button" className={`btn sm ${trip.presetsAtFlash ? '' : 'pri'}`} style={{ alignSelf: 'center' }} disabled={working || usbBusy} onClick={() => void trip.prepare().then(() => scan(true))}><span className="b"><span className="i"><Icon name="sd" />{trip.presetsAtFlash ? 'Remove it now' : 'Prepare the card'}</span></span></button>}
             </div>}

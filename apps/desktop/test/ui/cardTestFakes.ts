@@ -4,11 +4,11 @@
 // check per saber, the saber's answers per connection, presets cleared this session) never carry between tests.
 
 import { vi } from 'vitest';
-import type { FontReport, PresetRecord, SaberConfigModel, VoicePackStatus } from '@hiltwright/core';
-import type { CardInfo, DriveLook, FontEntry, LibraryFont, MountedDrive, PackInfo, SaberRecord, VoicePackChoice } from '../../src/shared/api';
+import { contentHash, displayMark, type DisplayCard, type FontReport, type PresetRecord, type SaberConfigModel, type Visualizer, type VoicePackStatus } from '@hiltwright/core';
+import type { CardInfo, DisplayOnCard, DriveLook, FontEntry, LibraryFont, MountedDrive, PackInfo, SaberRecord, VoicePackChoice } from '../../src/shared/api';
 import type { Board, BoardInfo } from '../../src/renderer/src/board';
 import { forgetCardRead } from '../../src/renderer/src/cardCache';
-import { fontLibraryList, packList, voicePackList } from '../../src/renderer/src/sharedLists';
+import { fontLibraryList, packList, visualizerList, voicePackList } from '../../src/renderer/src/sharedLists';
 
 let seq = 0;
 export const uid = (prefix: string) => `${prefix}-${++seq}-${Math.random().toString(36).slice(2, 8)}`;
@@ -76,12 +76,15 @@ export interface ApiState {
   library: LibraryFont[];
   packs: PackInfo[];
   voicePacks: VoicePackChoice[];
+  /** What sd.displayOnCard answers, and the owner's own visualizers. */
+  display: DisplayOnCard;
+  visualizers: Visualizer[];
 }
 
 export type FakeApi = ReturnType<typeof fakeApi>;
 
 export function fakeApi(start: Partial<ApiState> = {}) {
-  const state: ApiState = { cards: [], contents: {}, readError: null, mounted: [{ root: 'C:\\', volumeId: 'SYSTEM01' }], configFiles: {}, library: [], packs: [], voicePacks: [], ...start };
+  const state: ApiState = { cards: [], contents: {}, readError: null, mounted: [{ root: 'C:\\', volumeId: 'SYSTEM01' }], configFiles: {}, library: [], packs: [], voicePacks: [], display: { mark: null, ours: false, fonts: [] }, visualizers: [], ...start };
   /** Every write to a card, in order. */
   const writes: string[] = [];
   /** A copy onto a card: the font is on it afterwards, and the card has been written to (so a read of it is stale). */
@@ -109,6 +112,13 @@ export function fakeApi(start: Partial<ApiState> = {}) {
         c.voice = GOOD_VOICE;
         return { status: GOOD_VOICE, backup: null, replaced: 0 };
       }),
+      displayOnCard: vi.fn(async () => state.display),
+      writeDisplay: vi.fn(async (root: string, c: DisplayCard | null) => {
+        writes.push(`writeDisplay ${root} ${c ? c.shows.map((s) => s.moment).join(' ') : 'none'}`);
+        const mark = displayMark(c, contentHash);
+        state.display = { ...state.display, mark, ours: !!c };
+        return { mark, backup: null, files: c?.shows.length ?? 0 };
+      }),
       onCopyProgress: vi.fn(() => () => {}),
       voicePacks: vi.fn(async () => ({ packs: state.voicePacks, support: null, source: null, credit: null })),
     },
@@ -125,6 +135,7 @@ export function fakeApi(start: Partial<ApiState> = {}) {
         return entry(root, name);
       }),
     },
+    visualizers: { list: vi.fn(async () => state.visualizers) },
     library: {
       linkCard: vi.fn(async (id: string, _card: { serial: string; label: string | null }) => saberRecord({ id })),
     },
@@ -134,12 +145,12 @@ export function fakeApi(start: Partial<ApiState> = {}) {
 
 /**
  * Put the fake API in place as window.hiltwright, forget cards read by earlier tests, and load the shared lists (font
- * library, font packs, voice packs) from it so a hook sees this test's lists from its first render.
+ * library, font packs, voice packs, visualizers) from it so a hook sees this test's lists from its first render.
  */
 export async function installApi(f: FakeApi): Promise<void> {
   (globalThis as unknown as { hiltwright: unknown }).hiltwright = f.api;
   forgetCardRead();
-  await Promise.all([fontLibraryList.refresh(), packList.refresh(), voicePackList.refresh()]);
+  await Promise.all([fontLibraryList.refresh(), packList.refresh(), voicePackList.refresh(), visualizerList.refresh()]);
 }
 
 // ---- the board ----

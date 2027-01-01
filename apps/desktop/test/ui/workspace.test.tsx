@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The saber being worked on and its build model (workspace.ts): which saber is picked, when it is live, and the
-// five-step install flow's labels and next step. Written from the behaviour the install flow promises.
+// six-step install flow's labels and next step. Written from the behaviour the install flow promises.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { withWiringConfirmation, type ModelBlade, type SaberConfigModel } from '@hiltwright/core';
@@ -236,15 +236,23 @@ describe('fonts the saber lacked when last read', () => {
 });
 
 describe('flowStatus', () => {
-  it('lists the five steps in order', () => {
-    expect(flowStatus(ws(model())).map((s) => s.step)).toEqual(['wiring', 'fonts', 'presets', 'card', 'build']);
+  it('lists the six steps in order', () => {
+    expect(flowStatus(ws(model())).map((s) => s.step)).toEqual(['wiring', 'fonts', 'presets', 'display', 'card', 'build']);
   });
 
   it('goes through the steps one after the other, to the last', () => {
     const ids = INSTALL_STEPS.map((s) => s.id);
     expect(ids).toEqual(flowStatus(ws(model())).map((s) => s.step));
     expect(Object.entries(STEP_AFTER)).toEqual(ids.slice(0, -1).map((id, i) => [id, ids[i + 1]]));
-    expect([stepNumber('wiring'), stepNumber('build')]).toEqual([1, 5]);
+    expect([stepNumber('wiring'), stepNumber('build')]).toEqual([1, 6]);
+  });
+
+  it('says whether the saber has a screen, and how many pictures are picked for one', () => {
+    expect(label(ws(null), 'display')).toBe('no screen set up');
+    expect(label(ws(model()), 'display')).toBe('no screen set up');
+    expect(label(ws(model({ display: { type: 'oled-128x32' } })), 'display')).toBe('no pictures picked yet');
+    expect(label(ws(model({ display: { type: 'oled-128x32', shows: { on: 'hwv_hum' } } })), 'display')).toBe('1 picture picked');
+    expect(label(ws(model({ display: { type: 'oled-128x32', shows: { on: 'hwv_hum', clsh: 'hwv_shock' } } })), 'display')).toBe('2 pictures picked');
   });
 
   it('says wiring is not started without a model', () => {

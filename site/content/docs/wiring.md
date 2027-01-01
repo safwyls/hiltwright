@@ -70,7 +70,7 @@ A config also has settings of its own (its `#define` lines). Hiltwright writes i
 | --- | --- |
 | `ORIENTATION`, `ORIENTATION_ROTATION`, `INVERT_ORIENTATION` | How the board is mounted. Without this setting, gestures, twist, stab and blade angle use the wrong axes. |
 | `BLADE_DETECT_PIN` | A switch that tells when a blade is plugged in. |
-| `ENABLE_SSD1306`, `INCLUDE_SSD1306`, `OLED_FLIP_180`, `OLED_MIRRORED` | A small OLED display. |
+| `ENABLE_SSD1306`, `INCLUDE_SSD1306`, `OLED_FLIP_180`, `OLED_MIRRORED` | A small OLED display. You see and change this one on [Display](display.html). |
 | `ENABLE_SERIAL` | A Bluetooth or serial module. |
 | `VOLUME`, `BOOT_VOLUME`, `CLASH_THRESHOLD_G` | The installer's volume and clash sensitivity, in place of Hiltwright's 1800 and 3.5. |
 

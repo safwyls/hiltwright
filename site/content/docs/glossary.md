@@ -55,7 +55,7 @@ See Sound font.
 Turning the blade on or off by moving the saber, such as a swing or a twist, instead of pressing a button. You choose gestures on the [Wiring](wiring.html#gestures) page, and they go on with the next install.
 
 ## Install
-Two meanings. In the sidebar, Install is the five steps that set a saber up: Wiring, Fonts, Presets, Card, and Build & Flash. As an action, an install is writing newly built firmware to the saber over USB. Hiltwright takes a backup first, writes the firmware, then waits for the saber to start again. Also see Flash and Live.
+Two meanings. In the sidebar, Install is the six steps that set a saber up: Wiring, Fonts, Presets, Display, Card, and Build & Flash. As an action, an install is writing newly built firmware to the saber over USB. Hiltwright takes a backup first, writes the firmware, then waits for the saber to start again. Also see Flash and Live.
 
 ## Lightning block
 An effect for blocking Force lightning. Crackles run along the blade while the block is held.

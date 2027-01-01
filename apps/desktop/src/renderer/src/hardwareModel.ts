@@ -1,7 +1,7 @@
 // Pure model behind the hardware editor: pins per board, blade kinds, the pin table and its conflicts.
 // No React and no DOM here, so it is unit-tested directly (apps/desktop/test/hardware.test.ts).
 
-import { BOARD_PADS, BOARD_PINS, BUTTON_NAMES, DEFAULT_BUTTON_PINS, bladeKind, bladePowerPins, buttonPinProblems, buttonPins, chainRanges, chainRoots, sharedPowerPins, wiringProblems, type BladeKind, type BladeRole, type BoardModel, type ButtonModel, type ModelBlade, type PowerOption } from '@hiltwright/core';
+import { BOARD_PADS, BOARD_PINS, BUTTON_NAMES, DEFAULT_BUTTON_PINS, bladeKind, bladePowerPins, buttonPinProblems, buttonPins, chainRanges, chainRoots, displayOf, sharedPowerPins, wiringProblems, type BladeKind, type BladeRole, type BoardModel, type ButtonModel, type ModelBlade, type PowerOption } from '@hiltwright/core';
 
 export type Kind = BladeKind;
 
@@ -166,15 +166,15 @@ export function padLabel(board: BoardModel, pin: string): string {
   return [...p.left, ...p.top, ...p.right].find((x) => x.pin === pin)?.label ?? pinLabel(board, pin);
 }
 
-/** The pads the installer's own settings take (boardDefines): a blade-detect switch, a serial module, a display. */
-export function settingPads(m: Pick<ButtonModel, 'board' | 'boardDefines'>): Map<string, string> {
+/** The pads taken by something that is neither a blade nor a button: the installer's blade-detect switch or serial module (boardDefines), and the display. */
+export function settingPads(m: Pick<ButtonModel, 'board' | 'boardDefines' | 'display'>): Map<string, string> {
   const out = new Map<string, string>();
   for (const d of m.boardDefines ?? []) {
     const [name, value] = d.split(' ');
     if (name === 'BLADE_DETECT_PIN' && value) out.set(value, 'Blade detect');
     if (name === 'ENABLE_SERIAL') for (const pin of m.board === 'V3' ? ['blade8Pin', 'blade9Pin'] : ['blade5Pin', 'blade6Pin']) out.set(pin, 'Serial');
-    if (name === 'ENABLE_SSD1306' || name === 'INCLUDE_SSD1306') for (const pin of ['i2cDataPin', 'i2cClockPin']) out.set(pin, 'Display');
   }
+  if (displayOf(m) || m.boardDefines?.includes('INCLUDE_SSD1306')) for (const pin of ['i2cDataPin', 'i2cClockPin']) out.set(pin, 'Display');
   return out;
 }
 

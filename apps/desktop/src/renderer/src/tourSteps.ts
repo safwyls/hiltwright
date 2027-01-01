@@ -29,7 +29,7 @@ export const TOUR: TourChapter[] = [
         title: 'From plan to installed saber',
         target: 'nav-install',
         text: [
-          'Install\'s numbered steps take a saber from a plan to an installed board: 1 Wiring, 2 Fonts, 3 Presets, 4 Card, 5 Build & Flash.',
+          'Install\'s numbered steps take a saber from a plan to an installed board: 1 Wiring, 2 Fonts, 3 Presets, 4 Display, 5 Card, 6 Build & Flash.',
           'Live, below them, changes a saber that is plugged in now. The Armory, on top, is where you pick a saber.',
         ],
       },
@@ -189,7 +189,19 @@ export const TOUR: TourChapter[] = [
     ],
   },
   {
-    id: 'card', name: '4 Card', page: 'card', steps: [
+    id: 'display', name: '4 Display', page: 'display', steps: [
+      {
+        title: 'A saber with a screen',
+        target: 'display-main',
+        text: [
+          'Some hilts have a small screen. Say which kind and how it sits, then pick what it shows when the saber is waiting, lit or in a clash.',
+          'The example saber has none, and neither do most sabers: skip this step then.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'card', name: '5 Card', page: 'card', steps: [
       {
         title: 'The card, in one trip',
         target: 'card-trip',
@@ -208,7 +220,7 @@ export const TOUR: TourChapter[] = [
     ],
   },
   {
-    id: 'build', name: '5 Build & Flash', page: 'build', steps: [
+    id: 'build', name: '6 Build & Flash', page: 'build', steps: [
       {
         title: 'Four steps to the saber',
         target: 'build-steps',
@@ -403,6 +415,30 @@ export const TOUR: TourChapter[] = [
         text: [
           'Pick a font to play its sounds, note who made it, and copy it to a card.',
           '"Demo room" lets you hear it on a blade.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'visualizers', name: 'Visualizers', page: 'visualizers', steps: [
+      {
+        title: 'Pictures for the screen',
+        target: 'viz-grid',
+        text: [
+          'Visualizers are the moving pictures a saber\'s small screen can show. Hiltwright\'s own are here, with any you build.',
+          'Each one plays here dot for dot, as the screen shows it.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'viz-editor', name: 'Visualizer editor', page: 'viz-editor', steps: [
+      {
+        title: 'Build your own picture',
+        target: 'viz-stage',
+        text: [
+          'Pick elements on the left, such as a waveform, a starfield or your own words, and drag them where they belong.',
+          'The settings are on the right, and the bars underneath say when each element shows.',
         ],
       },
     ],

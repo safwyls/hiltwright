@@ -28,7 +28,7 @@ Under the saber's name are two panels, and the bright one is the one you can use
 
 If the picked saber isn't plugged in, the panel is dimmed, and the panel's button is off and says "Plug it in to adjust". If the picked saber is plugged in while another saber is connected, the button says "Connect to (saber) on (port)" and switches to the picked saber. If another saber is connected, a link offers to pick that one. A saber you set up ahead has no firmware, so there's nothing to adjust live.
 
-**Change its setup.** The wiring, fonts and presets for the next install. Nothing on the saber changes until you install (with the saber's card in a card reader for the copy). The panel lists the four Install steps, with a tick on each one that is done (see Progress steps below). Press a step to go to it, or **Continue with** the next one.
+**Change its setup.** The wiring, fonts and presets for the next install. Nothing on the saber changes until you install (with the saber's card in a card reader for the copy). The panel lists the six Install steps, with a tick on each one that is done (see Progress steps below). Press a step to go to it, or **Continue with** the next one.
 
 ## Plan a saber ahead
 
@@ -108,15 +108,16 @@ The same connection state is always in the top bar, on every page.
 
 ## Progress steps
 
-The "Change its setup" panel lists the four Install steps and how far this saber has got. A tick means the step is done and the bright one is next. Press a step to go to it, or press **Continue with** the next step's name to go there.
+The "Change its setup" panel lists the six Install steps and how far this saber has got. A tick means the step is done and the bright one is next. Press a step to go to it, or press **Continue with** the next step's name to go there.
 
 The ticks mean:
 
 1. Wiring: you have confirmed the wiring.
 2. Fonts: you have chosen at least one font for the saber.
 3. Presets: the saber has presets in Hiltwright.
-4. Card: the card had every chosen font when the saber last listed them.
-5. Build & Flash: the saber's firmware has been built and flashed from the current setup, with no styles left queued and no staged presets waiting.
+4. Display: the saber has a screen set up, with at least one picture picked. A saber without a screen never gets this tick, and the page never asks you to go on with this step.
+5. Card: the card had every chosen font when the saber last listed them.
+6. Build & Flash: the saber's firmware has been built and flashed from the current setup, with no styles left queued and no staged presets waiting.
 
 With no saber picked, the page says "Start here". Styles are chosen on the Presets step, and you make and try new ones in the Workshop (see [Styles](styles.html)).
 

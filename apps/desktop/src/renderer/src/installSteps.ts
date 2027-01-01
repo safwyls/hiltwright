@@ -8,6 +8,7 @@ export const INSTALL_STEPS: readonly InstallStep[] = [
   { id: 'wiring', title: 'Wiring', icon: 'blade' },
   { id: 'fonts', title: 'Fonts', icon: 'fonts' },
   { id: 'presets', title: 'Presets', icon: 'presets' },
+  { id: 'display', title: 'Display', icon: 'display' },
   { id: 'card', title: 'Card', icon: 'sd' },
   { id: 'build', title: 'Build & Flash', icon: 'build' },
 ];
@@ -17,4 +18,4 @@ export const stepTitle = (id: FlowStep): string => INSTALL_STEPS.find((s) => s.i
 export const stepNumber = (id: FlowStep): number => INSTALL_STEPS.findIndex((s) => s.id === id) + 1;
 
 /** The step after each one, for the Next card. The last step has none. */
-export const STEP_AFTER = { wiring: 'fonts', fonts: 'presets', presets: 'card', card: 'build' } as const satisfies Partial<Record<FlowStep, FlowStep>>;
+export const STEP_AFTER = { wiring: 'fonts', fonts: 'presets', presets: 'display', display: 'card', card: 'build' } as const satisfies Partial<Record<FlowStep, FlowStep>>;

@@ -4,7 +4,7 @@ summary: Turn the saber's setup into firmware, flash it over USB with a backup f
 section: Install
 order: 5
 ---
-Step 5 is Build & Flash, where the saber's wiring, presets and styles become firmware and that firmware is flashed onto the saber. The SD card is made ready one step earlier, on [Card](card.html). You never have to read C++, since Hiltwright writes the settings file for you.
+Step 6 is Build & Flash, where the saber's wiring, presets and styles become firmware and that firmware is flashed onto the saber. The SD card is made ready one step earlier, on [Card](card.html). You never have to read C++, since Hiltwright writes the settings file for you.
 
 ## The steps
 
