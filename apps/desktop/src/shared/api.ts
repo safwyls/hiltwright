@@ -374,8 +374,12 @@ export interface HiltwrightApi {
      * second. Null when nothing was chosen.
      */
     exportFile(ids: string[], as: VisualizerFileKind, fps?: number): Promise<{ file: string; count: number; fps: number } | null>;
-    /** Ask for a .hwviz file and add its visualizers: `added` are their ids, `same` were already here, `refused` failed the check. Null when nothing was chosen. */
-    importFile(): Promise<{ added: string[]; same: number; refused: number } | null>;
+    /**
+     * Ask for a .hwviz file and add its visualizers: `added` are their ids, `same` were already here, `refused` failed
+     * the check. Or for a BMP or a PBM, which becomes one visualizer that plays its frames at `fps`: `picture` says how
+     * many the file has and how many of them there is time to show. Null when nothing was chosen.
+     */
+    importFile(fps?: number): Promise<{ added: string[]; same: number; refused: number; picture?: { frames: number; shown: number; fps: number } } | null>;
   };
   snapshots: {
     list(saberId: string): Promise<SnapshotMeta[]>;

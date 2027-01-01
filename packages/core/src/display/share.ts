@@ -1,16 +1,21 @@
 // Visualizers as a file to pass on (.hwviz): what the Visualizers page exports and imports. The file holds how each one
 // is made, not its pictures, so an imported one opens in the editor like any other. The app checks each as it checks one
 // it saves itself, so a file can bring no more than the editor could make.
+//
+// A BMP or a PBM comes in too, as a visualizer with the file's frames for its only layer.
 
+import { clamp, type ScreenSize } from './pen';
+import { packFrames, readPicture } from './picture';
+import { momentOfImage } from './setup';
 import { STARTER_VISUALIZERS } from './starters';
-import { STARTER_PREFIX, cleanVisualizer, type Visualizer } from './visualizer';
+import { MAX_SECONDS, MIN_SECONDS, STARTER_PREFIX, cleanVisualizer, displayMoment, frameCount, type Visualizer } from './visualizer';
 
 export const VISUALIZER_SHARE_FORMAT = 'hiltwright-visualizers';
 export const VISUALIZER_SHARE_VERSION = 1;
 /** The file visualizers are shared in. */
 export const VISUALIZER_SHARE_EXTENSION = 'hwviz';
-/** Far more than a file of real ones needs (one with every layer in use is about 6 KB). */
-export const VISUALIZER_SHARE_MAX_BYTES = 4 * 1024 * 1024;
+/** Far more than a file of real ones needs: one built from elements is a few KB, and one with a long, busy picture up to 200 KB. */
+export const VISUALIZER_SHARE_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface VisualizerShare {
   format: typeof VISUALIZER_SHARE_FORMAT;
@@ -37,6 +42,24 @@ export function readVisualizerShare(raw: unknown): { from: string; visualizers: 
   if (!Array.isArray(raw.visualizers) || !raw.visualizers.length) throw new Error('This visualizers file holds no visualizers.');
   const visualizers = raw.visualizers.map(cleanVisualizer).filter((v): v is Visualizer => !!v);
   return { from: typeof raw.from === 'string' ? raw.from.slice(0, 60) : 'unknown', visualizers, refused: raw.visualizers.length - visualizers.length };
+}
+
+/**
+ * A BMP or a PBM as a visualizer: one Picture that fills the screen and shows a frame of the file with each of its own,
+ * at this rate. Longer than a visualizer can last, it goes by faster and some frames are left out (`shown` is how many
+ * there are room for). `path` names it, and says which moment it is for when the file has one of ProffieOS's names.
+ */
+export function pictureVisualizer(file: Uint8Array, path: string, screen: ScreenSize, fps: number): { visualizer: Visualizer; frames: number; shown: number } {
+  const { frames, play } = readPicture(file, screen), parts = path.split(/[\\/]/), stem = parts[parts.length - 1].replace(/\.[^.]*$/, ''), moment = momentOfImage(parts[parts.length - 1]);
+  // Every font's own picture has the same name, so its folder tells them apart.
+  const words = (moment ? [displayMoment(moment).name, parts[parts.length - 2]].filter(Boolean).join(', ') : stem).replace(/[\u0000-\u001f\u007f_\s]+/g, ' ').trim().slice(0, 80).trim() || 'Picture';
+  const slug = stem.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const seconds = frames.n === 1 ? 2 : clamp(Math.round((frames.n / fps) * 100) / 100, MIN_SECONDS, MAX_SECONDS);
+  const visualizer: Visualizer = {
+    id: `viz_${slug || 'picture'}`, name: words[0].toUpperCase() + words.slice(1), by: '', about: '', play, seconds, for: moment ? [moment] : [],
+    elements: [{ id: 'picture1', kind: 'picture', box: [0, 0, 100, 100], set: { frames: packFrames(frames) } }],
+  };
+  return { visualizer, frames: frames.n, shown: Math.min(frames.n, frameCount(visualizer, fps)) };
 }
 
 /** All that a visualizer shows and says, whatever its id and name. */

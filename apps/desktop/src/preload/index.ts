@@ -46,7 +46,7 @@ const api: HiltwrightApi = {
     save: (v) => ipcRenderer.invoke('visualizers:save', v),
     remove: (id) => ipcRenderer.invoke('visualizers:remove', id),
     exportFile: (ids, as, fps) => ipcRenderer.invoke('visualizers:exportFile', ids, as, fps),
-    importFile: () => ipcRenderer.invoke('visualizers:importFile'),
+    importFile: (fps) => ipcRenderer.invoke('visualizers:importFile', fps),
   },
   snapshots: {
     list: (saberId) => ipcRenderer.invoke('snapshots:list', saberId),

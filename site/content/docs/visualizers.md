@@ -31,7 +31,7 @@ Press one to see it large. From there you can:
 | Stacked BMP | Every frame in one tall image, the first on top | Work on the frames in an image editor |
 | PBM | The file Hiltwright puts on the card | Put the picture on a card yourself |
 
-Only the `.hwviz` file can be imported again. The two images hold finished frames, and the layers can't be worked out from those.
+All three can be imported again, but only the `.hwviz` file brings the layers back. The two images hold finished frames, so each comes in as one picture.
 
 Both images are drawn for the 128 × 32 display, at the frame rate set for the saber you're working on, or 15 frames a second if that saber has no display. Hiltwright tells you which rate it used.
 
@@ -39,7 +39,15 @@ ProffieOS plays either one from a card's `common` folder once the file has the n
 
 **Export yours** saves all of your own in one `.hwviz` file, which is handy as a backup. If you plan to share one, put your name in **By** first, in the editor under **The whole picture**.
 
-**Import** takes a `.hwviz` file. Visualizers you already have are skipped. One that shares a name with a different visualizer gets "(2)" after its name, so an import never replaces anything of yours. One made with a newer Hiltwright may use an element yours doesn't have, and gets left out until you update.
+**Import** takes a `.hwviz` file, a BMP or a PBM. Visualizers you already have are skipped. One that shares a name with a different visualizer gets "(2)" after its name, so an import never replaces anything of yours. One made with a newer Hiltwright may use an element yours doesn't have, and gets left out until you update.
+
+### Import a BMP or a PBM
+
+Pictures made for a saber's display, like the `font.bmp` many sound fonts come with, can be imported too. The picture has to be 128 pixels wide and 32 tall, or taller with its frames stacked one below another, the first on top. A 1-bit BMP is what ProffieOS plays. Hiltwright also reads 16-color, 256-color and full-color ones, as long as they aren't compressed, since that's what most image editors save.
+
+Each file becomes one visualizer, with the frames in a **Picture** layer that fills the screen. You can't change what's drawn in the frames, but you can put text and other elements over them, move the layer, or make its box smaller. Neither kind of file says how fast it should play, so the picture gets the frame rate of the saber you're working on, or 15 frames a second. To play it faster or slower, change **Length** under **The whole picture** in the editor. A visualizer lasts 12 seconds at most, and a picture with more frames than fit in that time skips some.
+
+**Which dots light up** isn't what an image viewer shows you. ProffieOS ignores the colors in a 1-bit BMP and lights the dots stored as 0, which are usually the black ones, so most of these files look like black drawings on white and come out lit on dark. Hiltwright reads them the same way, so the preview matches the saber. In a 16-color, 256-color or full-color BMP the light colors are the lit ones. If a picture comes out the wrong way round, select its layer and turn on **Swap lit and dark**.
 
 ## The Visualizer editor
 

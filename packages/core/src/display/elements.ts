@@ -8,13 +8,16 @@
 import { CRYSTALS, crystalSize, crystalSolids, drawCrystal } from './crystals';
 import { GLYPH_H, GLYPH_W, gapAt, grown, letterHeight, spell, spelledWidth, type Alphabet, type Letter, type Weight } from './letters';
 import { Pen, chance, clamp, easeOut, frac } from './pen';
+import { unpackFrames } from './picture';
 
 export type SettingValue = number | string | boolean;
 export type Setting =
   | { kind: 'range'; id: string; name: string; min: number; max: number; step: number; def: number; unit?: string }
   | { kind: 'choice'; id: string; name: string; options: readonly { id: string; name: string }[]; def: string }
   | { kind: 'switch'; id: string; name: string; def: boolean }
-  | { kind: 'text'; id: string; name: string; max: number; def: string };
+  | { kind: 'text'; id: string; name: string; max: number; def: string }
+  /** Frames from a file (picture.ts). Nothing in the editor changes them, and an element without them is damaged. */
+  | { kind: 'frames'; id: string; name: string; def: '' };
 
 /** An element's settings as its drawing reads them: always there, always in range. */
 export interface Values { n(id: string): number; s(id: string): string; on(id: string): boolean }
@@ -553,7 +556,19 @@ function sign(seed: number, i: number, turn: number): number[] {
   return rows;
 }
 
-/** Every element, in the order the editor offers them. */
+/** Finished frames from a file. An import makes one; the editor's library has none to offer, as it is nothing without its file. */
+const picture: ElementKind = {
+  id: 'picture', name: 'Picture', about: 'Finished frames from a BMP or PBM file', group: 'Scenes', box: [0, 0, 100, 100],
+  settings: [{ kind: 'frames', id: 'frames', name: 'Frames', def: '' }, toggle('swap', 'Swap lit and dark', false)],
+  draw(pen, v, p) {
+    const f = unpackFrames(v.s('frames'));
+    if (!f) return;
+    const row = f.w / 8, from = Math.min(f.n - 1, Math.floor(p * f.n + 1e-6)) * row * f.h, on = v.on('swap') ? 0 : 1;
+    pen.each((x, y) => { const fx = Math.floor(((x + 0.5) * f.w) / pen.w), fy = Math.floor(((y + 0.5) * f.h) / pen.h); return ((f.bits[from + fy * row + (fx >> 3)] >> (7 - (fx & 7))) & 1) === on ? 1 : 0; });
+  },
+};
+
+/** Every element the editor offers, in its order. */
 export const ELEMENTS: readonly ElementKind[] = [wave, bars, progress, battery, stars, horizon, rain, flames, mist, bolts, rings, spinner, scanner, radar, reticle, blade, crystal, shape, frame, flash, text, signs];
-const BY_ID = new Map(ELEMENTS.map((k) => [k.id, k]));
+const BY_ID = new Map([...ELEMENTS, picture].map((k) => [k.id, k]));
 export const elementKind = (id: string): ElementKind | undefined => BY_ID.get(id);

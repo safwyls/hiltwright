@@ -22,7 +22,9 @@ The first target is the 128 x 32 OLED on I2C (SSD1306), which Proffieboards have
 
 **The card** gets its files from Install, Card, in the same trip as the fonts and the voice pack.
 
-**Files to pass on.** Any visualizer exports as a `.hwviz` file, which holds the stack of elements and is the only kind that imports again, or as finished frames: a PBM as it goes on the card, or one tall BMP. ProffieOS plays both images. It takes a 0 for a lit pixel in a BMP and never reads the colors, so our BMPs make 0 white, and an image viewer shows what the screen does.
+**Files to pass on.** Any visualizer exports as a `.hwviz` file, which holds the stack of elements, or as finished frames: a PBM as it goes on the card, or one tall BMP. ProffieOS plays both images. It takes a 0 for a lit pixel in a BMP and never reads the colors, so our BMPs make 0 white, and an image viewer shows what the screen does.
+
+All three import again. A BMP or a PBM, ours or anyone's, comes in as a visualizer with one Picture element that holds the file's frames. A 1-bit file is read as ProffieOS reads it, 0 for lit. The colored BMPs image editors save, which ProffieOS can't play, go by brightness. The editor has no empty Picture to add, since the element is nothing without its file.
 
 ## What goes on the card
 
@@ -43,4 +45,4 @@ One ProffieOS quirk to warn about: with an image for Preset change but none for 
 3. **Live elements.** Our own display controller, built into the firmware through `CONFIG_BOTTOM`, for elements that follow the sound, the swing, the battery and the preset's name. They join the same library and the same editor, marked as needing a flash.
 4. **Colour displays on 4-wire SPI** (`ENABLE_SPIDISPLAY`). Elements gain a colour. ProffieOS's own layer files for these already know the battery, volume and sound level, so some live elements come cheaply there.
 
-Also worth doing, in no order: a picture of your own as an element, and the library in the website's Workshop.
+Also worth doing: the library in the website's Workshop.

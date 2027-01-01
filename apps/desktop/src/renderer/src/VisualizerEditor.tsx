@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import {
-  BLENDS, DEFAULT_FPS, DISPLAY_MOMENTS, ELEMENTS, ELEMENT_GROUPS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_VISUALIZERS, cleanVisualizer, displayType, elementKind, frameCount, frameTime, settingValue, visualizerNotes,
+  BLENDS, DEFAULT_FPS, DISPLAY_MOMENTS, ELEMENTS, ELEMENT_GROUPS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_VISUALIZERS, cleanVisualizer, displayType, elementKind, frameCount, frameTime, settingValue, unpackFrames, visualizerNotes,
   type DisplayMomentId, type ElementKind, type Setting, type SettingValue, type VizElement, type Visualizer,
 } from '@hiltwright/core';
 import { DisplayScreen } from './DisplayScreen';
@@ -381,6 +381,7 @@ function SettingField({ s, value, onChange }: { s: Setting; value: SettingValue;
       <Select value={value as string} aria-label={s.name} onChange={(e) => onChange(e.target.value)}>{s.options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></span></label>;
     case 'switch': return <div className="row between"><span className="small">{s.name}</span><button type="button" className={`tog ${value ? 'on' : ''}`} role="switch" aria-checked={!!value} aria-label={s.name} onClick={() => onChange(!value)}><i /></button></div>;
     case 'text': return <label className="field"><span className="small">{s.name}</span><span className="input sans" style={{ height: 34 }}><input type="text" value={value as string} maxLength={s.max} aria-label={s.name} onChange={(e) => onChange(e.target.value)} /></span></label>;
+    case 'frames': { const f = unpackFrames(value as string); return <div className="row between"><span className="small">{s.name}</span><span className="hint mono">{f ? `${f.n}, ${f.w} × ${f.h} each` : 'None'}</span></div>; }
   }
 }
 

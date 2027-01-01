@@ -2,7 +2,7 @@
 // Font library. Any of them can go on any moment of a saber that has a display, and any can be opened in the editor.
 
 import { useMemo, useState } from 'react';
-import { DISPLAY_MOMENTS, STARTER_VISUALIZERS, displayMoment, displayOf, frameCount, withDisplay, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, MAX_SECONDS, STARTER_VISUALIZERS, displayMoment, displayOf, frameCount, withDisplay, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
 import type { VisualizerFileKind } from '../../shared/api';
 import type { Board } from './board';
 import type { Workspace } from './workspace';
@@ -71,11 +71,20 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
   const importFile = async () => {
     setNote(null); setBusy(true);
     try {
-      const r = await window.hiltwright.visualizers.importFile();
+      const r = await window.hiltwright.visualizers.importFile(display?.fps);
       if (!r) return;
       await visualizerList.refresh();
       // Whatever narrowed the list would hide what just came in.
       if (r.added[0]) { setSelected(r.added[0]); setQ(''); setWhose('all'); setForMoment(''); setTarget(null); setAsking(null); setExporting(null); }
+      if (r.picture) {
+        const { frames, shown, fps } = r.picture;
+        setNote({ tone: 'green', text: !r.added.length ? 'That picture is already here.' : [
+          `Picture added, ${frames === 1 ? 'a still one' : `with ${frames} frames at ${fps} frames a second`}.`,
+          shown < frames ? `At that speed the frames run past the ${MAX_SECONDS} seconds a visualizer can last, so the picture plays faster and skips some.` : '',
+          'If light and dark are the wrong way round, open the picture with Edit, select its layer and turn on Swap lit and dark.',
+        ].filter(Boolean).join(' ') });
+        return;
+      }
       const parts = [r.added.length ? `${r.added.length} ${r.added.length === 1 ? 'visualizer' : 'visualizers'} added` : 'No new visualizers', r.same ? `${r.same} already here` : '', r.refused ? `${r.refused} left out, either damaged or made with a newer Hiltwright` : ''].filter(Boolean);
       setNote({ tone: r.refused && !r.added.length ? 'red' : 'green', text: `${parts.join('; ')}.` });
     } catch (err) { setNote({ tone: 'red', text: `Not imported: ${errorText(err)}` }); } finally { setBusy(false); }
@@ -90,7 +99,7 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
           <label className="input sans" style={{ width: 190, height: 32 }}><span className="ellip">{forMoment ? `For ${displayMoment(forMoment).name}` : 'For any moment'}</span><span className="caret"><Icon name="down" /></span>
             <Select value={forMoment} aria-label="Made for" onChange={(e) => setForMoment(e.target.value as DisplayMomentId | '')}><option value="">For any moment</option>{DISPLAY_MOMENTS.filter((m) => all.some((v) => v.for.includes(m.id))).map((m) => <option key={m.id} value={m.id}>For {m.name}</option>)}</Select></label>
           <span className="row" style={{ marginLeft: 'auto', gap: 8 }}>
-            <button type="button" className="btn sm" disabled={busy} title="Add the visualizers from a .hwviz file, saved here or by someone else with Hiltwright" onClick={() => void importFile()}><span className="b"><span className="i"><Icon name="import" />Import</span></span></button>
+            <button type="button" className="btn sm" disabled={busy} title="Add the visualizers from a .hwviz file, or the frames in a BMP or PBM made for a saber's display" onClick={() => void importFile()}><span className="b"><span className="i"><Icon name="import" />Import</span></span></button>
             {library.length > 0 && <button type="button" className="btn sm" disabled={busy} title="Save all of your own visualizers in one .hwviz file" onClick={() => void exportAs('yours', 'hwviz')}><span className="b"><span className="i"><Icon name="export" />Export yours</span></span></button>}
             <button type="button" className="btn sm pri" onClick={onNew}><span className="b"><span className="i"><Icon name="plus" />Build a visualizer</span></span></button>
           </span>

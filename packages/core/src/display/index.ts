@@ -1,5 +1,6 @@
 export { hasGlyph } from './letters';
 export { monoLit, toMono, type ScreenSize } from './pen';
+export { isPictureFile, unpackFrames } from './picture';
 export { ELEMENTS, ELEMENT_GROUPS, elementKind, type ElementGroup, type ElementKind, type Setting, type SettingValue } from './elements';
 export {
   BLENDS, DISPLAY_MOMENTS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_PREFIX, boxPixels, cleanVisualizer, displayMoment, drawVisualizer, frameCount, frameTime, isMomentId, monoFrame, settingValue, visualizerNotes,
@@ -7,7 +8,7 @@ export {
 } from './visualizer';
 export { STARTER_VISUALIZERS, STARTER_VISUALIZER_IDS, SUGGESTED_SHOWS } from './starters';
 export {
-  VISUALIZER_SHARE_EXTENSION, VISUALIZER_SHARE_FORMAT, VISUALIZER_SHARE_MAX_BYTES, VISUALIZER_SHARE_VERSION, makeVisualizerShare, placeImportedVisualizers, readVisualizerShare,
+  VISUALIZER_SHARE_EXTENSION, VISUALIZER_SHARE_FORMAT, VISUALIZER_SHARE_MAX_BYTES, VISUALIZER_SHARE_VERSION, makeVisualizerShare, pictureVisualizer, placeImportedVisualizers, readVisualizerShare,
   type VisualizerShare,
 } from './share';
 export {

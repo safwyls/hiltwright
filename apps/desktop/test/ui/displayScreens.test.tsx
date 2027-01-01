@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DISPLAY_MOMENTS, ELEMENTS, STARTER_VISUALIZERS, SUGGESTED_SHOWS, cleanVisualizer, frameCount, type DisplaySetup, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, ELEMENTS, STARTER_VISUALIZERS, SUGGESTED_SHOWS, cleanVisualizer, frameCount, pictureVisualizer, type DisplaySetup, type Visualizer } from '@hiltwright/core';
 import { Display } from '../../src/renderer/src/Display';
 import { frameAt } from '../../src/renderer/src/DisplayScreen';
 import { VisualizerEditor } from '../../src/renderer/src/VisualizerEditor';
@@ -18,6 +18,8 @@ import { choose, inModel, model, mount, onSaber, pageText, saber } from './insta
 const blank: Visualizer = { id: 'viz_a', name: 'A', by: '', about: '', play: 'loop', seconds: 2, for: [], elements: [] };
 const MINE: Visualizer = { ...blank, id: 'viz_mine', name: 'Night watch', for: ['clsh'], elements: [{ id: 'wave1', kind: 'wave', box: [0, 0, 100, 100] }] };
 const OURS = STARTER_VISUALIZERS[0];
+/** Two frames from a file: all dark, then all dark again. */
+const PICTURE = pictureVisualizer(Uint8Array.from([...Buffer.from('P4\n128 64\n'), ...new Uint8Array(1024).fill(255)]), 'oled.pbm', { w: 128, h: 32 }, 8).visualizer;
 
 let kept: Visualizer[], draft: unknown, failSave: string | null;
 const bridge = {
@@ -26,7 +28,7 @@ const bridge = {
     save: vi.fn(async (v: Visualizer) => { if (failSave) throw new Error(failSave); kept = [...kept.filter((x) => x.id !== v.id), v]; return v; }),
     remove: vi.fn(async (id: string) => { kept = kept.filter((x) => x.id !== id); }),
     exportFile: vi.fn(async (ids: string[], as: string, fps?: number): Promise<unknown> => ({ file: `C:\\Users\\me\\out.${as}`, count: ids.length, fps: fps ?? 15 })),
-    importFile: vi.fn(async (): Promise<unknown> => null),
+    importFile: vi.fn(async (_fps?: number): Promise<unknown> => null),
   },
   drafts: {
     get: vi.fn(async () => (draft ? { at: '2026-12-31T10:00:00.000Z', value: draft } : null)),
@@ -299,6 +301,25 @@ describe('Workshop, Visualizers', () => {
     expect(pageText()).toContain('Not imported: notes.txt is not a visualizers file from Hiltwright.');
   });
 
+  it('imports a BMP or a PBM at the saber’s speed, and says when there is no time for every frame', async () => {
+    const { user } = show(withDisplay({ type: 'oled-128x32', fps: 8, shows: {} }));
+    const { importFile } = bridge.visualizers;
+    importFile.mockImplementationOnce(async () => { kept = [PICTURE]; return { added: [PICTURE.id], same: 0, refused: 0, picture: { frames: 2, shown: 2, fps: 8 } }; });
+    await user.click(button('Import'));
+    expect(importFile).toHaveBeenLastCalledWith(8);
+    expect(cards()[0]).toBe('Oled');
+    expect(pageText()).toContain('Picture added, with 2 frames at 8 frames a second. If light and dark are the wrong way round');
+    importFile.mockResolvedValueOnce({ added: ['viz_oled'], same: 0, refused: 0, picture: { frames: 176, shown: 96, fps: 8 } });
+    await user.click(button('Import'));
+    expect(pageText()).toContain('past the 12 seconds a visualizer can last, so the picture plays faster and skips some');
+    importFile.mockResolvedValueOnce({ added: ['viz_oled'], same: 0, refused: 0, picture: { frames: 1, shown: 1, fps: 8 } });
+    await user.click(button('Import'));
+    expect(pageText()).toContain('Picture added, a still one.');
+    importFile.mockResolvedValueOnce({ added: [], same: 1, refused: 0, picture: { frames: 1, shown: 1, fps: 8 } });
+    await user.click(button('Import'));
+    expect(pageText()).toContain('That picture is already here.');
+  });
+
   it('opens one in the editor, or starts a new one', async () => {
     const { user } = show(withDisplay());
     await user.click(card(OURS.name)); await user.click(button('Edit a copy'));
@@ -341,6 +362,19 @@ describe('Workshop, Visualizer editor', () => {
     expect(layers()).toEqual([expect.stringMatching(/^Text: /), 'Starfield']);
     await user.clear(screen.getByRole('textbox', { name: 'Words' })); await user.type(screen.getByRole('textbox', { name: 'Words' }), 'LIT');
     expect(layers()[0]).toBe('Text: LIT');
+  });
+
+  it('opens an imported picture as a layer: its frames stay as they are, its light and dark swap, and elements go over it', async () => {
+    const { user } = await open(PICTURE);
+    expect(screen.queryByRole('button', { name: 'Add Picture' })).toBeNull();
+    await user.click(within(region('Layers')).getByRole('button', { name: 'Picture' }));
+    expect(pageText()).toContain('2, 128 × 32 each');
+    await user.click(screen.getByRole('switch', { name: 'Swap lit and dark' }));
+    await user.click(button('Add Text'));
+    expect(layers()).toEqual([expect.stringMatching(/^Text: /), 'Picture']);
+    await user.click(button('Save'));
+    await waitFor(() => expect(on.saved).toHaveBeenCalled());
+    expect(kept.find((v) => v.id === PICTURE.id)!.elements[0]).toEqual({ ...PICTURE.elements[0], set: { ...PICTURE.elements[0].set, swap: true } });
   });
 
   it('saves a named one to the library, and not one without a name', async () => {

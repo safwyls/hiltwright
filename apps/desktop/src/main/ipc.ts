@@ -11,7 +11,7 @@ import { LooksStore, cleanLook, looksPath } from './looksStore';
 import { BanksStore, banksPath } from './banksStore';
 import { VisualizersStore, cleanOwnVisualizer, visualizersPath } from './visualizersStore';
 import { readDisplayOnCard, writeDisplay } from './displayCard';
-import { DEFAULT_FPS, DISPLAY_TYPES, FRAME_RATES, STARTER_VISUALIZERS, VISUALIZER_SHARE_EXTENSION, VISUALIZER_SHARE_MAX_BYTES, bmpFile, cleanDisplayCard, makeVisualizerShare, pbmFile, readVisualizerShare, type LookDef } from '@hiltwright/core';
+import { DEFAULT_FPS, DISPLAY_TYPES, FRAME_RATES, STARTER_VISUALIZERS, VISUALIZER_SHARE_EXTENSION, VISUALIZER_SHARE_MAX_BYTES, bmpFile, cleanDisplayCard, isPictureFile, makeVisualizerShare, pbmFile, pictureVisualizer, readVisualizerShare, type LookDef } from '@hiltwright/core';
 import { Snapshots } from './snapshots';
 import { lookUpWanted, portHolders, proffieBoards, proffieSerials } from './usb';
 import { activeWant, wantSerial } from './serialGate';
@@ -211,13 +211,24 @@ export function registerIpc(): void {
     console.log(`[visualizers] exported ${chosen.length} to ${basename(r.filePath)}`);
     return { file: r.filePath, count: chosen.length, fps: rate };
   });
-  handle('visualizers:importFile', async () => {
-    const r = process.env.HILTWRIGHT_DIALOG_FILE ? { canceled: false, filePaths: [process.env.HILTWRIGHT_DIALOG_FILE] } : await openDialog('visualizerShare', { title: 'Import visualizers', properties: ['openFile'], filters: [{ name: 'Hiltwright visualizers', extensions: [VISUALIZER_SHARE_EXTENSION] }] });
+  handle('visualizers:importFile', async (_e, fps: unknown) => {
+    const pictures = ['bmp', 'pbm'];
+    const r = process.env.HILTWRIGHT_DIALOG_FILE ? { canceled: false, filePaths: [process.env.HILTWRIGHT_DIALOG_FILE] } : await openDialog('visualizerShare', { title: 'Import visualizers', properties: ['openFile'], filters: [{ name: 'Visualizers and pictures', extensions: [VISUALIZER_SHARE_EXTENSION, ...pictures] }, { name: 'Hiltwright visualizers', extensions: [VISUALIZER_SHARE_EXTENSION] }, { name: 'BMP and PBM pictures', extensions: pictures }] });
     if (r.canceled || !r.filePaths[0]) return null;
     const file = r.filePaths[0];
     if ((await statFile(file)).size > VISUALIZER_SHARE_MAX_BYTES) throw new Error(`${basename(file)} is far bigger than a visualizers file should be.`);
+    const bytes = await readFile(file);
+    // By what is in it, not its name: a BMP or a PBM becomes a visualizer that plays the file's frames (core's picture.ts).
+    if (isPictureFile(bytes)) {
+      const rate = FRAME_RATES.find((x) => x === fps) ?? DEFAULT_FPS;
+      let made: ReturnType<typeof pictureVisualizer>;
+      try { made = pictureVisualizer(bytes, file, DISPLAY_TYPES[0], rate); } catch (err) { throw new Error(`${basename(file)} ${err instanceof Error ? err.message : String(err)}`); }
+      const done = await visualizersStore.import([made.visualizer]);
+      console.log(`[visualizers] imported ${basename(file)}: ${made.frames} frames, ${done.added.length ? 'added' : 'already here'}`);
+      return { ...done, refused: 0, picture: { frames: made.frames, shown: made.shown, fps: rate } };
+    }
     let raw: unknown;
-    try { raw = JSON.parse(await readFile(file, 'utf8')); } catch { throw new Error(`${basename(file)} is not a visualizers file from Hiltwright.`); }
+    try { raw = JSON.parse(bytes.toString('utf8')); } catch { throw new Error(`${basename(file)} is not a visualizers file from Hiltwright, a BMP or a PBM.`); }
     const share = readVisualizerShare(raw), done = await visualizersStore.import(share.visualizers);
     console.log(`[visualizers] imported ${basename(file)} (from ${share.from}): ${done.added.length} added, ${done.same} already here, ${share.refused} refused`);
     return { ...done, refused: share.refused };

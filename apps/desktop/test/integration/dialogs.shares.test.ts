@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { STARTER_VISUALIZERS, VISUALIZER_SHARE_MAX_BYTES, bmpFile, makeSaberShare, makeStyleShare, pbmFile, type LookDef, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
+import { STARTER_VISUALIZERS, VISUALIZER_SHARE_MAX_BYTES, bmpFile, frameCount, makeSaberShare, makeStyleShare, pbmFile, type LookDef, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
 import type { CustomProp } from '@hiltwright/core';
 import { writeZip } from '../../src/main/zip';
 import { openBridge, refusal, type Bridge } from './bridge';
@@ -80,6 +80,29 @@ describe('visualizers', () => {
       expect(await refusal(b.api.visualizers.exportFile([ours.id, STARTER_VISUALIZERS[1].id], as))).toContain('holds one visualizer');
     }
     expect((await readdir(dir)).sort()).toEqual(['x.bmp', 'x.pbm']);
+  });
+
+  it('come in from a BMP or a PBM, whatever the file is called, and go out again as the same picture', async () => {
+    const screen = { w: 128, h: 32 }, before = await onDisk();
+    const bmp = await fileWith('my_reactor.bmp', Buffer.from(bmpFile(ours, screen, 24)));
+    pick(bmp);
+    const n = frameCount(ours, 24);
+    expect(await b.api.visualizers.importFile(24)).toEqual({ added: ['viz_my_reactor'], same: 0, refused: 0, picture: { frames: n, shown: n, fps: 24 } });
+    const made = (await onDisk()).find((v) => v.id === 'viz_my_reactor')!;
+    expect(made).toMatchObject({ name: 'My reactor', by: '', play: 'loop' });
+    pick(bmp);
+    expect(await b.api.visualizers.importFile(24)).toMatchObject({ added: [], same: 1 });
+    const out = join(await b.tempDir('again'), 'again.bmp');
+    saveTo(out);
+    await b.api.visualizers.exportFile([made.id], 'bmp', 24);
+    expect(Buffer.compare(await readFile(out), await readFile(bmp))).toBe(0);
+    pick(await fileWith('clash', Buffer.from(pbmFile(STARTER_VISUALIZERS.find((v) => v.play === 'once')!, screen, 15))));
+    expect(await b.api.visualizers.importFile()).toMatchObject({ added: ['viz_clash'], picture: { fps: 15 } });
+    expect((await onDisk()).find((v) => v.id === 'viz_clash')!.play).toBe('once');
+    pick(await fileWith('small.pbm', Buffer.concat([Buffer.from('P4\n64 32\n'), Buffer.alloc(256)])));
+    expect(await refusal(b.api.visualizers.importFile())).toContain('small.pbm is 64 × 32. A picture for this display is 128 wide and 32 tall');
+    for (const id of ['viz_my_reactor', 'viz_clash']) await b.api.visualizers.remove(id);
+    expect(await onDisk()).toEqual(before);
   });
 
   it('suggest a file name Windows takes, and write nothing when the dialog is closed', async () => {

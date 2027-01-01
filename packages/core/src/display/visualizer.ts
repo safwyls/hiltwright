@@ -4,6 +4,7 @@
 import { hasGlyph } from './letters';
 import { Pen, clamp, toMono, type ScreenSize } from './pen';
 import { elementKind, type ElementKind, type SettingValue, type Values } from './elements';
+import { unpackFrames } from './picture';
 
 /** The moments a display has a picture for, by ProffieOS's own file names (display/ssd1306.h). */
 export type DisplayMomentId = 'boot' | 'font' | 'idle' | 'preon' | 'out' | 'on' | 'blst' | 'clsh' | 'force' | 'lock' | 'in' | 'pstoff' | 'lowbatt' | 'bladein' | 'bladeout';
@@ -91,6 +92,7 @@ export function settingValue(kind: ElementKind, set: Record<string, SettingValue
     case 'choice': return s.options.some((o) => o.id === v) ? (v as string) : s.def;
     case 'switch': return typeof v === 'boolean' ? v : s.def;
     case 'text': return typeof v === 'string' ? [...v].slice(0, s.max).join('') : s.def;
+    case 'frames': return typeof v === 'string' && unpackFrames(v) ? v : s.def;
   }
 }
 /** An element's settings for its drawing. */
@@ -119,7 +121,10 @@ export function cleanVisualizer(raw: unknown): Visualizer | null {
     if (box.length !== 4 || box.some((n) => n === null)) return null;
     const set: Record<string, SettingValue> = {};
     const given = isObj(e.set) ? (e.set as Record<string, SettingValue>) : undefined;
-    for (const s of kind.settings) { const v = settingValue(kind, given, s.id); if (v !== s.def) set[s.id] = v; }
+    for (const s of kind.settings) {
+      const v = settingValue(kind, given, s.id);
+      if (v !== s.def) set[s.id] = v; else if (s.kind === 'frames') return null;
+    }
     const from = Array.isArray(e.span) ? num(e.span[0], 0, 1) : null, to = Array.isArray(e.span) ? num(e.span[1], 0, 1) : null;
     elements.push({
       id: e.id, kind: kind.id, box: box as [number, number, number, number],
