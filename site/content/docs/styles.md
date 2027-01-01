@@ -112,7 +112,7 @@ A style you paste is credited to the person you name. You can fix the name later
 
 Each style is checked the same way as one you save in the app. A style that fails is left out, and the page says how many were. A style you already have isn't added twice, and a different style that happens to share an id is added beside yours, so neither replaces the other.
 
-The workshop runs the app's own Styles page, style editor and [Demo room](demo-room.html) in the browser, with no saber. Styles made there only last until the browser tab is closed, so it's worth saving the ones you want to keep.
+The workshop runs the app's own Styles page, style editor, [Visualizers](visualizers.html) and [Demo room](demo-room.html) in the browser, with no saber. Styles made there only last until the browser tab is closed, so it's worth saving the ones you want to keep.
 
 ## Your saved styles
 

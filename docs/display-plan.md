@@ -18,7 +18,7 @@ The first target is the 128 x 32 OLED on I2C (SSD1306), which Proffieboards have
 
 **Display** (Install, between Presets and Card) holds the saber's display, its orientation, and a visualizer for each moment. A moment left alone does what ProffieOS does by itself. Display is Install's step 4. Most sabers have no screen, so nothing waits for this step, and the Armory never offers it as the next one.
 
-**Visualizers** and **Visualizer editor** (Workshop) sit beside Styles and Font library.
+**Visualizers** and **Visualizer editor** (Workshop) sit beside Styles and Font library. The website's workshop has both too, with no saber: what is made there lasts the visit and comes to the app as a `.hwviz` file.
 
 **The card** gets its files from Install, Card, in the same trip as the fonts and the voice pack.
 
@@ -53,5 +53,3 @@ One ProffieOS quirk to warn about: with an image for Preset change but none for 
 2. **Prove it on a saber.** The owner's own check, on a real screen: orientation, speed, and how the dither reads.
 3. **Live elements.** Our own display controller, built into the firmware through `CONFIG_BOTTOM`, for elements that follow the sound, the swing, the battery and the preset's name. They join the same library and the same editor, marked as needing a flash.
 4. **Colour displays on 4-wire SPI** (`ENABLE_SPIDISPLAY`). Elements gain a colour. ProffieOS's own layer files for these already know the battery, volume and sound level, so some live elements come cheaply there.
-
-Also worth doing: the library in the website's Workshop.

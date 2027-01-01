@@ -1,27 +1,30 @@
 // The workshop on the website has no main process: this stands in for the preload API (window.hiltwright) with what a
-// browser can do, and nothing more. Styles made here last the visit (the tab's session storage): the app is where
-// work is kept, and "Save for the app" is how it gets there. The theme is remembered in this browser. Everything else
+// browser can do, and nothing more. Styles and visualizers made here last the visit (the tab's session storage): the
+// app is where work is kept, and "Save for the app" is how it gets there. The theme is remembered in this browser. Everything else
 // the pages might ask for (sabers, cards, flashing, the font library) answers that it needs the app, so a page that
 // reaches past what the website offers fails loudly instead of pretending.
 //
 // Imported first by the web entry: the pages read window.hiltwright as they load.
 
-import type { LookDef } from '@hiltwright/core';
+import { VISUALIZER_SHARE_EXTENSION, placeImportedVisualizers, type LookDef, type Visualizer } from '@hiltwright/core';
 import type { ContributorInfo, HiltAddMode, HiltAddResult, HiltInfo, HiltInput, HiltModelData, HiltwrightApi, PackInfo, PackMesh } from '../../shared/api';
 import { themeById } from '../../shared/themes';
 import { DEFAULT_FIT, type HiltFit, type SceneSettings } from '../../shared/demoSettings';
+import { PICTURE_EXTENSIONS, checkVisualizersSize, cleanOwnVisualizer, makeVisualizersFile, readVisualizersFile } from '../../shared/visualizerFiles';
+import { downloadFile, pickFiles } from './webFiles';
 import { listOpenFonts, openFontFolder, readOpenFont } from './webFonts';
 
 export const NEEDS_APP = 'This needs the Hiltwright app.';
 
 const STYLES_KEY = 'hiltwright.web.styles';
+const VISUALIZERS_KEY = 'hiltwright.web.visualizers';
 const THEME_KEY = 'hiltwright.web.theme';
 
 function read<T>(store: () => Storage, key: string, fallback: T): T {
   try { const raw = store().getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
 }
 function write(store: () => Storage, key: string, value: unknown): void {
-  try { store().setItem(key, JSON.stringify(value)); } catch { /* private mode, or full: the styles still last until the page closes */ }
+  try { store().setItem(key, JSON.stringify(value)); } catch { /* private mode, or full: the work still lasts until the page closes */ }
 }
 
 // Kept in memory too, so a browser that refuses storage still keeps the styles while the page is open.
@@ -36,6 +39,38 @@ const looks: HiltwrightApi['looks'] = {
   update: async (id, look) => ({ looks: saveStyles(styles.map((l) => (l.id === id ? look : l)).concat(styles.some((l) => l.id === id) ? [] : [look])), sabersUpdated: 0 }),
   remove: async (id) => saveStyles(styles.filter((l) => l.id !== id)),
   importFile: async () => { throw new Error(NEEDS_APP); },
+};
+
+// The visitor's own display visualizers, kept the same way and checked as the app checks them. Export is a download in
+// the same three kinds of file as the app's, so what is made here opens there, and Import reads them in the page.
+const storedVisualizers: unknown = read(() => sessionStorage, VISUALIZERS_KEY, []);
+let visualizersHere: Visualizer[] = (Array.isArray(storedVisualizers) ? storedVisualizers : []).map(cleanOwnVisualizer).filter((v): v is Visualizer => !!v);
+const saveVisualizers = (next: Visualizer[]): Visualizer[] => { visualizersHere = next; write(() => sessionStorage, VISUALIZERS_KEY, next); return [...next]; };
+const FILE_TYPES = { hwviz: 'application/json', bmp: 'image/bmp', pbm: 'image/x-portable-bitmap' };
+
+const visualizers: HiltwrightApi['visualizers'] = {
+  list: async () => [...visualizersHere],
+  save: async (raw) => {
+    const v = cleanOwnVisualizer(raw);
+    if (!v) throw new Error('Expected a display visualizer');
+    return saveVisualizers(visualizersHere.some((x) => x.id === v.id) ? visualizersHere.map((x) => (x.id === v.id ? v : x)) : [...visualizersHere, v]);
+  },
+  remove: async (id) => saveVisualizers(visualizersHere.filter((v) => v.id !== id)),
+  exportFile: async (ids, as, fps) => {
+    const made = makeVisualizersFile(ids, as, fps, visualizersHere, 'website');
+    const file = `${made.stem}.${made.as}`;
+    downloadFile(made.data, file, FILE_TYPES[made.as]);
+    return { file, count: made.count, fps: made.fps };
+  },
+  importFile: async (fps) => {
+    const file = (await pickFiles({ accept: [VISUALIZER_SHARE_EXTENSION, ...PICTURE_EXTENSIONS].map((x) => `.${x}`).join(',') }))?.[0];
+    if (!file) return null;
+    checkVisualizersSize(file.size, file.name);
+    const { visualizers: found, refused, picture } = readVisualizersFile(new Uint8Array(await file.arrayBuffer()), file.name, fps);
+    const { add, same } = placeImportedVisualizers(found, visualizersHere);
+    saveVisualizers([...visualizersHere, ...add]);
+    return { added: add.map((v) => v.id), same, refused, ...(picture ? { picture } : {}) };
+  },
 };
 
 const contributors = {
@@ -132,6 +167,7 @@ const known = {
     set: async (id: string) => { const t = themeById(id); write(() => localStorage, THEME_KEY, t.id); return t.id; },
   },
   looks,
+  visualizers,
   contributors,
   fontLibrary,
   packs,
