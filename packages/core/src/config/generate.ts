@@ -10,6 +10,7 @@ import { STARTER_LOOKS, formatStyleArgs, hexToColorWord, parseStyleArgs, starter
 import { BUTTON_KINDS, DEFAULT_BUTTON_PINS, buttonPinProblems, buttonPins, buttonSwitches, buttonWarnings, wiringProblems, type ButtonSwitch } from './pinRules';
 import { modelFormProblems } from './modelCheck';
 import { defineName } from './boardDefines';
+import { builtBoardDefines, type DisplaySetup } from '../display';
 import { gestureDefines, tidyGestures, type GestureSettings } from './gestures';
 import { LIBRARY_LOOKS, LOOK_FX } from '../lookLibrary';
 
@@ -172,6 +173,11 @@ export interface SaberConfigModel {
    * Hiltwright's own define of that name.
    */
   boardDefines?: string[];
+  /**
+   * The saber's display (Install › Display, docs/display-plan.md). The config holds which one it is and how it sits,
+   * in place of any display defines in `boardDefines`; what it shows is files on the card, which the generator ignores.
+   */
+  display?: DisplaySetup;
   /** Extra `#define` lines the caller wants, verbatim without the `#define`. */
   extraDefines?: string[];
   /** Hiltwright version, written into the header. */
@@ -376,8 +382,9 @@ export function generateConfig(m: SaberConfigModel): GeneratedConfig {
   }
   if (shared.length || swapping) defines.push('SHARED_POWER_PINS');
   // The installer's board settings (issue #14). One with the name of a define already listed takes its place, so the
-  // installer's VOLUME or CLASH_THRESHOLD_G replaces Hiltwright's and nothing is defined twice.
-  for (const d of m.boardDefines ?? []) {
+  // installer's VOLUME or CLASH_THRESHOLD_G replaces Hiltwright's and nothing is defined twice. The display is the one
+  // set on the Display page, when it was.
+  for (const d of builtBoardDefines(m)) {
     const at = defines.findIndex((x) => defineName(x) === defineName(d));
     if (at >= 0) defines[at] = d; else defines.push(d);
   }

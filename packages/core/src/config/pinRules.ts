@@ -2,6 +2,7 @@
 // them, in the same words. Also the pins each board has, and what a blade is built from.
 
 import type { BoardModel, ModelBlade } from './generate';
+import type { DisplaySetup } from '../display';
 import { bladePowerPins, chainRoots } from './blades';
 
 export type BladeKind = 'pixel' | 'single' | 'star' | 'motor';
@@ -133,7 +134,7 @@ export function buttonPinProblems(m: ButtonModel): WiringProblem[] {
 
 /** What buttonPinProblems and buttonWarnings read from a saber's model. */
 export interface ButtonModel {
-  board: BoardModel; buttons: number; buttonPins?: string[]; buttonKinds?: (ButtonSwitch | null)[]; blades: ModelBlade[]; boardDefines?: string[];
+  board: BoardModel; buttons: number; buttonPins?: string[]; buttonKinds?: (ButtonSwitch | null)[]; blades: ModelBlade[]; boardDefines?: string[]; display?: DisplaySetup;
   prop?: string; customProp?: { file: string; like: string | null };
 }
 

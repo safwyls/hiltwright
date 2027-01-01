@@ -165,7 +165,7 @@ Motors in this hobby almost always spin a crystal-chamber component; haptic use 
 
 **Flash and validation consequences.** The flash estimator counts distinct style instantiations across all blades, not presets times blades. Validation checks that every preset has a look for every blade, data pins are unique, sub-blade ranges fit the strip, and low-current PWM pins are not asked to drive motors or star LEDs, per board variant. Shared power pins are allowed and flagged.
 
-**Shelved.** Servos and colour displays are not in scope; neither has community traction yet. The monochrome OLED is a display, not a blade: it is configured in the Board step and its images live with each font on the SD card.
+**Displays and servos.** A small screen is a display, not a blade: it has its own page, Install › Display, and its pictures live in `common` on the SD card ([display-plan.md](display-plan.md)). The 128 x 32 OLED comes first, and colour displays on SPI once that one is proven on a saber. Servos stay out of scope.
 
 ## 8. Screen behaviour notes
 
