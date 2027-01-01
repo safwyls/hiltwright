@@ -10,7 +10,7 @@ import { buildFirmware } from '../src/main/build';
 const root = process.env.HILTWRIGHT_TOOLCHAIN_DIR;
 
 const main: ModelBlade = { id: 'b1', role: 'main', type: 'pixel', pixels: 132, order: 'GRB', extra: [], leds: [], parallel: 1, wiring: { kind: 'own', dataPin: 'bladePin', powerPins: ['bladePowerPin2', 'bladePowerPin3'] } };
-const model = (board: BoardModel, display?: DisplaySetup): SaberConfigModel => ({ name: 'hw_display', board, boardFrom: 'owner', buttons: 2, prop: 'fett263', blades: [main], presets: [{ font: 'Obi;common', track: '', name: 'Obi' }], looks: [], fonts: [], ...(display ? { display } : {}) }) as SaberConfigModel;
+const model = (board: BoardModel, display?: DisplaySetup): SaberConfigModel => ({ name: 'hw_display', board, boardFrom: 'owner', buttons: 2, prop: 'fett263', blades: [main], presets: [{ font: display ? 'common/hw-obi;Obi;common' : 'Obi;common', track: '', name: 'Obi' }], looks: [], fonts: [], ...(display ? { display } : {}) }) as SaberConfigModel;
 const PLAIN: DisplaySetup = { type: 'oled-128x32' };
 const EVERYTHING: DisplaySetup = { type: 'oled-128x32', flip: true, mirror: true, darkAfter: 5 };
 

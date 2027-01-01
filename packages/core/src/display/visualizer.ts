@@ -217,7 +217,7 @@ export function visualizerNotes(v: Pick<Visualizer, 'elements' | 'play'>): { ele
     if (!kind || e.hidden) continue;
     const values = valuesOf(kind, e.set);
     if (v.play === 'loop' && kind.oneWay?.(values)) out.push({ element: e.id, text: `${kind.name} runs from a start to an end, so the picture jumps each time the loop begins again. Set the visualizer to play once, or pick another setting.` });
-    if (kind.id === 'text') { const bad = [...new Set([...values.s('text')].filter((c) => !hasGlyph(c)))]; if (bad.length) out.push({ element: e.id, text: `The pixel letters have no ${bad.join(' ')}, so an empty box shows there.` }); }
+    if (kind.id === 'text') { const bad = [...new Set([...values.s('text')].filter((c) => c !== '\n' && !hasGlyph(c)))]; if (bad.length) out.push({ element: e.id, text: `The pixel letters have no ${bad.join(' ')}, so an empty box shows there.` }); }
   }
   return out;
 }

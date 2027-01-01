@@ -4,7 +4,7 @@
 // A card in a reader says which set it has (the mark in the note Hiltwright leaves there). With the card in the saber
 // that cannot be read, so the set last put on is remembered per saber on this computer.
 
-import { contentHash, displayMark, type DisplayCard } from '@hiltwright/core';
+import { cardPictures, contentHash, displayMark, type DisplayCard } from '@hiltwright/core';
 import type { DisplayOnCard } from '../../shared/api';
 
 export type DisplayNeed = 'put' | 'change' | 'remove';
@@ -12,20 +12,21 @@ export type DisplayNeed = 'put' | 'change' | 'remove';
 /**
  * Whether the card needs its display pictures changed. `want` is what the saber's display should show (null: nothing of
  * ours); `onCard` what a card in a reader has, or null when it is not read that way; `last` the mark last put on.
- * A saber without a display needs nothing: pictures left on its card are never shown.
+ * A saber without a display needs nothing: pictures left on its card are never shown. With no picture picked there may
+ * still be presets whose fonts name a folder for one, and the card has to have those ('put', displayNeedText's 'folders').
  */
 export function displayWork(o: { hasDisplay: boolean; want: DisplayCard | null; onCard: Pick<DisplayOnCard, 'mark' | 'ours'> | null; last: string | null }): DisplayNeed | null {
   if (!o.hasDisplay) return null;
   const had = o.onCard ? o.onCard.ours : o.last !== null;
   if (!o.want) return had ? 'remove' : null;
   if (displayMark(o.want, contentHash) === (o.onCard ? o.onCard.mark : o.last)) return null;
-  return had ? 'change' : 'put';
+  return !had ? 'put' : cardPictures(o.want).length ? 'change' : 'remove';
 }
 
-/** One line on what the card needs, for the Card step. `what` is how many pictures there are and their size. */
+/** One line on what the card needs, for the Card step. `what` is how many pictures there are and their size; empty for folders alone. */
 export function displayNeedText(why: DisplayNeed, what: string): string {
   switch (why) {
-    case 'put': return `Copy the display’s pictures (${what}).`;
+    case 'put': return what ? `Copy the display’s pictures (${what}).` : 'Make the folders the presets look for their own display pictures in.';
     case 'change': return `Copy the display’s pictures again (${what}): they have changed since.`;
     case 'remove': return 'Take the display’s pictures off: none are picked now.';
   }

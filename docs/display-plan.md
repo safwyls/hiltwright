@@ -30,6 +30,15 @@ All three import again. A BMP or a PBM, ours or anyone's, comes in as a visualiz
 
 Files go in `common`, where every preset finds them. A font folder's own image for a moment still wins over ours, as ProffieOS looks in the font's folder first.
 
+**Pictures for one preset** go in a folder of ours that the preset's font names first: `common/hw-kylo;Kylo;common`. ProffieOS takes each effect from the first folder that has it, so that folder wins over the font's own image, and every sound still comes from the font.
+
+- Two things use it: a picture picked for one preset's Preset change, and a visualizer that shows the preset's name, which is drawn once for each preset. The second is picked for every preset, so it gives way to a font's own image: the file is left out of that preset's folder.
+- The font path is compiled in, so the folders take one flash. The first time any preset needs one, every preset is given one. After that only the card changes.
+- A font path that names a folder the card lacks makes the saber say "font directory not found". So the folders are made even when empty, and never removed.
+- A `config.ini` of ours goes in beside the pictures, because a font's own may set another frame rate. ProffieOS reads the first folder's last, so ours counts.
+- ProffieOS keeps a font path in 128 bytes. A preset with no room left is told so and keeps its font as it is.
+- `hw-…` is no effect name, so ProffieOS does not look into those folders while it scans `common`.
+
 - One `.pbm` per moment. A looping visualizer is one tall image, a play-once one is a run of single images.
 - `common/config.ini` gets `ProffieOSAnimationFrameRate`, which both kinds of file follow. When Blade on has a visualizer, it also gets `ProffieOSOnImageDuration`, as ProffieOS would otherwise start the loop over every five seconds. Every other line of that file stays.
 - `common/.hiltwright-display.json` lists what we wrote, so a later trip knows what is ours. ProffieOS skips names that start with a dot.

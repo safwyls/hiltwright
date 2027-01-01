@@ -39,6 +39,9 @@ export class Pen {
     this.unit = Math.max(1, Math.round(Math.min(screen.w, screen.h) / 32));
   }
 
+  /** Another surface like this one, for something that is drawn before it is laid on here. */
+  another(): Pen { return new Pen(this.w, this.h, { w: 32 * this.unit, h: 32 * this.unit }); }
+
   /** Light one pixel to at least `b`. */
   dot(x: number, y: number, b = 1): void {
     const xi = Math.round(x), yi = Math.round(y);

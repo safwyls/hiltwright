@@ -10,7 +10,7 @@
 // model back to the saber's record.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { displayOf, wiringConfirmed, type SaberConfigModel } from '@hiltwright/core';
+import { displayOf, wiringConfirmed, withPictureFolders, type SaberConfigModel } from '@hiltwright/core';
 import type { SaberRecord } from '../../shared/api';
 import type { Board } from './board';
 import { draftModel, infoFromRecord } from './saberModel';
@@ -51,7 +51,9 @@ export function useWorkspace(board: Board, follow: 'pick' | 'board' = 'pick'): W
   const info = useMemo(() => (live ? board.info : saber ? infoFromRecord(saber) : null), [live, board.info, saber]);
   const model = useMemo(() => (saber && info ? draftModel(info, saber) : null), [saber, info]);
   useEffect(() => { if (follow === 'pick') setWorkingSaber(saber?.id ?? null); }, [saber?.id, follow]);
-  const saveModel = useCallback(async (next: SaberConfigModel) => { if (saber) await board.updateSaber({ model: next }, saber.id); }, [board, saber]);
+  // A list for the next install goes with folders for its presets' own display pictures, whoever wrote it. The saber's
+  // own list is left as the saber has it.
+  const saveModel = useCallback(async (next: SaberConfigModel) => { if (saber) await board.updateSaber({ model: next.presetsFrom ? withPictureFolders(next) : next }, saber.id); }, [board, saber]);
   return { saber, info, live, model, choose: setChosenId, saveModel, plans: board.library.filter((s) => s.planned), loading: !live && !board.libraryLoaded };
 }
 
@@ -62,8 +64,8 @@ export function starterModel(saber: SaberRecord): SaberConfigModel {
 
 /** Where the saber is in the flow, for the Armory's progress card and the next-step buttons. */
 export type FlowStep = 'wiring' | 'fonts' | 'presets' | 'display' | 'card' | 'build';
-/** How many moments the saber's display has a picture for; 0 for a saber without one. */
-export const picturesPicked = (m: SaberConfigModel | null): number => Object.keys((m && displayOf(m)?.shows) ?? {}).length;
+/** How many pictures are picked for the saber's display, for a moment or for one preset; 0 for a saber without one. */
+export const picturesPicked = (m: SaberConfigModel | null): number => { const d = m && displayOf(m); return d ? Object.keys(d.shows ?? {}).length + m.presets.filter((p) => p.picture).length : 0; };
 /**
  * The chosen fonts the card lacked when the saber last listed its fonts; null when it never has. Only a guess at the
  * card as it is now: Install › Card reads the card itself.

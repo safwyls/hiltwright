@@ -10,7 +10,7 @@ To set the display up and pick what it shows when, see [Display](display.html).
 
 ## The Visualizers page
 
-Hiltwright comes with 29 visualizers, and yours show up beside them. We built every one of ours from the same elements the editor has, so opening one is a good way to see how a picture is put together. Narrow the list with the search, with **Yours** and **Hiltwright's**, or by the moment a visualizer was made for.
+Hiltwright comes with 37 visualizers, and yours show up beside them. We built every one of ours from the same elements the editor has, so opening one is a good way to see how a picture is put together. Narrow the list with the search, with **Yours** and **Hiltwright's**, or by the moment a visualizer was made for.
 
 Press one to see it large. From there you can:
 
@@ -81,6 +81,16 @@ The **Text** element writes in plain capitals or in one of the alphabets below. 
 **Size** goes from Small up to Huge, which takes nearly the whole screen in plain letters. Taller alphabets run out of screen sooner, so Yautja and Tengwar have room up to Large, and Outer Rim and Umbaran up to Extra large. **As big as fits** picks the largest size that has room in the element's box. **Weight** makes the strokes thinner or thicker. Small and Medium letters already have strokes one dot wide, so Light looks the same as Regular at those two sizes.
 
 About 20 letters fit across the screen at the smallest size, and closer to 14 in Umbaran and Yautja. For anything longer, we recommend setting **Movement** to **Runs left** so the words scroll past.
+
+Turn on **Two lines when they fit better** to let the words break onto a second line when that makes the letters larger. The words need a space to break at.
+
+**Movement** has three ways for words to arrive, besides running past and blinking. **Unscrambles** tumbles every letter through strange signs until they come right, **Turns from Aurebesh** starts in Aurebesh and sweeps to the letters you picked, and **Comes closer** grows the words from the middle. They arrive once, so they suit a visualizer that plays once.
+
+### The preset's name
+
+Set **Shows** to **The preset's name** and the element writes the name of whichever preset the saber is on. Hiltwright makes one picture for each preset when the [Card](card.html) step runs. In the editor you see **Name to try here** in its place, so try a long name as well as a short one. [Display](display.html) explains where these pictures go and why the first one needs a flash.
+
+Leave **Size** on **As big as fits** for a name, since you can't know how long the next one will be.
 
 ### How Tengwar spells
 

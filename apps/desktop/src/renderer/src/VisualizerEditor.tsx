@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import {
-  BLENDS, DEFAULT_FPS, DISPLAY_MOMENTS, ELEMENTS, ELEMENT_GROUPS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_VISUALIZERS, TURN_STEP, cleanVisualizer, displayType, elementKind, frameCount, frameTime, settingValue, unpackFrames, visualizerNotes,
+  BLENDS, DEFAULT_FPS, DISPLAY_MOMENTS, ELEMENTS, ELEMENT_GROUPS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_VISUALIZERS, TURN_STEP, cleanVisualizer, displayType, elementKind, frameCount, frameTime, settingValue, showsPresetName, unpackFrames, visualizerNotes,
   type DisplayMomentId, type ElementKind, type Setting, type SettingValue, type VizElement, type Visualizer,
 } from '@hiltwright/core';
 import { DisplayScreen } from './DisplayScreen';
@@ -437,7 +437,7 @@ function NumberField({ name, value, min, max, step, onChange }: { name: string; 
 const Spots = ({ onPut }: { onPut: (spot: Spot) => void }) => <>{SPOTS.map((s) => <button key={s.id} type="button" className="chip" onClick={() => onPut(s.id)}>{s.name}</button>)}</>;
 
 function ElementSettings({ e, seconds, onSetting, onPatch, onPut, onShift, onGroup, onLeave }: { e: VizElement; seconds: number; /** Move it and its group by whole dots. */ onShift: (x: number, y: number, key: string) => void; onGroup: () => void; onLeave: () => void; onSetting: (s: string, v: SettingValue) => void; onPatch: (patch: Partial<VizElement>, key?: string) => void; onPut: (spot: Spot) => void }) {
-  const k = elementKind(e.kind)!;
+  const k = elementKind(e.kind)!, named = showsPresetName({ elements: [{ ...e, hidden: undefined }] });
   // In the screen's own pixels, as everything else about a small display is. A turned one's place is that of what is seen; its width and height are its own sides.
   const seen = turnedBox(e.box, e.turn, DOT);
   const px = (i: 0 | 1 | 2 | 3) => Math.round((i < 2 ? seen : e.box)[i] / DOT[i % 2]);
@@ -456,7 +456,8 @@ function ElementSettings({ e, seconds, onSetting, onPatch, onPut, onShift, onGro
       <span className="hint">{k.about}.</span>
       {e.group && <div className="col" style={{ gap: 6 }}><span className="hint">This layer is in group {e.group.toUpperCase()}, so moving the layer moves the whole group.</span>
         <span className="row wrap" style={{ gap: 6 }}><button type="button" className="chip" onClick={onGroup}>Choose the group</button><button type="button" className="chip" onClick={onLeave}>Take out of the group</button></span></div>}
-      {k.settings.map((s) => <SettingField key={s.id} s={s} value={settingValue(k, e.set, s.id)} onChange={(v) => onSetting(s.id, v)} />)}
+      {k.settings.map((s) => <SettingField key={s.id} s={named && s.id === 'text' ? { ...s, name: 'Name to try here' } : s} value={settingValue(k, e.set, s.id)} onChange={(v) => onSetting(s.id, v)} />)}
+      {named && <span className="hint">Hiltwright makes one picture for each preset, with that preset’s own name here.</span>}
       <div className="field"><span className="small">Over what is under it</span>
         <div className="seg" role="group" aria-label="Over what is under it">{BLENDS.map((b) => <button key={b.id} type="button" className={(e.blend ?? 'light') === b.id ? 'on' : ''} aria-pressed={(e.blend ?? 'light') === b.id} onClick={() => onPatch({ blend: b.id === 'light' ? undefined : b.id })}>{b.name}</button>)}</div></div>
       <div className="col" style={{ gap: 8 }}>

@@ -15,6 +15,8 @@ const px = (x: number, y: number, w: number, h: number): Box => [x / 1.28, y / 0
 const round = (cx: number, cy: number, r: number): Box => px(cx - r, cy - r, r * 2, r * 2);
 /** A plain box that keeps still. */
 const block = (box: Box, blend?: 'cut'): Part => ({ kind: 'shape', box, ...(blend ? { blend } : {}), set: { form: 'rect', pulse: 0 } });
+/** The name of the preset it is shown for, on two lines where that makes it larger. */
+const presetName = (box: Box, span?: [number, number], set?: Part['set']): Part => ({ kind: 'text', box, set: { from: 'name', text: 'PRESET NAME', two: true, ...set }, ...(span ? { span } : {}) });
 /** A gear in the middle of the screen's height. Two that touch turn opposite ways, and every one after the first needs an odd number of teeth, or teeth meet teeth. */
 const gear = (group: string, cx: number, r: number, teeth: number, speed: number): Part[] => [
   { kind: 'spinner', box: round(cx, 16, r), group, set: { segments: teeth, speed, fill: 45, core: false } },
@@ -98,6 +100,50 @@ export const STARTER_VISUALIZERS: readonly Visualizer[] = [
     { kind: 'signs', box: [3, 12, 94, 76], set: { count: 7, changes: 12 }, span: [0, 0.6] },
     { kind: 'signs', box: [3, 12, 94, 76], set: { count: 7, changes: 0, seed: 7 }, span: [0.6, 1] },
     { kind: 'flash', box: ALL, set: { hold: 60 }, blend: 'invert', span: [0.6, 1] },
+  ]),
+  viz('nameshuffle', 'Shuffled name', 'The preset’s name, tumbling out of strange signs.', 'once', 2.6, ['font', 'bladein', 'bladeout'], [
+    presetName(ALL, [0, 0.6], { move: 'scramble' }), presetName(ALL, [0.6, 1]),
+    { kind: 'flash', box: ALL, blend: 'invert', set: { hold: 90 }, span: [0.46, 0.58] },
+  ]),
+  viz('namemessage', 'Incoming name', 'The preset’s name in Aurebesh, then in plain letters, over the voice that reads it.', 'once', 4, ['font'], [
+    presetName([0, 0, 100, 75], [0, 0.6], { move: 'translate' }), presetName([0, 0, 100, 75], [0.6, 1]),
+    { kind: 'wave', box: [0, 75, 100, 25], set: { cycles: 9, height: 100, travel: 4, rough: 100, beats: 5 } },
+  ]),
+  viz('namejump', 'Out of lightspeed', 'Stars stretch into lines, and the preset’s name comes out of the flash.', 'once', 3, ['font', 'boot'], [
+    { kind: 'stars', box: ALL, set: { count: 60, streak: 0 }, span: [0, 0.16] },
+    { kind: 'stars', box: ALL, set: { count: 60, streak: 100 }, span: [0.16, 0.3] },
+    { kind: 'stars', box: ALL, set: { count: 120, speed: 2, streak: 100 }, span: [0.3, 0.42] },
+    presetName(ALL, [0.42, 1], { move: 'grow' }),
+    { kind: 'flash', box: ALL, blend: 'invert', set: { hold: 95 }, span: [0.42, 0.52] },
+  ]),
+  viz('namedecoded', 'Decoded name', 'The preset’s name types itself in Aurebesh, scrambles and comes out plain.', 'once', 3, ['font', 'bladein'], [
+    presetName([0, 12, 100, 76], [0, 0.35], { letters: 'pixel', move: 'type' }), presetName([0, 12, 100, 76], [0.35, 0.7], { move: 'scramble' }), presetName([0, 12, 100, 76], [0.7, 1]),
+    { kind: 'frame', box: ALL, set: { style: 'rails' } },
+  ]),
+  viz('namelock', 'Name lock', 'Corners close in and lock on the preset’s name.', 'once', 2.2, ['font'], [
+    { kind: 'reticle', box: ALL, set: { size: 70 }, span: [0, 0.42] },
+    presetName([8, 10, 84, 80], [0.42, 1]),
+    { kind: 'frame', box: ALL, set: { thick: 2 }, span: [0.42, 1] },
+    { kind: 'flash', box: ALL, blend: 'invert', set: { hold: 60, times: 2, fade: false }, span: [0.42, 0.6] },
+  ]),
+  viz('namedoors', 'Behind the doors', 'Two heavy doors that open on the preset’s name.', 'once', 2.6, ['font', 'bladein'], [
+    // The right door is taken away from its left by a dark bar that fills.
+    { ...block([50, 0, 50, 100]), span: [0, 0.5] },
+    { kind: 'progress', box: [50, 0, 50, 100], blend: 'cut', set: { edge: false }, span: [0.22, 0.5] },
+    { ...block([0, 0, 50, 100]), span: [0, 0.22] },
+    { kind: 'progress', box: [0, 0, 50, 100], set: { from: 100, to: 0, edge: false }, span: [0.22, 0.5] },
+    ...[px(0, 8, 128, 2), px(0, 22, 128, 2), px(63, 0, 2, 32)].map((seam): Part => ({ ...block(seam, 'cut'), span: [0, 0.22] })),
+    presetName(ALL, [0.22, 1]),
+  ]),
+  viz('nameignite', 'Ignited name', 'A little saber lights, and the preset’s name above it.', 'once', 2.6, ['font'], [
+    { kind: 'blade', box: [0, 64, 100, 36], span: [0, 0.3] },
+    { kind: 'blade', box: [0, 64, 100, 36], set: { does: 'burn' }, span: [0.3, 1] },
+    presetName([0, 0, 100, 62], [0.3, 1]),
+    { kind: 'flash', box: [0, 0, 100, 62], blend: 'invert', set: { hold: 90 }, span: [0.3, 0.42] },
+  ]),
+  viz('namekyber', 'Kyber nameplate', 'A turning crystal beside the preset’s name.', 'loop', 4, ['font', 'idle', 'on'], [
+    { kind: 'crystal', box: px(0, 0, 32, 32), turn: 270 },
+    presetName(px(30, 0, 98, 32)),
   ]),
   viz('ignite', 'Ignite', 'A little saber lights from the hilt.', 'once', 1, ['out', 'preon'], [
     { kind: 'blade', box: [2, 12, 96, 76] },

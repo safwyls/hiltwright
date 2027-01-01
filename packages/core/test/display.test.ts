@@ -564,8 +564,8 @@ describe('what a card gets', () => {
     const { card, missing } = displayCard(setup(), []);
     expect(missing).toEqual([]);
     expect(displayFiles(card!).map((f) => f.name)).toEqual(['clsh.pbm', 'on.pbm']);
-    expect(displayIni(card!)).toEqual({ ProffieOSAnimationFrameRate: 15, ProffieOSOnImageDuration: 3600000 });
-    expect(displayIni(displayCard(setup({ shows: { clsh: 'hwv_shock' } }), []).card!)).toEqual({ ProffieOSAnimationFrameRate: 15 });
+    expect(displayIni(card!.fps, card!.shows.map((s) => s.moment))).toEqual({ ProffieOSAnimationFrameRate: 15, ProffieOSOnImageDuration: 3600000 });
+    expect(displayIni(15, ['clsh'])).toEqual({ ProffieOSAnimationFrameRate: 15 });
     expect(displayCard(setup({ shows: {} }), []).card).toBeNull();
     expect(displayCard(null, []).card).toBeNull();
     expect(displayCard(setup({ shows: { on: 'viz_gone' } }), [])).toEqual({ card: null, missing: ['on'] });

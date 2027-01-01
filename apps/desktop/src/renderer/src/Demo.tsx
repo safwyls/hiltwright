@@ -9,7 +9,7 @@ import { SWINGS, movesFor } from './flourish';
 import { inDemoRoom, useShowing, type Showing } from './showing';
 import { itemOf, sleep } from './pageParts';
 import { ColourSwatch } from './ColourSwatch';
-import { PROPS, propFamily, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, showsWhileOff, type LockupType, type LookDef } from '@hiltwright/core';
+import { PROPS, propFamily, STARTER_LOOKS, argInfo, canSimulateLook, hexToColorWord, propBehaviour, registerLookSim, showsWhileOff, withoutPictureFolder, type LockupType, type LookDef } from '@hiltwright/core';
 import { BLADE_DIAMETERS, DEFAULT_SCENE, DemoScene, STRIP_DENSITIES, ledsFor, type BladeDiameter, type ControlMode, type Motion, type SceneSettings } from './demoScene';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
@@ -229,7 +229,7 @@ export function Demo({ initialLook, initialFont, board, show, inBrowser }: { ini
     const second = secondBlade > 0 ? presetBladeLoad({ ...base, blade: secondBlade, current: LOOKS.find((l) => l.id === staffLookId)?.name ?? staffLook.name }) : null;
     if (second?.lookId) { setStaffLookId(second.lookId); setStaffTried(second.colours); }
     setFromNote([main.note, look3d.staff ? second?.note : null].filter(Boolean).join(' ') || null);
-    const folder = p.font.split(';')[0];
+    const folder = withoutPictureFolder(p.font).split(';')[0];
     const from = sources.find((sr) => fonts.some((f) => f.name === folder) && sr.root === source?.root) ?? source;
     // The font may live on a different source than the one selected: try each until one has it.
     for (const sr of [from, ...sources].filter((x): x is Source => !!x)) {

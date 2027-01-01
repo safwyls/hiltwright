@@ -447,6 +447,7 @@ td.fit{width:100%;max-width:0}
 .moment{display:grid;grid-template-columns:132px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:9px 14px;text-align:left;border-bottom:var(--rule)}
 .moment:not(.on):hover{background:var(--hover)}
 .moment.on{background:color-mix(in srgb,var(--sel) 9%,transparent);box-shadow:inset 3px 0 0 var(--sel)}
+.moment.one{grid-template-columns:104px minmax(0,1fr) auto;padding:7px 14px 7px 42px}
 .vizgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-content:start}
 .vizcard .dscreen{width:100%;border-width:0 0 1px;border-radius:0;border-color:var(--line)}
 .vizcard.on{box-shadow:0 0 0 1px var(--sel)}

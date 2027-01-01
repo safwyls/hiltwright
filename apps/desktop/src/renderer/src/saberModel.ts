@@ -140,7 +140,8 @@ export function draftModel(info: BoardInfo, saber: SaberRecord, overrides: { bla
     presets: saved?.presetsFrom ? saved.presets.map((p) => ({ ...p, ...(p.looks ? { looks: blades.map((_b, k) => p.looks?.[k] ?? null) } : {}), ...(p.lookArgs ? { lookArgs: blades.map((_b, k) => p.lookArgs?.[k] ?? null) } : {}) })) : info.presets.map((p, i) => {
       const looks = matched[i]?.looks ?? [];
       const lookArgs = matched[i]?.lookArgs ?? [];
-      return { font: p.font, track: p.track, name: p.name, ...(looks.some(Boolean) ? { looks: blades.map((_b, k) => looks[k] ?? null) } : {}), ...(lookArgs.some(Boolean) ? { lookArgs: blades.map((_b, k) => lookArgs[k] ?? null) } : {}) };
+      const picture = matched[i]?.picture;
+      return { font: p.font, track: p.track, name: p.name, ...(picture !== undefined ? { picture } : {}), ...(looks.some(Boolean) ? { looks: blades.map((_b, k) => looks[k] ?? null) } : {}), ...(lookArgs.some(Boolean) ? { lookArgs: blades.map((_b, k) => lookArgs[k] ?? null) } : {}) };
     }),
     looks: saved?.looks ?? [],
     // The fonts chosen on Install › Fonts.

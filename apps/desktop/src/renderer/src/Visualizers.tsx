@@ -2,7 +2,7 @@
 // Font library. Any of them can go on any moment of a saber that has a display, and any can be opened in the editor.
 
 import { useMemo, useState } from 'react';
-import { DISPLAY_MOMENTS, MAX_SECONDS, STARTER_VISUALIZERS, displayMoment, displayOf, frameCount, withDisplay, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, MAX_SECONDS, STARTER_VISUALIZERS, displayMoment, displayOf, frameCount, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
 import type { VisualizerFileKind } from '../../shared/api';
 import type { Board } from './board';
 import type { Workspace } from './workspace';
@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import { LoadingSpace } from './Loader';
 import { Select } from './Select';
 import { errorText } from './errorText';
+import { FOLDERS_STAGED, withDisplaySetup } from './displaySetup';
 import { list } from './padGuess';
 import { useSharedList, visualizerList } from './sharedLists';
 import { VizCard, isOwn, momentsOf, playWords, sabersUsing } from './visualizerWords';
@@ -42,13 +43,14 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
   const sel = visible.find((v) => v.id === selected) ?? visible[0] ?? all.find((v) => v.id === selected) ?? all[0];
   const display = model ? displayOf(model) : null;
   const to = target ?? sel.for[0] ?? 'on';
-  const on = momentsOf(display, sel.id);
+  const on = momentsOf(model, sel.id);
 
   const use = async () => {
     if (!model || !saber || !display) return;
     try {
-      await ws.saveModel({ ...model, ...withDisplay(model, withShow(display, to, sel.id, library)) });
-      setNote({ tone: 'green', text: `${saber.name} shows ${sel.name} for ${displayMoment(to).name}. The picture goes on the card on the Card step.` });
+      const { model: next, staged } = withDisplaySetup(model, ws.info, withShow(display, to, sel.id, library), library);
+      await ws.saveModel(next);
+      setNote({ tone: 'green', text: `${saber.name} shows ${sel.name} for ${displayMoment(to).name}. The picture goes on the card on the Card step.${staged ? ` ${FOLDERS_STAGED}` : ''}` });
     } catch (err) { setNote({ tone: 'red', text: `Not saved: ${errorText(err)}` }); }
   };
   const remove = async (v: Visualizer) => {

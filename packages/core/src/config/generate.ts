@@ -123,8 +123,10 @@ export interface SaberConfigModel {
    * then drops them. `compiledArgs`: the arguments the saber runs that slot with now, filled in for a build only
    * (compiledColours) and never saved. Either is compiled in as the slot's defaults, `lookArgs` first, so a saber
    * without its presets file still shows its colours; its presets file still overrides them, argument by argument.
+   * `picture`: the visualizer a display shows when this preset is chosen. Absent: the one for every
+   * preset (display/presets.ts).
    */
-  presets: { font: string; track: string; name: string; looks?: (string | null)[]; lookArgs?: (string | null)[]; compiledArgs?: (string | null)[] }[];
+  presets: { font: string; track: string; name: string; picture?: string; looks?: (string | null)[]; lookArgs?: (string | null)[]; compiledArgs?: (string | null)[] }[];
   /** Set when the presets came from a bank rather than the saber: the draft keeps them, and the install replaces the saber's own. */
   presetsFrom?: {
     bank?: string; name: string; at: string;

@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DISPLAY_MOMENTS, ELEMENTS, STARTER_VISUALIZERS, SUGGESTED_SHOWS, cleanVisualizer, frameCount, pictureVisualizer, type DisplaySetup, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, ELEMENTS, STARTER_VISUALIZERS, SUGGESTED_SHOWS, cleanVisualizer, frameCount, pictureVisualizer, showsPresetName, type DisplaySetup, type Visualizer } from '@hiltwright/core';
 import { Display } from '../../src/renderer/src/Display';
 import { frameAt } from '../../src/renderer/src/DisplayScreen';
 import { VisualizerEditor } from '../../src/renderer/src/VisualizerEditor';
@@ -77,11 +77,13 @@ describe('the preview', () => {
 
 describe('words and lists', () => {
   it('offers those made for the moment first, then the owner’s, then the rest, each once', () => {
-    const all = [...STARTER_VISUALIZERS, MINE], clash = offeredFor('clsh', all), on = offeredFor('on', all);
+    const all = [...STARTER_VISUALIZERS, MINE], clash = offeredFor('clsh', all), on = offeredFor('on', all), font = offeredFor('font', all);
     expect(clash[0].name).toBe('Made for Clash');
     expect(clash[0].list).toContain(MINE);
     expect(on.map((g) => g.name)).toEqual(['Made for Blade on', 'Yours', 'The rest']);
-    for (const g of [clash, on]) expect(g.flatMap((x) => x.list).map((v) => v.id).sort()).toEqual(all.map((v) => v.id).sort());
+    // What most people want to see on a preset change is its name.
+    expect(font[0].list.findIndex((v) => !showsPresetName(v))).toBe(all.filter((v) => v.for.includes('font') && showsPresetName(v)).length);
+    for (const g of [clash, on, font]) expect(g.flatMap((x) => x.list).map((v) => v.id).sort()).toEqual(all.map((v) => v.id).sort());
   });
   it('makes ids that can be saved, whatever the name', () => {
     for (const name of ['', 'Night watch', 'ÅÄÖ!', '   ', 'x'.repeat(80), '9 lives']) expect(cleanVisualizer({ ...blank, id: newVisualizerId(name) }), name).not.toBeNull();
@@ -89,7 +91,7 @@ describe('words and lists', () => {
   it('says how much room a file takes, and where a visualizer is used', () => {
     expect(fileBytes({ seconds: 2 }, { w: 128, h: 32 }, 15)).toBe(30 * 512);
     expect([sizeWords(15360), sizeWords(2_340_000)]).toEqual(['15 KB', '2.3 MB']);
-    expect(momentsOf({ type: 'oled-128x32', shows: { on: 'viz_mine', clsh: 'viz_mine', idle: 'hwv_x' } }, 'viz_mine')).toEqual(['Blade on', 'Clash']);
+    expect(momentsOf(model({ display: { type: 'oled-128x32', shows: { on: 'viz_mine', clsh: 'viz_mine', idle: 'hwv_x' } }, presets: [inModel('Obi'), inModel('Darth\nMaul', 'Maul', { picture: 'viz_mine' })] }), 'viz_mine')).toEqual(['Blade on', 'Clash', 'Preset change on Darth Maul']);
     expect(momentsOf(null, 'viz_mine')).toEqual([]);
   });
 });
@@ -186,6 +188,81 @@ describe('Install, Display', () => {
     expect(onEdit).toHaveBeenCalledWith(OURS);
     await user.click(within(screen.getByRole('group', { name: 'Next step' })).getByRole('button', { name: 'Card' }));
     expect(go).toHaveBeenCalledWith('card');
+  });
+
+  describe('for a single preset', () => {
+    const lastPresets = (m: { presets: { font: string; picture?: string }[] }) => m.presets.map((p) => [p.font, p.picture]);
+    const two = (shows: DisplaySetup['shows'] = {}) => withDisplay({ type: 'oled-128x32', shows }, ['Obi;common', 'Maul;common']);
+
+    it('has its own picture for Preset change, which starts a list for the next flash with a folder for each', async () => {
+      const { user, lastSave, saves } = show(two({ font: 'hwv_shuffle' }));
+      expect(screen.queryByRole('button', { name: /^Maul/ })).toBeNull();
+      await user.click(row('Preset change'));
+      await user.click(row('Maul'));
+      expect(region('Pick for Maul')).toBeTruthy();
+      expect(row('Maul').textContent).toContain('Same as the rest');
+      await user.click(pick('Name lock'));
+      expect(lastPresets(lastSave())).toEqual([['common/hw-obi;Obi;common', undefined], ['common/hw-maul;Maul;common', 'hwv_namelock']]);
+      expect(lastSave().display!.shows).toEqual({ font: 'hwv_shuffle' });
+      expect(lastSave().presetsFrom).toMatchObject({ name: 'picture folders for the display', base: [{ name: 'Obi', font: 'Obi;common' }, { name: 'Maul', font: 'Maul;common' }] });
+      expect(pageText()).toContain('The next flash gives every preset a picture folder');
+      expect(row('Maul').textContent).toContain('Name lock');
+      expect(row('Preset change').textContent).toContain('1 preset has its own');
+      await user.click(within(region('Pick for Maul')).getByRole('button', { name: 'Take off' }));
+      expect(lastPresets(lastSave())[1]).toEqual(['common/hw-maul;Maul;common', undefined]);
+      expect(saves()).toHaveLength(2);
+    });
+
+    it('is asked for no flash by a picture every preset shares, and by one that shows the name only the first time', async () => {
+      const { user, lastSave } = show(two());
+      await user.click(row('Preset change'));
+      await user.click(pick('Shuffle(?!d)'));
+      expect(lastSave().presetsFrom).toBeUndefined();
+      await user.click(pick('Shuffled name'));
+      expect(lastSave().presetsFrom).toBeDefined();
+      expect(pageText()).toContain('Each preset gets this picture with its own name');
+      // Two pictures: one a preset.
+      expect(pageText()).toContain('2 pictures,');
+    });
+
+    it('needs nothing but the card once the saber has the folders', async () => {
+      const { user, lastSave } = show(withDisplay({ type: 'oled-128x32', shows: {} }, ['common/hw-obi;Obi;common', 'common/hw-maul;Maul;common']));
+      await user.click(row('Preset change'));
+      await user.click(pick('Name lock'));
+      expect(lastSave().presetsFrom).toBeUndefined();
+      expect(pageText()).toContain('Changing them needs no new build');
+    });
+
+    it('says when a preset added since has no folder, and adds one with the next flash when asked', async () => {
+      const { user, lastSave, saves } = show(withDisplay({ type: 'oled-128x32', shows: { font: 'hwv_namelock' } }, ['common/hw-obi;Obi;common', 'Maul;common']));
+      expect(await screen.findByText(/^Maul has a picture of its own here, but no folder/)).toBeTruthy();
+      // Nothing is staged behind the owner's back by another change.
+      await user.click(button('Upside down'));
+      expect(lastSave().presetsFrom).toBeUndefined();
+      await user.click(button('Add with the next flash'));
+      expect(saves()).toHaveLength(2);
+      expect(lastPresets(lastSave()).map(([f]) => f)).toEqual(['common/hw-obi;Obi;common', 'common/hw-maul;Maul;common']);
+      expect(screen.queryByText(/no folder/)).toBeNull();
+    });
+
+    it('goes with the display, and the folders with it', async () => {
+      const rec = withDisplay({ type: 'oled-128x32', shows: {} }, ['common/hw-obi;Obi;common']);
+      const { user, lastSave } = show({ ...rec, model: { ...rec.model!, presets: [{ ...rec.model!.presets[0], picture: 'hwv_namelock' }] } });
+      await choose(user, 'Kind of display', 'No display');
+      await user.click(button('Remove it'));
+      expect(lastSave().display).toBeUndefined();
+      expect(lastPresets(lastSave())).toEqual([['Obi;common', undefined]]);
+      expect(lastSave().presetsFrom).toBeDefined();
+    });
+
+    it('keeps a copy of the owner’s own with the saber', async () => {
+      await own(MINE);
+      const { user, lastSave } = show(two({ on: 'hwv_hum' }));
+      await user.click(row('Preset change')); await user.click(row('Obi')); await user.click(pick('Night watch'));
+      expect(lastSave().display!.own).toEqual([MINE]);
+      await user.click(row('Preset change')); await user.click(pick('Shuffle(?!d)'));
+      expect(lastSave().display!.own).toEqual([MINE]);
+    });
   });
 
   it('goes on to the Card step without a display too', async () => {

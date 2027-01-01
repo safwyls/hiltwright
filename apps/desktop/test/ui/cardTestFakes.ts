@@ -114,7 +114,7 @@ export function fakeApi(start: Partial<ApiState> = {}) {
       }),
       displayOnCard: vi.fn(async () => state.display),
       writeDisplay: vi.fn(async (root: string, c: DisplayCard | null) => {
-        writes.push(`writeDisplay ${root} ${c ? c.shows.map((s) => s.moment).join(' ') : 'none'}`);
+        writes.push(`writeDisplay ${root} ${c ? [...c.shows.map((s) => s.moment), ...(c.presets ?? []).map((p) => `${p.folder}:${p.shows.map((s) => s.moment).join(',')}`)].join(' ') : 'none'}`);
         const mark = displayMark(c, contentHash);
         state.display = { ...state.display, mark, ours: !!c };
         return { mark, backup: null, files: c?.shows.length ?? 0 };

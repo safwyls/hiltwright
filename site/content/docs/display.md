@@ -49,20 +49,42 @@ The list on the left has every moment a picture can go with. Press a moment, the
 
 Four moments that sabers seldom use are folded away at the end of the list.
 
-We left Preset change empty in the starting set on purpose, because the preset's name is usually what you want to see there.
+We left Preset change empty in the starting set on purpose, because the preset's name is usually what you want to see there. To get the name with some show around it, see below.
 
 Blade off, Blade on and Lockup can last a long time, so pick visualizers that loop for them. The page marks the ones that play once as too short.
 
 **Frames a second** is how fast the pictures play. 15 is a good middle. More is smoother and keeps the saber busier, so if the sound ever stutters, try fewer.
 
+### Show the preset's name
+
+Eight of our visualizers end on the name of the preset you just chose. In **Shuffled name** the name tumbles out of strange signs, in **Out of lightspeed** it comes out of the stars, and in **Incoming name** it starts in Aurebesh and turns into plain letters. They're listed first when you press Preset change.
+
+Pick one once and every preset gets its own picture, with its own name in it. Rename a preset later and the Card step makes that picture again. Long names go on two lines when that makes the letters larger, and names of more than 40 letters are cut short.
+
+The name isn't tied to Preset change. Any of these can go on another moment too, such as Blade put in.
+
+### Give one preset its own picture
+
+Press **Preset change** and the presets are listed under it. Press a preset, then pick a visualizer, and only that preset shows the picture. The others stay on **Same as the rest**. **Take off** puts the preset back with the rest.
+
+A picture you pick for one preset also takes the place of one its sound font brings. That's the way to replace a font's own picture without touching the font.
+
+### Why the first one needs a flash
+
+ProffieOS finds a preset's pictures through the preset's font, so each preset needs a small folder of its own there. The first time you pick a picture for one preset, or one that shows the name, Hiltwright adds those folders to your preset list, and the list goes on with the next [Build & Flash](build-and-install.html). After that flash, you can change these pictures as often as you like with only the card.
+
+If you add a preset on the saber itself later, that preset has no folder yet. The Display page says so and offers to add one with the next flash.
+
 ## Get the pictures onto the saber
 
 The pictures are files on the SD card, so they go on with the fonts on the [Card](card.html) step. Put the saber's card in a card reader and press **Prepare the card**, or open the **Display** tab on that page and press **Copy to the card** for the pictures alone. Changing a picture later needs only the card, not a new build.
 
-The files go in the card's `common` folder, where every preset can find them. Two things can keep a picture from showing:
+The files go in the card's `common` folder, where every preset can find them. Pictures for a single preset are in folders inside `common` whose names start with `hw-`. Leave those folders on the card, even an empty one, because the saber says "font directory not found" when a folder in a preset's font is missing.
+
+Two things can keep a picture from showing:
 
 - **A preset whose font leaves `common` out.** The page tells you when a preset does. On [Presets](presets.html), end the preset's font with `;common`.
-- **A sound font with pictures of its own.** ProffieOS shows a font's own picture in place of yours. The Card step names the fonts that bring one.
+- **A sound font with pictures of its own.** ProffieOS shows a font's own picture in place of one you picked for every preset. The Card step names the fonts that bring one. For Preset change, pick a picture for that preset alone to replace the font's.
 
 ## What these pictures can't do yet
 

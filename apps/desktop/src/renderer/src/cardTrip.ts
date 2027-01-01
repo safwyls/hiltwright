@@ -2,8 +2,8 @@
 // card reader (or shared over the saber's USB): the chosen fonts it lacks, the voice pack, its display's pictures, and
 // removing its presets file so a staged preset list takes effect. Done on Install › Card; Build & Flash says whether it is done.
 
-import { useEffect, useState } from 'react';
-import { displayCard, displayOf, propFamily, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
+import { useEffect, useMemo, useState } from 'react';
+import { cardPictures, displayCard, displayOf, propFamily, withoutPictureFolder, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
 import type { DisplayOnCard, LibraryFont, PackInfo, SaberRecord } from '../../shared/api';
 import { fontLibraryList, packList, useSharedList, visualizerList, voicePackList, type VoicePackList } from './sharedLists';
 import type { Board } from './board';
@@ -86,10 +86,13 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
   }, [cardCheck, hasDisplay, fontNames]);
   const readDisplay = inReader && onCardDisplay?.of === cardCheck ? onCardDisplay : null;
   const displayPending = hasDisplay && ((inReader && !readDisplay) || (!!display.own?.length && !visualizers.read));
-  const displayWant = displayCard(display, visualizers.value).card;
+  const displayWant = useMemo(() => (model ? displayCard(displayOf(model), visualizers.value, model.presets).card : null), [model, visualizers.value]);
+  const pictures = displayWant ? cardPictures(displayWant).length : 0;
   const displayNeed = saber && !displayPending ? displayWork({ hasDisplay, want: displayWant, onCard: readDisplay?.has ?? null, last: displayLastOn(saber.id) }) : null;
-  // Chosen fonts with pictures of their own for a moment that has one here: ProffieOS shows the font's.
-  const fontPictures = (readDisplay?.has?.fonts ?? []).map((f) => ({ font: f.font, moments: f.moments.filter((m) => !!display?.shows?.[m]) })).filter((f) => f.moments.length);
+  // Chosen fonts with pictures of their own for a moment that has one here: ProffieOS shows the font's. Not where every
+  // preset on that font has a picture picked for it alone, which comes before the font's.
+  const replaced = (font: string) => { const on = (model?.presets ?? []).filter((p) => withoutPictureFolder(p.font).split(';').some((x) => x.trim().toLowerCase() === font.toLowerCase())); return on.length > 0 && on.every((p) => p.picture); };
+  const fontPictures = (readDisplay?.has?.fonts ?? []).map((f) => ({ font: f.font, moments: f.moments.filter((m) => !!display?.shows?.[m] && !(m === 'font' && replaced(f.font))) })).filter((f) => f.moments.length);
   const cardWork = fontsToCopy.length > 0 || clearPresets || !!voiceNeed || !!displayNeed;
   // What only a trip to the card can do: copying fonts, a voice pack (slow over the saber's USB) and a display's pictures.
   const copyWork = fontsToCopy.length > 0 || !!voiceNeed || !!displayNeed;
@@ -110,7 +113,9 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
   const prepare = async (only?: 'display') => {
     const c = cardCheckRef.current;
     if (c?.source !== 'reader' || !saber || !model) return;
-    const work = { fonts: only ? [] : fontsToCopy, clearPresets: !only && clearPresets, link, route, voice: voiceNeed && !only ? { pack: voiceNeed.pack, name: voiceName } : null, display: displayNeed ? { want: displayWant } : null };
+    const work = { fonts: only ? [] : fontsToCopy, clearPresets: !only && clearPresets, link, route, voice: voiceNeed && !only ? { pack: voiceNeed.pack, name: voiceName } : null, display: displayNeed ? { want: displayWant } : null,
+      // A font copied now may bring a picture of its own, which one picked for every preset gives way to.
+      again: !only && !displayNeed && fontsToCopy.length > 0 && !!displayWant?.presets?.some((p) => p.shows.some((s) => s.giveWay)) };
     const left = !!only && (fontsToCopy.length > 0 || clearPresets || !!voiceNeed), justPictures = !!displayNeed && (!!only || !(fontsToCopy.length || clearPresets || voiceNeed));
     // Every write names the volume the check read: a card swapped into that reader since is refused (issue #9).
     const vol = c.card.volumeId;
@@ -148,11 +153,12 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
       }
       // After the voice pack, which brings a common folder of its own.
       if (work.display) {
-        setPrepping(work.display.want ? 'Copying the display’s pictures…' : 'Taking the display’s pictures off…');
+        setPrepping(pictures ? 'Copying the display’s pictures…' : 'Taking the display’s pictures off…');
         const r = await api().sd.writeDisplay(c.root, work.display.want, vol);
         rememberDisplayOn(saber.id, r.mark);
-        done.push(`${work.display.want ? 'copied the display’s pictures into the card’s common folder' : 'took the display’s pictures off'}${r.backup ? ` (what they replaced is kept on this computer, in ${r.backup})` : ''}`);
+        done.push(`${pictures ? 'copied the display’s pictures into the card’s common folder' : displayNeed === 'put' ? 'made the presets’ picture folders' : 'took the display’s pictures off'}${r.backup ? ` (what they replaced is kept on this computer, in ${r.backup})` : ''}`);
       }
+      if (work.again) rememberDisplayOn(saber.id, (await api().sd.writeDisplay(c.root, displayWant, vol)).mark);
       const back = work.route === 'saber' ? 'Give the card back' : 'Put the card back in the saber';
       setPrepNote({ tone: 'green', text: left ? `Hiltwright ${done.join(', ')}. The card still needs the rest of what is listed here.`
         : justPictures ? `The card is ready: Hiltwright ${done.join(', ')}. ${back}. New pictures need no flash, but a display you have just added or turned the other way up does.`
@@ -162,5 +168,5 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
     } finally { setPrepping(null); check.again(); }
   };
 
-  return { inReader, sharedRoot, route, onCardNow, fontsToCopy, notInLibrary, copyBytes, clearPresets, voiceNeed, voiceName, hasDisplay, displayWant, displayNeed, displayPending, displayOn: !!displayWant && !displayNeed && !displayPending, fontPictures, cardWork, copyWork, presetsAtFlash, cardKnown, cardReady, prepping, prepNote, prepare };
+  return { inReader, sharedRoot, route, onCardNow, fontsToCopy, notInLibrary, copyBytes, clearPresets, voiceNeed, voiceName, hasDisplay, displayWant, displayNeed, displayPending, displayOn: pictures > 0 && !displayNeed && !displayPending, fontPictures, cardWork, copyWork, presetsAtFlash, cardKnown, cardReady, prepping, prepNote, prepare };
 }

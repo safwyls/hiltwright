@@ -1,5 +1,9 @@
 // A display's pictures on the saber's card (docs/display-plan.md): one image file a moment in the card's common folder,
-// and the lines in common/config.ini they play by.
+// and the lines in common/config.ini they play by. Presets with pictures of their own have those in a folder each,
+// common/hw-something, which their fonts name, with a config.ini of ours beside them: a font may set another speed.
+//
+// A preset's folder is made even when nothing goes in it, and never taken away: the saber says "font directory not
+// found" for one its presets name and the card lacks, and an older preset list may still name it.
 //
 // common holds the owner's own things too, so it is never cleared. An image already there for a moment we have a
 // picture for is copied to this computer and then taken out: ProffieOS would otherwise play one or the other at random.
@@ -12,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { contentHash, displayFiles, displayIni, displayMark, iniValue, mergeIni, momentOfImage, type DisplayCard, type DisplayMomentId } from '@hiltwright/core';
+import { contentHash, displayFiles, displayIni, displayMark, iniValue, isPictureFolder, mergeIni, momentOfImage, presetFiles, type DisplayCard, type DisplayMomentId } from '@hiltwright/core';
 import type { DisplayOnCard, DisplayWritten } from '../shared/api';
 import { cardFree, isDir, noteCardWritten } from './sd';
 
@@ -20,11 +24,16 @@ export const DISPLAY_NOTE = '.hiltwright-display.json';
 /** A new file's name until it is moved in. */
 const STAGED = '.hiltwright-new-';
 
-/** What we wrote: the card's mark (null while a run is under way), each file with its hash, and each config.ini line with what it was before. */
+/** What we wrote: the card's mark (null while a run is under way), each file (`on.pbm`, `hw-kylo/font.pbm`) with its hash, and each config.ini line with what it was before. */
 interface Note { version: 1; mark: string | null; files: { name: string; sha256: string }[]; ini: Record<string, { set: string; was: string | null }> }
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const plainCode = (err: unknown) => (err as { code?: string }).code ?? (err instanceof Error ? err.message.split(':')[0] : String(err));
+/** A name we could have written in common, or in a preset's folder there. */
+const couldBeOurs = (name: string): boolean => {
+  const [file, folder, ...more] = name.split('/').reverse();
+  return !more.length && (folder === undefined || isPictureFolder(folder)) && ((/^[a-z]+\.pbm$/.test(file) && !!momentOfImage(file)) || (folder !== undefined && file === 'config.ini'));
+};
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 async function readNote(common: string): Promise<Note | null> {
@@ -32,7 +41,7 @@ async function readNote(common: string): Promise<Note | null> {
     const n = JSON.parse(await readFile(join(common, DISPLAY_NOTE), 'utf8')) as unknown;
     if (!isObj(n) || !Array.isArray(n.files)) return null;
     // Only names we could have written: a note that was tampered with never points outside common.
-    const files = n.files.filter((f): f is Note['files'][number] => isObj(f) && typeof f.name === 'string' && /^[a-z]+\.pbm$/.test(f.name) && !!momentOfImage(f.name) && typeof f.sha256 === 'string');
+    const files = n.files.filter((f): f is Note['files'][number] => isObj(f) && typeof f.name === 'string' && couldBeOurs(f.name) && typeof f.sha256 === 'string');
     const ini: Note['ini'] = {};
     if (isObj(n.ini)) for (const [k, v] of Object.entries(n.ini)) if (/^ProffieOS[A-Za-z]{1,60}$/.test(k) && isObj(v) && typeof v.set === 'string' && (v.was === null || (typeof v.was === 'string' && !/[\r\n]/.test(v.was)))) ini[k] = { set: v.set, was: v.was };
     return { version: 1, mark: typeof n.mark === 'string' ? n.mark : null, files, ini };
@@ -73,12 +82,28 @@ export interface WriteDisplayOptions {
   moveIn?: (from: string, to: string) => Promise<void>;
 }
 
+/** A file for the card, by its place in common: in the folder itself (`dir` ''), or in a preset's. */
+interface CardFile { dir: string; name: string; moment: DisplayMomentId | null; bytes: Uint8Array; sha256: string }
+/** Every file a card should have. A picture that gives way is left out where the preset's font, on this card, brings its own. */
+async function filesFor(root: string, card: DisplayCard): Promise<CardFile[]> {
+  const fonts = new Map<string, Promise<DisplayMomentId[]>>();
+  const momentsOf = (font: string) => { const k = font.toLowerCase(); if (!fonts.has(k)) fonts.set(k, imagesIn(join(root, font)).then((l) => l.map((i) => i.moment))); return fonts.get(k)!; };
+  const out = displayFiles(card).map((f) => ({ ...f, dir: '' as string, moment: f.moment as DisplayMomentId | null }));
+  for (const p of card.presets ?? []) {
+    const files = presetFiles(card, p, new Set((await Promise.all(p.fonts.map(momentsOf))).flat()));
+    out.push(...files.map((f) => ({ ...f, name: `${p.folder}/${f.name}`, dir: p.folder })));
+    if (files.length) out.push({ dir: p.folder, name: `${p.folder}/config.ini`, moment: null, bytes: new TextEncoder().encode(mergeIni('', displayIni(card.fps, files.map((f) => f.moment)))) });
+  }
+  return out.map((f) => ({ ...f, sha256: sha(f.bytes) }));
+}
+const stagedName = (name: string) => `${STAGED}${name.replace('/', '~')}`;
+
 /** Put a display's pictures in common on the card at `root`; with null, take ours out. */
 export async function writeDisplay(root: string, card: DisplayCard | null, o: WriteDisplayOptions): Promise<DisplayWritten> {
   const common = join(root, 'common');
   if (!card && !(await isDir(common))) return { mark: null, backup: null, files: 0 };
-  const files = card ? displayFiles(card).map((f) => ({ ...f, sha256: sha(f.bytes) })) : [];
-  const wantIni = Object.fromEntries(Object.entries(card ? displayIni(card) : {}).map(([k, v]) => [k, String(v)]));
+  const files = card ? await filesFor(root, card) : [], pictures = files.filter((f) => f.moment).length;
+  const wantIni = Object.fromEntries(Object.entries(card ? displayIni(card.fps, card.shows.map((s) => s.moment)) : {}).map(([k, v]) => [k, String(v)]));
   const mark = displayMark(card, contentHash);
   const note = await readNote(common);
 
@@ -91,7 +116,9 @@ export async function writeDisplay(root: string, card: DisplayCard | null, o: Wr
   try {
     await mkdir(common, { recursive: true });
     for (const n of await readdir(common)) if (n.startsWith(STAGED)) await rm(join(common, n), { force: true });
-    for (const f of files) await writeFile(join(common, `${STAGED}${f.name}`), f.bytes);
+    for (const f of files) await writeFile(join(common, stagedName(f.name)), f.bytes);
+    // Made now, before the presets that name them can be on the saber.
+    for (const p of card?.presets ?? []) await mkdir(join(common, p.folder), { recursive: true });
   } catch (err) {
     await dropStaged(common);
     throw new Error(`The card could not be written to (${plainCode(err)}). Its display pictures were not changed. Check the card is in and not locked, then try again.`);
@@ -99,12 +126,18 @@ export async function writeDisplay(root: string, card: DisplayCard | null, o: Wr
 
   // 2. What goes: our own earlier files as we wrote them, and the owner's images for a moment we now have a picture for.
   const ours = new Map((note?.files ?? []).map((f) => [f.name, f.sha256]));
-  const wanted = new Set(files.map((f) => f.moment));
   const out: { rel: string; keep: boolean }[] = [];
-  for (const i of await imagesIn(common)) {
-    const had = ours.get(i.rel.toLowerCase());
-    const untouched = had !== undefined && had === sha(await readFile(join(common, i.rel)).catch(() => new Uint8Array()));
-    if (untouched || wanted.has(i.moment)) out.push({ rel: i.rel, keep: !untouched });
+  const clear = async (rel: string, wanted: boolean) => {
+    const had = ours.get(rel.toLowerCase());
+    const untouched = had !== undefined && had === sha(await readFile(join(common, rel)).catch(() => new Uint8Array()));
+    if (untouched || wanted) out.push({ rel, keep: !untouched });
+  };
+  const dirs = new Set(['', ...(card?.presets ?? []).map((p) => p.folder), ...[...ours.keys()].filter((n) => n.includes('/')).map((n) => n.split('/')[0])]);
+  for (const dir of dirs) {
+    const here = files.filter((f) => f.dir === dir), at = dir ? `${dir}/` : '';
+    for (const i of await imagesIn(join(common, dir))) await clear(`${at}${i.rel}`, here.some((f) => f.moment === i.moment));
+    // A preset folder's config.ini is ours whole. common's is the owner's, and only our lines in it change.
+    if (dir && (await stat(join(common, dir, 'config.ini')).catch(() => null))) await clear(`${at}config.ini`, here.some((f) => !f.moment));
   }
   const iniName = (await readdir(common)).find((n) => n.toLowerCase() === 'config.ini') ?? 'config.ini';
   // Read byte for byte: an owner's comments may be in any encoding.
@@ -141,7 +174,7 @@ export async function writeDisplay(root: string, card: DisplayCard | null, o: Wr
     for (const x of out) await rm(join(common, x.rel), { force: true });
     for (const f of files) {
       const to = join(common, f.name);
-      await (o.moveIn ?? rename)(join(common, `${STAGED}${f.name}`), to);
+      await (o.moveIn ?? rename)(join(common, stagedName(f.name)), to);
       if ((await stat(to)).size !== f.bytes.length) throw new Error(`${f.name} did not arrive whole`);
     }
     if (iniNow !== iniWas) { if (iniNow) await writeFile(join(common, iniName), iniNow, 'latin1'); else await rm(join(common, iniName), { force: true }); }
@@ -151,8 +184,8 @@ export async function writeDisplay(root: string, card: DisplayCard | null, o: Wr
     await dropStaged(common);
     throw new Error(`The display’s pictures were only partly written (${plainCode(err)}). Check the card is in, then do this again: it carries on from there.${backup ? ` What they replaced is kept in ${backup}.` : ''}`);
   }
-  console.log(`[display] ${root}: ${files.length} picture(s), ${bytes} bytes${backup ? `, ${keep.length} of the owner's kept in ${backup}` : ''}`);
-  return { mark, backup, files: files.length };
+  console.log(`[display] ${root}: ${pictures} picture(s), ${bytes} bytes${card?.presets ? `, ${card.presets.length} preset folder(s)` : ''}${backup ? `, ${keep.length} of the owner's kept in ${backup}` : ''}`);
+  return { mark, backup, files: pictures };
 }
 
 async function dropStaged(common: string): Promise<void> {

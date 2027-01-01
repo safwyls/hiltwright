@@ -66,6 +66,8 @@ interface Opts {
   cardLostWhileShared?: boolean;
   /** Hold every sd.look until the test says. */
   holdLook?: boolean;
+  /** What the card has for the display, and which of its fonts bring pictures. */
+  display?: FontApi['state']['display'];
 }
 
 async function setup(o: Opts = {}) {
@@ -78,6 +80,7 @@ async function setup(o: Opts = {}) {
     contents: structuredClone(o.contents ?? { [E]: { fonts: ['Kylo', 'Graflex'], voice: GOOD_VOICE } }),
     reports: o.reports,
     tracks: o.tracks,
+    ...(o.display ? { display: o.display } : {}),
   });
   await installApi(f);
   const look = deferred<void>();
@@ -909,6 +912,34 @@ describe("Install › Card's display pictures", () => {
     await setup({ mode: 'install', fonts: [], record: { planned: true }, model: SCREEN });
     await seeText('Nihilus is only planned so far. Once the real saber has been plugged in');
     expect(yes()).toBeNull();
+  });
+
+  describe('for single presets', () => {
+    const on = (name: string, picture?: string) => ({ name, font: `common/hw-${name.toLowerCase()};${name};common`, track: '', ...(picture ? { picture } : {}) });
+    /** The same presets on the saber, as after the flash that gave them their folders. */
+    const flashed = (...names: string[]) => ({ presets: names.map((n) => preset(on(n).font, n)) });
+    const rows = () => [...pictures().querySelectorAll('.moment')].map((r) => norm(r.textContent));
+    const both = { [E]: { fonts: ['Kylo', 'Graflex'], voice: GOOD_VOICE } };
+
+    it('have a row each, and a font that keeps its own is not waited for', async () => {
+      const { f, user } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo', 'Graflex'], display: { mark: null, ours: false, fonts: [{ font: 'Graflex', moments: ['font'] }] }, record: flashed('Kylo', 'Graflex'),
+        model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: { font: 'hwv_nameshuffle', bladein: 'hwv_nameshuffle' } }, presets: [on('Kylo', 'hwv_namejump'), on('Graflex')] } });
+      await user.click(tab('Display'));
+      await waitFor(() => expect(rows()).toEqual(['KyloOut of lightspeedTo copy', 'GraflexShuffled nameGraflex shows its ownFont’s own', 'KyloShuffled name, Blade put inTo copy', 'GraflexShuffled name, Blade put inTo copy']));
+      await user.click(button('Copy to the card', pictures()));
+      await waitFor(() => expect(within(pictures()).getAllByText('On the card')).toHaveLength(3));
+      expect(f.writes).toEqual(['writeDisplay E:\\ hw-kylo:bladein,font hw-graflex:bladein,font']);
+      expect(within(pictures()).getAllByText('Font’s own')).toHaveLength(1);
+    });
+
+    it('need their folders made even with no picture picked', async () => {
+      const { f, user } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo'], record: flashed('Kylo'), model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: {} }, presets: [on('Kylo')] } });
+      await user.click(tab('Display'));
+      await waitFor(() => expect(hasText(pictures(), 'The presets look for pictures of their own in folders this card does not have yet.')).toBe(true));
+      await user.click(button('Make the folders', pictures()));
+      await waitFor(() => expect(f.writes).toEqual(['writeDisplay E:\\ hw-kylo:']));
+      await waitFor(() => expect(within(pictures()).queryByRole('button', { name: 'Make the folders' })).toBeNull());
+    });
   });
 
   it('have no tab without a display, or on Live › Card', async () => {

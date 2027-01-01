@@ -2,9 +2,9 @@
 // are built into the firmware; what it shows at each moment is a picture file on the card, put there by Install › Card.
 // Most sabers have no screen: one without is left as it is, and no other step waits for this one.
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
-  DARK_AFTER, DEFAULT_FPS, DISPLAY_MOMENTS, DISPLAY_TYPES, FRAME_RATES, STARTER_VISUALIZERS, SUGGESTED_SHOWS, displayMoment, displayNotes, displayOf, displayType, findVisualizer, presetsWithoutCommon, withDisplay, withShow, withShows,
+  DARK_AFTER, DEFAULT_FPS, DISPLAY_MOMENTS, DISPLAY_TYPES, FRAME_RATES, STARTER_VISUALIZERS, SUGGESTED_SHOWS, cardPictures, displayCard, displayMoment, displayNotes, displayOf, displayType, findVisualizer, presetsWithoutCommon, showsPresetName, withShow, withShows,
   type DisplayMomentId, type DisplaySetup, type Visualizer,
 } from '@hiltwright/core';
 import type { Workspace } from './workspace';
@@ -15,7 +15,9 @@ import { LoadingSpace } from './Loader';
 import { Select } from './Select';
 import { errorText } from './errorText';
 import { useSharedList, visualizerList } from './sharedLists';
-import { VizCard, fileBytes, isOwn, offeredFor, playWords, sizeWords } from './visualizerWords';
+import { FOLDERS_STAGED, foldersNeeded, foldersWait, withDisplaySetup, withFolders } from './displaySetup';
+import { list } from './padGuess';
+import { VizCard, fileBytes, forPreset, isOwn, offeredFor, playWords, presetWords, sizeWords } from './visualizerWords';
 
 const NONE: Visualizer[] = [];
 type GoTo = (page: 'armory' | 'card' | 'build' | 'visualizers') => void;
@@ -25,17 +27,24 @@ export function Display({ ws, go, onEdit }: { ws: Workspace; go: GoTo; /** Open 
   const { value: library, read, failed } = useSharedList(visualizerList, NONE);
   const [note, setNote] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   const [moment, setMoment] = useState<DisplayMomentId>('on');
+  // Preset change can be picked for a single preset: its place in the list, or null for the one every preset shows.
+  const [who, setWho] = useState<number | null>(null);
   const [more, setMore] = useState(false);
   const [removing, setRemoving] = useState(false);
-  useEffect(() => { setNote(null); setMoment('on'); setRemoving(false); }, [saber?.id]);
+  useEffect(() => { setNote(null); setMoment('on'); setWho(null); setRemoving(false); }, [saber?.id]);
 
   if (!saber && ws.loading) return <section className="panel fill"><LoadingSpace text="Reading your sabers…" /></section>;
   if (!saber || !model) {
     return <section className="panel"><div className="pb col" style={{ gap: 6 }}><h3>No saber to set a display up for yet</h3><span className="dim small">Plug a saber in, or start one in the Armory.</span><button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => go('armory')}><span className="b"><span className="i">Armory</span></span></button></div></section>;
   }
 
-  const save = async (next: DisplaySetup | null, text?: string) => {
-    try { await ws.saveModel({ ...model, ...withDisplay(model, next) }); setNote(text ? { tone: 'green', text } : null); } catch (err) { setNote({ tone: 'red', text: `Not saved: ${errorText(err)}` }); }
+  const save = async (next: DisplaySetup | null, text?: string, presets = model.presets) => {
+    try {
+      const { model: m, staged } = withDisplaySetup(model, ws.info, next, library, presets);
+      await ws.saveModel(m);
+      const said = [text, staged && next ? FOLDERS_STAGED : ''].filter(Boolean).join(' ');
+      setNote(said ? { tone: 'green', text: said } : null);
+    } catch (err) { setNote({ tone: 'red', text: `Not saved: ${errorText(err)}` }); }
   };
 
   const d = displayOf(model);
@@ -69,13 +78,24 @@ export function Display({ ws, go, onEdit }: { ws: Workspace; go: GoTo; /** Open 
   const type = displayType(d.type), fps = d.fps ?? DEFAULT_FPS, shows = d.shows ?? {};
   // With the ones a saber shared with the owner brought along.
   const all = [...STARTER_VISUALIZERS, ...library, ...(d.own ?? []).filter((v) => !library.some((l) => l.id === v.id))];
-  const at = displayMoment(moment);
-  const showing = shows[moment] ? findVisualizer(shows[moment]!, library, d.own) : null;
-  const picks = Object.values(shows).map((id) => findVisualizer(id, library, d.own)).filter((v): v is Visualizer => !!v);
-  const notes = read ? displayNotes(d, library) : [];
-  const apart = presetsWithoutCommon(model.presets);
+  const at = displayMoment(moment), presets = model.presets;
+  const found = (id: string | undefined) => (id ? findVisualizer(id, library, d.own) : null);
+  // The preset being picked for, and the name a visualizer that shows one is previewed with.
+  const one = moment === 'font' && who !== null ? presets[who] ?? null : null, oneName = one ? presetWords(one, who!) : '';
+  const sample = (one ?? presets[0])?.name, mine = found(one?.picture);
+  const every = found(shows[moment]), showing = mine ?? every;
+  const card = displayCard(d, library, presets).card, pictures = card ? cardPictures(card) : [];
+  const notes = read ? displayNotes(d, library, presets) : [];
+  const apart = presetsWithoutCommon(presets);
+  const need = read ? foldersNeeded(model, library) : { fixable: [], full: [] };
   const change = (patch: Partial<DisplaySetup>) => void save(tidy({ ...d, ...patch }));
-  const pick = (id: string | null) => void save(withShow(d, moment, id, library));
+  const pick = (id: string | null) => {
+    if (!one) { void save(withShow(d, moment, id, library)); return; }
+    void save(d, undefined, presets.map((p, i) => { if (i !== who) return p; const { picture: _was, ...rest } = p; return id ? { ...rest, picture: id } : rest; }));
+  };
+  const addFolders = async () => {
+    try { await ws.saveModel(withFolders(model, ws.info, library).model); setNote({ tone: 'green', text: FOLDERS_STAGED }); } catch (err) { setNote({ tone: 'red', text: `Not saved: ${errorText(err)}` }); }
+  };
   const unset = (Object.keys(SUGGESTED_SHOWS) as DisplayMomentId[]).filter((m) => !shows[m]);
   const moments = DISPLAY_MOMENTS.filter((m) => !m.more || more || shows[m.id]);
   const hidden = DISPLAY_MOMENTS.length - moments.length;
@@ -85,7 +105,11 @@ export function Display({ ws, go, onEdit }: { ws: Workspace; go: GoTo; /** Open 
       {failed && <div className="note red"><Icon name="warn" /><span>Your own visualizers could not be read: {failed}</span></div>}
       {note && <div className={`note ${note.tone}`} role="status"><Icon name={note.tone === 'green' ? 'check' : 'warn'} /><span>{note.text}</span></div>}
       {notes.map((n) => <div key={n} className="note amber"><Icon name="warn" /><span>{n}</span></div>)}
-      {picks.length > 0 && apart > 0 && <div className="note amber"><Icon name="warn" /><span>{apart === 1 ? 'One preset leaves' : `${apart} presets leave`} the card’s common folder out of {apart === 1 ? 'its' : 'their'} font, and the pictures are in that folder. On Presets, end the font with <b>;common</b> to have them there too.</span></div>}
+      {need.fixable.length > 0 && <div className="note amber"><Icon name="warn" /><span className="col grow" style={{ gap: 8 }}>
+        <span>{list(need.fixable.map((i) => presetWords(presets[i], i)))} {need.fixable.length === 1 ? 'has a picture of its own here, but no folder' : 'have pictures of their own here, but no folders'} on the card to show {need.fixable.length === 1 ? 'the picture' : 'them'} from. A new preset list adds what is missing at the next flash.</span>
+        <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void addFolders()}><span className="b"><span className="i"><Icon name="plus" />Add with the next flash</span></span></button></span></div>}
+      {need.full.length > 0 && <div className="note amber"><Icon name="warn" /><span>{list(need.full.map((i) => presetWords(presets[i], i)))} {need.full.length === 1 ? 'names' : 'name'} so many font folders that none for a picture fits, so the picture will not show. On Presets, take an extra folder out of the font.</span></div>}
+      {(card?.shows.length ?? 0) > 0 && apart > 0 && <div className="note amber"><Icon name="warn" /><span>{apart === 1 ? 'One preset leaves' : `${apart} presets leave`} the card’s common folder out of {apart === 1 ? 'its' : 'their'} font, and the pictures are in that folder. On Presets, end the font with <b>;common</b> to have them there too.</span></div>}
 
       <section className="panel" style={{ flex: 'none' }} aria-label="The display" data-tour="display-setup">
         <div className="ph"><h2>The display</h2><span className="hint">Changing these needs a new build</span></div>
@@ -126,49 +150,62 @@ export function Display({ ws, go, onEdit }: { ws: Workspace; go: GoTo; /** Open 
           </div>
           <div className="scroll">
             {moments.map((m) => {
-              const id = shows[m.id], v = id ? findVisualizer(id, library, d.own) : null;
+              const id = shows[m.id], v = found(id), on = m.id === moment && !one, apartFrom = m.id === 'font' ? presets.filter((p) => p.picture).length : 0;
               return (
-                <button key={m.id} type="button" className={`moment${m.id === moment ? ' on' : ''}`} aria-pressed={m.id === moment} onClick={() => setMoment(m.id)}>
-                  {v ? <DisplayScreen v={v} type={d.type} fps={fps} /> : <BareScreen text="" type={d.type} small />}
+                <Fragment key={m.id}>
+                <button type="button" className={`moment${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { setMoment(m.id); setWho(null); }}>
+                  {v ? <DisplayScreen v={forPreset(v, presets[0]?.name)} type={d.type} fps={fps} /> : <BareScreen text="" type={d.type} small />}
                   <span className="col" style={{ gap: 2, minWidth: 0 }}><b className="ellip" style={{ fontWeight: 600 }}>{m.name}</b><span className="hint ellip">{m.when}</span></span>
-                  <span className="small" style={{ textAlign: 'right', maxWidth: 200, color: v ? 'var(--text)' : 'var(--mute)' }}>{v ? v.name : id ? 'Gone from your library' : m.stock}</span>
+                  <span className="small" style={{ textAlign: 'right', maxWidth: 200, color: v ? 'var(--text)' : 'var(--mute)' }}>{v ? v.name : id ? 'Gone from your library' : m.stock}{apartFrom > 0 && <span className="hint" style={{ display: 'block' }}>{apartFrom} preset{apartFrom === 1 ? ' has its' : 's have their'} own</span>}</span>
                 </button>
+                {m.id === 'font' && moment === 'font' && presets.map((p, i) => {
+                  const its = found(p.picture), shown = its ?? v;
+                  return (
+                    <button key={i} type="button" className={`moment one${i === who ? ' on' : ''}`} aria-pressed={i === who} onClick={() => setWho(i)}>
+                      {shown ? <DisplayScreen v={forPreset(shown, p.name)} type={d.type} fps={fps} /> : <BareScreen text="" type={d.type} small />}
+                      <b className="small ellip" style={{ fontWeight: 600 }}>{presetWords(p, i)}</b>
+                      <span className="small" style={{ textAlign: 'right', maxWidth: 200, color: its ? 'var(--text)' : 'var(--mute)' }}>{its ? its.name : p.picture ? 'Gone from your library' : 'Same as the rest'}</span>
+                    </button>
+                  );
+                })}
+                </Fragment>
               );
             })}
             {hidden > 0 && <button type="button" className="gopen" onClick={() => setMore(true)}><Icon name="down" />{hidden} less used moments</button>}
           </div>
           <div className="dfoot">
-            <span className="hint">{picks.length ? `${picks.length} picture${picks.length === 1 ? '' : 's'}, ${sizeWords(picks.reduce((n, v) => n + fileBytes(v, type, fps), 0))}, for the Card step. Changing them needs no new build.` : 'Nothing picked: ProffieOS shows what it does by itself.'}</span>
+            <span className="hint">{pictures.length ? `${pictures.length} picture${pictures.length === 1 ? '' : 's'}, ${sizeWords(pictures.reduce((n, s) => n + fileBytes(s.visualizer, type, fps), 0))}, for the Card step. ${foldersWait(model, ws.info) ? 'Pictures for a single preset show after the next flash.' : 'Changing them needs no new build.'}` : 'Nothing picked: ProffieOS shows what it does by itself.'}</span>
             <label className="input sans" style={{ width: 176, height: 32, flex: 'none' }} title="More frames are smoother, and keep the saber busier."><span className="ellip">{fps} frames a second</span><span className="caret"><Icon name="down" /></span>
               <Select value={fps} aria-label="Frames a second" onChange={(e) => change({ fps: Number(e.target.value) })}>{FRAME_RATES.map((f) => <option key={f} value={f}>{f} frames a second{f === DEFAULT_FPS ? ' (usual)' : ''}</option>)}</Select></label>
           </div>
         </section>
 
         <div className="stepcol">
-        <section className="panel fill" aria-label={`Pick for ${at.name}`} data-tour="display-pick">
-          <div className="ph"><h2>{at.name}</h2><span className="hint ellip">{at.when}</span></div>
+        <section className="panel fill" aria-label={`Pick for ${one ? oneName : at.name}`} data-tour="display-pick">
+          <div className="ph"><h2 className="ellip">{one ? oneName : at.name}</h2><span className="hint ellip">{one ? `When ${oneName} is chosen` : at.when}</span></div>
           <div className="col" style={{ gap: 10, padding: '14px 18px', borderBottom: 'var(--rule)' }}>
-            {showing ? <DisplayScreen key={showing.id} v={showing} type={d.type} fps={fps} always label={`${showing.name}, as the display shows it`} /> : <BareScreen text={at.stock} type={d.type} />}
+            {showing ? <DisplayScreen key={`${showing.id}:${who}`} v={forPreset(showing, sample)} type={d.type} fps={fps} always label={`${showing.name}, as the display shows it`} /> : <BareScreen text={at.stock} type={d.type} />}
             <div className="row between" style={{ gap: 10 }}>
-              <span className="col" style={{ gap: 2, minWidth: 0 }}><b className="ellip" style={{ fontWeight: 600 }}>{showing ? showing.name : 'Left to ProffieOS'}</b><span className="hint">{showing ? `${showing.about} ${playWords(showing)}.`.trim() : 'Pick a visualizer below to show one of yours or ours.'}</span></span>
-              {showing && <span className="row" style={{ gap: 6, flex: 'none' }}>
+              <span className="col" style={{ gap: 2, minWidth: 0 }}><b className="ellip" style={{ fontWeight: 600 }}>{one && !mine ? 'Same as the rest' : showing ? showing.name : 'Left to ProffieOS'}</b><span className="hint">{one && !mine ? `${showing ? `${showing.name}, unless the font brings a picture.` : 'The font’s own picture, or the preset’s name.'} Pick a visualizer below for ${oneName} alone.` : showing ? `${showing.about} ${playWords(showing)}.`.trim() : 'Pick a visualizer below to show one of yours or ours.'}</span></span>
+              {showing && (!one || mine) && <span className="row" style={{ gap: 6, flex: 'none' }}>
                 <button type="button" className="btn sm" onClick={() => onEdit(showing)}><span className="b"><span className="i"><Icon name="gear" />{isOwn(showing) ? 'Edit' : 'Edit a copy'}</span></span></button>
-                <button type="button" className="btn sm ghost" title={`ProffieOS then shows: ${at.stock}`} onClick={() => pick(null)}><span className="b"><span className="i">Take off</span></span></button>
+                <button type="button" className="btn sm ghost" title={one ? `${oneName} then shows the same as the other presets` : `ProffieOS then shows: ${at.stock}`} onClick={() => pick(null)}><span className="b"><span className="i">Take off</span></span></button>
               </span>}
             </div>
+            {moment === 'font' && !one && presets.length > 0 && <span className="hint">{every && showsPresetName(every) ? 'Each preset gets this picture with its own name. ' : ''}A font that brings its own picture shows that one. To replace it, or to give a preset something else, choose the preset in the list.</span>}
           </div>
           <div className="scroll col" style={{ gap: 14, padding: '12px 18px 16px' }}>
             {!read && <LoadingSpace text="Reading your visualizers…" compact />}
             {read && offeredFor(moment, all).map((g) => (
               <div key={g.name} className="col" style={{ gap: 8 }}>
                 <span className="label">{g.name}</span>
-                <div className="vizgrid">{g.list.map((v) => <VizCard key={v.id} v={v} fps={fps} on={v.id === shows[moment]} sub={at.stays && v.play === 'once' ? 'Plays once: too short here' : undefined} onPick={() => pick(v.id)} />)}</div>
+                <div className="vizgrid">{g.list.map((v) => <VizCard key={v.id} v={forPreset(v, sample)} fps={fps} on={v.id === (one ? one.picture : shows[moment])} sub={at.stays && v.play === 'once' ? 'Plays once: too short here' : undefined} onPick={() => pick(v.id)} />)}</div>
               </div>
             ))}
             <span className="hint">Build your own in the <button type="button" className="holo" onClick={() => go('visualizers')}>Workshop</button>.</span>
           </div>
         </section>
-        <NextStep from="display" go={go}>{picks.length ? 'Copy the fonts and these pictures onto the saber’s card.' : 'Copy the fonts onto the saber’s card.'}</NextStep>
+        <NextStep from="display" go={go}>{pictures.length ? 'Copy the fonts and these pictures onto the saber’s card.' : 'Copy the fonts onto the saber’s card.'}</NextStep>
         </div>
       </div>
     </>

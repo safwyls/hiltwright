@@ -7,7 +7,7 @@
 
 import { HILTS, bladeOut, drawSaber } from './sabers';
 import { CRYSTALS, crystalSize, crystalSolids, drawCrystal } from './crystals';
-import { GLYPH_H, GLYPH_W, gapAt, grown, letterHeight, spell, spelledWidth, type Alphabet, type Letter, type Weight } from './letters';
+import { GLYPH_H, GLYPH_W, gapAt, grown, letterHeight, letterWidth, spell, spelledWidth, type Alphabet, type Letter, type Weight } from './letters';
 import { Pen, chance, clamp, easeOut, frac } from './pen';
 import { unpackFrames } from './picture';
 
@@ -476,33 +476,114 @@ const flash: ElementKind = {
 
 const SIZE = choice('size', 'Size', 'fit', ['fit', 'As big as fits'], ['1', 'Small'], ['1.5', 'Medium'], ['2', 'Large'], ['3', 'Extra large'], ['4', 'Huge']);
 const WEIGHT = choice('weight', 'Weight', 'regular', ['light', 'Light'], ['regular', 'Regular'], ['bold', 'Bold']);
-/** The scale for a size, of letters as tall as `l`. `wide` says how wide they come out, unless that does not matter. */
-function letterScale(pen: Pen, size: string, l: Letter, weight: Weight, wide?: (scale: number) => number): number {
+/** The scale for a size, of `lines` lines of letters as tall as `l`. `wide` says how wide they come out, unless that does not matter. */
+function letterScale(pen: Pen, size: string, l: Letter, weight: Weight, wide?: (scale: number) => number, lines = 1): number {
   if (size !== 'fit') return Number(size) * pen.unit;
-  const fits = (scale: number) => letterHeight(l, scale, weight) <= pen.h && (!wide || wide(scale) <= pen.w);
+  const fits = (scale: number) => linesHeight(l, scale, weight, lines) <= pen.h && (!wide || wide(scale) <= pen.w);
   for (let scale = Math.ceil(pen.h / l.rows.length); scale >= 2; scale--) if (fits(scale)) return scale;
   return fits(1.5) ? 1.5 : 1;
 }
+/** How tall a few lines of letters are, as close together as they go. */
+const linesHeight = (l: Letter, scale: number, weight: Weight, lines: number): number => lines * letterHeight(l, scale, weight) + (lines - 1) * gapAt(scale);
 const ALIGN = choice('align', 'Side', 'centre', ['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']);
+
+/** Words as they are set in a box: a line or two of letters, the corner each line starts at, and the letters' scale. */
+interface SetWords { lines: { letters: Letter[]; x: number; y: number; w: number; h: number }[]; scale: number; weight: Weight }
+/** The ways to put words on one line, then on two: broken at a space, or only where they have a line break of their own. */
+function breaks(words: string, two: boolean): string[][] {
+  const own = words.includes('\n') ? words.split('\n').map((l) => l.trim()).filter(Boolean) : [words], whole = own.join(' ');
+  if (!two) return [[whole]];
+  if (own.length > 1) return [[whole], [own[0], own.slice(1).join(' ')]];
+  const parts = whole.split(' ').filter(Boolean);
+  return [[whole], ...parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(' '), parts.slice(i + 1).join(' ')])];
+}
+/** Words set in a box the way the settings say. On two lines only where that makes them larger, or is the only way they go in. */
+function setWords(pen: Pen, v: Values, alphabet: Alphabet, oneLine: boolean): SetWords | null {
+  const size = v.s('size'), weight = v.s('weight') as Weight;
+  let best: { lines: Letter[][]; tall: Letter; scale: number; w: number; good: number } | null = null;
+  for (const b of breaks(v.s('text'), v.on('two') && !oneLine)) {
+    const lines = b.map((l) => spell(l, alphabet)).filter((l) => l.length);
+    if (!lines.length) continue;
+    const tall = lines.map((l) => l[0]).reduce((a, l) => (l.rows.length > a.rows.length ? l : a)), wide = (scale: number) => Math.max(...lines.map((l) => spelledWidth(l, scale, weight)));
+    const scale = letterScale(pen, size, tall, weight, oneLine ? undefined : wide, lines.length), w = wide(scale);
+    const inside = w <= pen.w && linesHeight(tall, scale, weight, lines.length) <= pen.h;
+    const good = !inside ? 0 : size === 'fit' ? scale : lines.length === 1 ? 2 : 1;
+    // At the same size two lines win over one that runs from edge to edge, and of two breaks the more even one.
+    if (!best || good > best.good || (good === best.good && w < best.w && (best.lines.length > 1 || best.w > pen.w * 0.92))) best = { lines, tall, scale, w, good };
+  }
+  if (!best) return null;
+  const { lines, tall, scale } = best, h = letterHeight(tall, scale, weight), side = v.s('align');
+  // Two lines stand as far apart as the room above and below them, within reason.
+  const gap = lines.length < 2 ? 0 : clamp(Math.floor((pen.h - 2 * h) / 3), gapAt(scale), 3 * gapAt(scale)), top = Math.round((pen.h - h * lines.length - gap * (lines.length - 1)) / 2);
+  return {
+    scale, weight,
+    lines: lines.map((letters, i) => {
+      const w = spelledWidth(letters, scale, weight), own = letterHeight(letters[0], scale, weight);
+      return { letters, w, h: own, x: side === 'left' ? 0 : side === 'right' ? pen.w - w : Math.round((pen.w - w) / 2), y: top + i * (h + gap) + h - own };
+    }),
+  };
+}
+/** Set words drawn letter by letter: each as it is, or as what `as` makes of it. Nothing for a letter left out. */
+function putWords(pen: Pen, { lines, scale, weight }: SetWords, as: (l: Letter, i: number) => Letter | null = (l) => l): void {
+  let i = 0;
+  for (const line of lines) {
+    let x = line.x;
+    for (const l of line.letters) {
+      const now = as(l, i++), cell = letterWidth(l, scale, weight);
+      if (now) pen.letter(now, x + Math.round((cell - letterWidth(now, scale, weight)) / 2), line.y + Math.round((line.h - letterHeight(now, scale, weight)) / 2), scale, weight);
+      x += cell + gapAt(scale);
+    }
+  }
+}
 const text: ElementKind = {
-  id: 'text', name: 'Text', about: 'Words in plain letters, Aurebesh, Tengwar and more', group: 'Words and signs', box: [0, 25, 100, 50],
+  id: 'text', name: 'Text', about: 'Words or the preset’s name, in plain letters, Aurebesh, Tengwar and more', group: 'Words and signs', box: [0, 25, 100, 50],
   settings: [
+    // The name is put in the words' place before anything is drawn (presets.ts): until then they stand in for it.
+    choice('from', 'Shows', 'words', ['words', 'These words'], ['name', 'The preset’s name']),
     { kind: 'text', id: 'text', name: 'Words', max: 40, def: 'READY' },
     choice('letters', 'Letters', 'latin', ['latin', 'Plain'], ['aurebesh', 'Aurebesh'], ['pairs', 'Aurebesh, SH and TH as one'], ['pixel', 'Aurebesh Pixel'], ['foil', 'S-Foil'], ['rim', 'Outer Rim'],
-      ['umbaran', 'Umbaran'], ['boonta', 'Boonta, ten signs only'], ['yautja', 'Yautja'], ['tengwar', 'Tengwar']), SIZE, WEIGHT, ALIGN,
-    choice('move', 'Movement', 'still', ['still', 'Still'], ['left', 'Runs left'], ['right', 'Runs right'], ['blink', 'Blinks'], ['type', 'Types itself']), range('times', 'How often', 1, 8, 1, 'per loop'),
+      ['umbaran', 'Umbaran'], ['boonta', 'Boonta, ten signs only'], ['yautja', 'Yautja'], ['tengwar', 'Tengwar']), SIZE, toggle('two', 'Two lines when they fit better', false), WEIGHT, ALIGN,
+    choice('move', 'Movement', 'still', ['still', 'Still'], ['left', 'Runs left'], ['right', 'Runs right'], ['blink', 'Blinks'], ['type', 'Types itself'], ['scramble', 'Unscrambles'], ['translate', 'Turns from Aurebesh'], ['grow', 'Comes closer']),
+    range('times', 'How often', 1, 8, 1, 'per loop'),
   ],
-  oneWay: (v) => v.s('move') === 'type',
+  oneWay: (v) => ['type', 'scramble', 'translate', 'grow'].includes(v.s('move')),
   draw(pen, v, p) {
-    const words = spell(v.s('text'), v.s('letters') as Alphabet), move = v.s('move'), runs = move === 'left' || move === 'right', times = v.n('times');
-    if (!words.length || (move === 'blink' && frac(times * p) >= 0.5)) return;
-    const weight = v.s('weight') as Weight, scale = letterScale(pen, v.s('size'), words[0], weight, runs ? undefined : (s) => spelledWidth(words, s, weight));
-    const w = spelledWidth(words, scale, weight), h = letterHeight(words[0], scale, weight), y = Math.round((pen.h - h) / 2);
-    const still = v.s('align') === 'left' ? 0 : v.s('align') === 'right' ? pen.w - w : Math.round((pen.w - w) / 2);
-    const gone = frac(times * p) * (pen.w + w);
-    const shown = move === 'type' ? words.slice(0, Math.ceil(clamp(p * 1.4, 0, 1) * words.length)) : words;
-    pen.text(shown, Math.round(move === 'left' ? pen.w - gone : move === 'right' ? gone - w : still), y, scale, weight);
-    if (move === 'type' && shown.length < words.length) pen.fill(still + spelledWidth(shown, scale, weight) + gapAt(scale), y, Math.round(scale * 3), h);
+    const move = v.s('move'), runs = move === 'left' || move === 'right', times = v.n('times');
+    if (move === 'blink' && frac(times * p) >= 0.5) return;
+    const set = setWords(pen, v, v.s('letters') as Alphabet, runs);
+    if (!set) return;
+    const n = set.lines.reduce((sum, l) => sum + l.letters.length, 0);
+    if (runs) {
+      const line = set.lines[0], gone = frac(times * p) * (pen.w + line.w);
+      line.x = Math.round(move === 'left' ? pen.w - gone : gone - line.w);
+      putWords(pen, set);
+    } else if (move === 'type') {
+      const shown = Math.ceil(clamp(p * 1.4, 0, 1) * n);
+      putWords(pen, set, (l, i) => (i < shown ? l : null));
+      if (shown >= n) return;
+      // The block that writes them stands where the next letter goes.
+      let before = 0;
+      const line = set.lines.find((l) => { if (shown < before + l.letters.length) return true; before += l.letters.length; return false; })!, put = line.letters.slice(0, shown - before);
+      pen.fill(line.x + spelledWidth(put, set.scale, set.weight) + gapAt(set.scale), line.y, Math.round(set.scale * 3), line.h);
+    } else if (move === 'scramble') {
+      // Every letter tumbles through strange signs, and they come right one after the other.
+      putWords(pen, set, (l, i) => (p >= 0.2 + (0.55 * (i + 1)) / n || l.rows.every((r) => !r) ? l : { w: GLYPH_W, rows: sign(5, i, Math.floor(p * 24)) }));
+    } else if (move === 'translate') {
+      // A bar runs across: Aurebesh ahead of it, the words as they are set behind.
+      const was = pen.another(), now = pen.another(), at = Math.round(clamp((p - 0.25) / 0.45, 0, 1) * (pen.w + 2 * pen.unit)) - pen.unit;
+      const before = setWords(was, v, 'pixel', false);
+      if (before) putWords(was, before);
+      putWords(now, set);
+      pen.each((x, y) => (Math.abs(x - at) < pen.unit ? 1 : (x < at ? now : was).px[y * pen.w + x]));
+    } else if (move === 'grow' && p < 0.5) {
+      // Each dot is lit when any of those it stands for is, so no stroke is lost on the way.
+      const whole = pen.another(), near = 0.08 + 0.92 * easeOut(p / 0.5), at = (i: number, n: number) => Math.ceil((n - 1) / 2 + (i - 0.5 - (n - 1) / 2) / near);
+      putWords(whole, set);
+      pen.each((x, y) => {
+        for (let fy = Math.max(0, at(y, pen.h)); fy < Math.min(pen.h, at(y + 1, pen.h)); fy++) for (let fx = Math.max(0, at(x, pen.w)); fx < Math.min(pen.w, at(x + 1, pen.w)); fx++) if (whole.px[fy * pen.w + fx]) return 1;
+        return 0;
+      });
+    } else putWords(pen, set);
   },
 };
 

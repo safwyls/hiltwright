@@ -443,6 +443,40 @@ describe('the display’s pictures', () => {
     expect(f.writes[1]).toBe('writeDisplay E:\\ none');
   });
 
+  it('for a single preset go in its folder, and a font’s own that one replaces is not warned about', async () => {
+    f.state.visualizers = []; f.state.display = { mark: null, ours: false, fonts: [{ font: 'Graflex', moments: ['font'] }] };
+    const on = (name: string, picture?: string) => ({ name, font: `common/hw-${name.toLowerCase()};Graflex;common`, track: '', ...(picture ? { picture } : {}) });
+    const s = setup({ fonts: ['Graflex'], check: fakeCheck(readerCheck(['Graflex'])).check, model: { ...display({ font: 'hwv_namelock' }), presets: [on('Luke', 'hwv_jump'), on('Ben')] } });
+    await waitFor(() => expect(s.result.current.displayNeed).toBe('put'));
+    // Ben still shows the font's.
+    expect(s.result.current.fontPictures).toEqual([{ font: 'Graflex', moments: ['font'] }]);
+    await act(async () => { await s.result.current.prepare(); });
+    expect(f.writes).toEqual(['writeDisplay E:\\ hw-luke:font hw-ben:font']);
+    const read = fakeCheck(readerCheck(['Graflex'])).check;
+    s.rerender({ ...s.props, check: read, model: model({ ...display({ font: 'hwv_namelock' }), presets: [on('Luke', 'hwv_jump'), on('Ben', 'hwv_jump')] }) });
+    await waitFor(() => expect(s.result.current).toMatchObject({ displayNeed: 'change', fontPictures: [] }));
+    // All taken off: the pictures go, and the folders the fonts name stay.
+    s.rerender({ ...s.props, check: read, model: model({ ...display(undefined), presets: [on('Luke'), on('Ben')] }) });
+    await waitFor(() => expect(s.result.current.displayNeed).toBe('remove'));
+    await act(async () => { await s.result.current.prepare(); });
+    expect(f.writes[1]).toBe('writeDisplay E:\\ hw-luke: hw-ben:');
+    expect(s.result.current.prepNote?.text).toContain('took the display’s pictures off');
+  });
+
+  it('are made again when a font copied with them may bring its own', async () => {
+    const saber = saberRecord(), on = { name: 'Luke', font: 'common/hw-luke;Graflex;common', track: '' };
+    f.state.library = [libFont('Graflex', 1000)];
+    const first = setup({ saber, check: fakeCheck(readerCheck(['Graflex'])).check, fonts: ['Graflex'], model: { ...display({ font: 'hwv_namelock' }), presets: [on] } });
+    await waitFor(() => expect(first.result.current.displayNeed).toBe('put'));
+    await act(async () => { await first.result.current.prepare(); });
+    first.unmount();
+    const later = setup({ saber, check: fakeCheck(readerCheck([])).check, fonts: ['Graflex'], model: { ...display({ font: 'hwv_namelock' }), presets: [on] } });
+    await waitFor(() => expect(later.result.current).toMatchObject({ displayNeed: null, displayPending: false }));
+    await waitFor(() => expect(later.result.current.fontsToCopy).toHaveLength(1));
+    await act(async () => { await later.result.current.prepare(); });
+    expect(f.writes.slice(1)).toEqual(['copyToCard Graflex', 'writeDisplay E:\\ hw-luke:font']);
+  });
+
   it('go by what was last put on while the card is in the saber', async () => {
     const saber = saberRecord();
     const on = setup({ saber, check: fakeCheck(readerCheck([])).check, model: display({ on: 'hwv_hum' }) });

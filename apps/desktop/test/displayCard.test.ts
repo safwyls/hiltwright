@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:f
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contentHash, displayCard, displayFiles, displayMark, type DisplayCard, type DisplaySetup } from '@hiltwright/core';
+import { contentHash, displayCard, displayFiles, displayMark, presetFiles, type DisplayCard, type DisplaySetup } from '@hiltwright/core';
 import { DISPLAY_NOTE, readDisplayOnCard, writeDisplay } from '../src/main/displayCard';
 import { cleanOwnVisualizer, cleanVisualizers } from '../src/main/visualizersStore';
 
@@ -114,9 +114,65 @@ describe('a display’s pictures on a card', () => {
     expect((await readDisplayOnCard(root, ['Kylo', 'Rey', 'Gone'])).fonts).toEqual([{ font: 'Kylo', moments: ['on'] }]);
   });
 
+  describe('for single presets', () => {
+    const KYLO = 'common/hw-kylo;Kylo;common', REY = 'common/hw-rey;Rey;common';
+    const named = (shows: DisplaySetup['shows'], presets: { name: string; font: string; picture?: string }[]) => displayCard({ type: 'oled-128x32', shows }, [], presets).card!;
+    const inside = async (folder: string) => (await readdir(join(common, folder))).sort();
+    const bring = async (font: string, file: string) => { await mkdir(join(root, font), { recursive: true }); await writeFile(join(root, font, file), 'the font’s'); };
+
+    it('go in the folder each font names, with the speed beside them, and a preset with none has its folder too', async () => {
+      const c = named({ font: 'hwv_shuffle' }, [{ name: 'Kylo', font: KYLO, picture: 'hwv_namelock' }, { name: 'Rey', font: REY }]);
+      expect(await write(c)).toEqual({ mark: displayMark(c, contentHash), backup: null, files: 2 });
+      expect(await names()).toEqual([DISPLAY_NOTE, 'config.ini', 'font.pbm', 'hw-kylo', 'hw-rey']);
+      expect(await inside('hw-kylo')).toEqual(['config.ini', 'font.pbm']);
+      expect(await inside('hw-rey')).toEqual([]);
+      expect(await text('hw-kylo/config.ini')).toBe('ProffieOSAnimationFrameRate=15\n');
+      expect(new Uint8Array(await readFile(join(common, 'hw-kylo', 'font.pbm')))).toEqual(presetFiles(c, c.presets![0], new Set())[0].bytes);
+      expect((await readDisplayOnCard(root, [])).mark).toBe(displayMark(c, contentHash));
+    });
+
+    it('picked for every preset give way to a font’s own, and picked for the one do not', async () => {
+      await bring('Kylo', 'font.bmp'); await bring('Rey', 'font.bmp');
+      await write(named({ font: 'hwv_namelock', bladein: 'hwv_namelock' }, [{ name: 'Kylo', font: KYLO, picture: 'hwv_jump' }, { name: 'Rey', font: REY }]));
+      expect(await inside('hw-kylo')).toEqual(['bladein.pbm', 'config.ini', 'font.pbm']);
+      expect(await inside('hw-rey')).toEqual(['bladein.pbm', 'config.ini']);
+      expect(await readFile(join(root, 'Kylo', 'font.bmp'), 'utf8')).toBe('the font’s');
+    });
+
+    it('go when they are no longer wanted, and their folders stay for the fonts that name them', async () => {
+      const at = [{ name: 'Kylo', font: KYLO }, { name: 'Rey', font: REY }];
+      await write(named({ font: 'hwv_namelock' }, at));
+      const c = named({}, at);
+      expect(await write(c)).toMatchObject({ mark: displayMark(c, contentHash), files: 0 });
+      expect([await inside('hw-kylo'), await inside('hw-rey')]).toEqual([[], []]);
+      await write(named({ font: 'hwv_namelock' }, [at[0]]));
+      await write(null);
+      expect(await names()).toEqual(['hw-kylo', 'hw-rey']);
+      expect(await inside('hw-kylo')).toEqual([]);
+      expect(existsSync(backupDir)).toBe(false);
+    });
+
+    it('replace what the owner put in a folder, and keep that on this computer', async () => {
+      await mkdir(join(common, 'hw-kylo')); await put('hw-kylo/font.bmp', 'their drawing'); await put('hw-kylo/notes.txt', 'their notes');
+      await write(named({ font: 'hwv_namelock' }, [{ name: 'Kylo', font: KYLO }]));
+      expect(await inside('hw-kylo')).toEqual(['config.ini', 'font.pbm', 'notes.txt']);
+      expect(await readFile(join(backupDir, 'common', 'hw-kylo', 'font.bmp'), 'latin1')).toBe('their drawing');
+    });
+
+    it('cut short are put right by the next run', async () => {
+      const c = named({ font: 'hwv_namelock' }, [{ name: 'Kylo', font: KYLO }, { name: 'Rey', font: REY }]);
+      let n = 0;
+      await expect(write(c, { moveIn: async (a: string, b: string) => { if (++n === 3) throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' }); await rename(a, b); } })).rejects.toThrow(/only partly written/);
+      expect(await readDisplayOnCard(root, [])).toMatchObject({ mark: null, ours: true });
+      expect((await write(c)).mark).toBe(displayMark(c, contentHash));
+      expect(await inside('hw-rey')).toEqual(['config.ini', 'font.pbm']);
+      expect(existsSync(backupDir)).toBe(false);
+    });
+  });
+
   it('a note that names files outside common is not followed', async () => {
     await writeFile(join(root, 'presets.ini'), 'keep me');
-    await put(DISPLAY_NOTE, JSON.stringify({ version: 1, mark: 'x', files: [{ name: '../presets.ini', sha256: 'x' }], ini: { 'volume': { set: '1', was: null }, 'ProffieOSOnImageDuration': { set: '5', was: 'a\nb=1' } } }));
+    await put(DISPLAY_NOTE, JSON.stringify({ version: 1, mark: 'x', files: [{ name: '../presets.ini', sha256: 'x' }, { name: 'hw-a/../../presets.ini', sha256: 'x' }], ini: { 'volume': { set: '1', was: null }, 'ProffieOSOnImageDuration': { set: '5', was: 'a\nb=1' } } }));
     await put('config.ini', 'volume=1\nProffieOSOnImageDuration=5\n');
     await write(null);
     expect(await readFile(join(root, 'presets.ini'), 'utf8')).toBe('keep me');
