@@ -19,7 +19,7 @@ import type { Board } from './board';
 import { Icon } from './Icon';
 import { Loader, LoadingSpace } from './Loader';
 import { SaveDiagnostics } from './SaveDiagnostics';
-import { readTransfer } from './transfer';
+import { addToLog, readTransfer } from '../../shared/transfer';
 import { toolchainBlockers } from '../../shared/toolchainChecks';
 import { duringWork } from './work';
 import { errorText } from './errorText';
@@ -100,12 +100,9 @@ export function Build({ ws, board, go }: { ws: Workspace; board: Board; go: (pag
   // Transfer progress from the flasher: percentage of the current read (backup) or write.
   const [xfer, setXfer] = useState<number | null>(null);
   useEffect(() => api().onJobEvent((e) => {
-    if (e.job === 'flash') {
-      const t = readTransfer(e.line);
-      if (t.pct != null) setXfer(t.pct);
-      if (t.fragment) return;
-    }
-    setLog((l) => [...l, e].slice(-300));
+    const t = e.job === 'flash' ? readTransfer(e.line) : null;
+    if (t && (t.doing === 'Upload' || t.doing === 'Download')) setXfer(t.pct);
+    setLog((l) => addToLog(l, e));
   }), []);
   // The log follows its newest line unless the owner has scrolled up to read something.
   const logBox = useRef<HTMLDivElement>(null);
