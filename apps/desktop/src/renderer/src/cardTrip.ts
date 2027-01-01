@@ -103,11 +103,15 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
   const voiceKnown = prop !== 'fett263' || !!voice;
   const cardReady = !copyWork && !prepping && cardKnown && notInLibrary.length === 0 && voiceKnown && !displayPending;
 
-  /** Copy the fonts the card lacks, remove its presets file for a staged list (a snapshot first), put on the voice pack and the display's pictures, and remember the card. */
-  const prepare = async () => {
+  /**
+   * Copy the fonts the card lacks, remove its presets file for a staged list (a snapshot first), put on the voice pack and
+   * the display's pictures, and remember the card. With `only`, just the display's pictures: the rest stays to be done.
+   */
+  const prepare = async (only?: 'display') => {
     const c = cardCheckRef.current;
     if (c?.source !== 'reader' || !saber || !model) return;
-    const work = { fonts: fontsToCopy, clearPresets, link, route, voice: voiceNeed ? { pack: voiceNeed.pack, name: voiceName } : null, display: displayNeed ? { want: displayWant } : null };
+    const work = { fonts: only ? [] : fontsToCopy, clearPresets: !only && clearPresets, link, route, voice: voiceNeed && !only ? { pack: voiceNeed.pack, name: voiceName } : null, display: displayNeed ? { want: displayWant } : null };
+    const left = !!only && (fontsToCopy.length > 0 || clearPresets || !!voiceNeed), justPictures = !!displayNeed && (!!only || !(fontsToCopy.length || clearPresets || voiceNeed));
     // Every write names the volume the check read: a card swapped into that reader since is refused (issue #9).
     const vol = c.card.volumeId;
     setPrepping('Getting the card ready…'); setPrepNote(null);
@@ -144,16 +148,19 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
       }
       // After the voice pack, which brings a common folder of its own.
       if (work.display) {
-        setPrepping(work.display.want ? 'Putting the display’s pictures on…' : 'Taking the display’s pictures off…');
+        setPrepping(work.display.want ? 'Copying the display’s pictures…' : 'Taking the display’s pictures off…');
         const r = await api().sd.writeDisplay(c.root, work.display.want, vol);
         rememberDisplayOn(saber.id, r.mark);
-        done.push(`${work.display.want ? 'put the display’s pictures in common' : 'took the display’s pictures off'}${r.backup ? ` (what they replaced is kept on this computer, in ${r.backup})` : ''}`);
+        done.push(`${work.display.want ? 'copied the display’s pictures into the card’s common folder' : 'took the display’s pictures off'}${r.backup ? ` (what they replaced is kept on this computer, in ${r.backup})` : ''}`);
       }
-      setPrepNote({ tone: 'green', text: `The card is ready: Hiltwright ${done.join(', ')}. ${work.route === 'saber' ? 'Give the card back' : 'Put the card back in the saber'}, plug the saber in, then flash it on Build & Flash.` });
+      const back = work.route === 'saber' ? 'Give the card back' : 'Put the card back in the saber';
+      setPrepNote({ tone: 'green', text: left ? `Hiltwright ${done.join(', ')}. The card still needs the rest of what is listed here.`
+        : justPictures ? `The card is ready: Hiltwright ${done.join(', ')}. ${back}. New pictures need no flash, but a display you have just added or turned the other way up does.`
+        : `The card is ready: Hiltwright ${done.join(', ')}. ${back}, plug the saber in, then flash it on Build & Flash.` });
     } catch (err) {
       setPrepNote({ tone: 'red', text: `The card was not finished${done.length ? ` (it ${done.join(', ')})` : ''}: ${String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')}` });
     } finally { setPrepping(null); check.again(); }
   };
 
-  return { inReader, sharedRoot, route, onCardNow, fontsToCopy, notInLibrary, copyBytes, clearPresets, voiceNeed, voiceName, displayNeed, displayPending, displayOn: !!displayWant && !displayNeed && !displayPending, fontPictures, cardWork, copyWork, presetsAtFlash, cardKnown, cardReady, prepping, prepNote, prepare };
+  return { inReader, sharedRoot, route, onCardNow, fontsToCopy, notInLibrary, copyBytes, clearPresets, voiceNeed, voiceName, hasDisplay, displayWant, displayNeed, displayPending, displayOn: !!displayWant && !displayNeed && !displayPending, fontPictures, cardWork, copyWork, presetsAtFlash, cardKnown, cardReady, prepping, prepNote, prepare };
 }

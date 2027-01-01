@@ -431,7 +431,7 @@ describe('the display’s pictures', () => {
     await act(async () => { await s.result.current.prepare(); });
     expect(f.writes).toEqual(['writeDisplay E:\\ on']);
     expect(f.api.sd.writeDisplay).toHaveBeenCalledWith('E:\\', expect.objectContaining({ fps: 15 }), 'VOL-1');
-    expect(s.result.current.prepNote?.text).toContain('put the display’s pictures in common');
+    expect(s.result.current.prepNote?.text).toContain('copied the display’s pictures into the card’s common folder');
     // Checked again, as prepare asks: the card now has them.
     s.rerender({ ...s.props, check: fakeCheck(readerCheck(['Graflex'])).check });
     await waitFor(() => expect(s.result.current).toMatchObject({ displayNeed: null, displayOn: true, cardReady: true }));

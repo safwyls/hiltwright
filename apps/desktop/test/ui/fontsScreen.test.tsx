@@ -842,6 +842,86 @@ describe("Install › Card's trip", () => {
   });
 });
 
+describe("Install › Card's display pictures", () => {
+  const SCREEN: Partial<SaberConfigModel> = { prop: 'sa22c', display: { type: 'oled-128x32', shows: { on: 'hwv_hum', boot: 'hwv_levels' } } };
+  const pictures = () => screen.getByRole('region', { name: 'Pictures for the display' });
+  const yes = () => screen.queryByRole('button', { name: apos(`Yes, it’s ${NAME}’s card`) });
+  beforeEach(() => { HTMLCanvasElement.prototype.getContext = (() => null) as never; });
+
+  it('are on show, and go on the card by themselves, leaving the fonts to do', async () => {
+    const { f, user } = await setup({ mode: 'install', linked: true, contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: ['Kylo', 'Graflex'], model: SCREEN });
+    await seeText('Before Nihilus is flashed, its card needs:');
+    await seeMatch(/· Copy the display’s pictures \(2 pictures, \d+ KB\)\./);
+    await user.click(tab('Display'));
+    expect(within(pictures()).getAllByText('To copy')).toHaveLength(2);
+    expect(hasText(pictures(), 'These pictures are not on the card yet.')).toBe(true);
+    await user.click(button('Copy to the card', pictures()));
+    await seeMatch(/Hiltwright copied the display’s pictures into the card’s common folder\. The card still needs the rest of what is listed here\./);
+    expect(f.writes).toEqual(['writeDisplay E:\\ boot on']);
+    expect(f.api.fontLibrary.copyToCard).not.toHaveBeenCalled();
+    await waitFor(() => expect(within(pictures()).getAllByText('On the card')).toHaveLength(2));
+    expect(within(pictures()).queryByRole('button', { name: 'Copy to the card' })).toBeNull();
+    // The fonts are still there to do.
+    await seeText('· Copy Graflex (40 MB)');
+  });
+
+  it('come first when they are all the card needs, with no word of a flash before them', async () => {
+    const { user, go } = await setup({ mode: 'install', linked: true, contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: ['Kylo'], presets: ['Kylo;common'], model: SCREEN });
+    await seeMatch(apos(`${NAME}’s card needs:`));
+    noText('Before Nihilus is flashed');
+    expect(selectedTab()).toBe('Display');
+    await user.click(button('Change what shows', pictures()));
+    expect(go).toHaveBeenCalledWith('display');
+    await user.click(button('Prepare the card'));
+    await seeMatch(/The card is ready: Hiltwright copied the display’s pictures into the card’s common folder\. Put the card back in the saber\. New pictures need no flash/);
+    expect(selectedTab()).toBe('Display');
+  });
+
+  it('wait for the owner to say whose card is in the reader', async () => {
+    const { f, s, user } = await setup({ mode: 'install', cards: [card({ volumeSerial: 'AAAA0001', label: 'SPARE' })], contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: [], model: SCREEN });
+    await seeMatch(apos(`There is a card at E:\\, but Hiltwright can’t tell whether it is ${NAME}’s. Nothing is copied to it until you say so.`));
+    noText('Take the card out of Nihilus');
+    expect(screen.queryByRole('button', { name: 'Prepare the card' })).toBeNull();
+    await user.click(tab('Display'));
+    expect(norm(pictures().textContent)).toMatch(apos(`These pictures are not on the card yet. Say at the top that the card is ${NAME}’s first.`));
+    expect(within(pictures()).queryByRole('button', { name: 'Copy to the card' })).toBeNull();
+    // Main remembers the card, so the saber list read after it has the card in it.
+    f.api.library.linkCard.mockImplementation(async () => { s.cards = [{ serial: 'AAAA0001', label: 'SPARE', at: '2027-01-01T10:00:00.000Z' }]; return s; });
+    await user.click(yes()!);
+    await waitFor(() => expect(f.api.library.linkCard).toHaveBeenCalledWith(s.id, { serial: 'AAAA0001', label: 'SPARE' }));
+    expect(f.writes).toEqual([]);
+  });
+
+  it('never go on another saber’s card', async () => {
+    const other = saberRecord({ id: 'other', name: 'Revan', cards: LINKED });
+    const { f } = await setup({ mode: 'install', others: [other], contents: { [E]: { fonts: ['Kylo'], voice: GOOD_VOICE } }, fonts: [], model: SCREEN });
+    await seeMatch(apos(`The card at E:\\ is Revan’s. Put ${NAME}’s own card in the reader.`));
+    expect(yes()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Prepare the card' })).toBeNull();
+    expect(f.writes).toEqual([]);
+  });
+
+  it('ask for the card when none is in, and for a planned saber say when its card can be got ready', async () => {
+    await setup({ mode: 'install', cards: [], fonts: [], model: SCREEN });
+    await seeText('Take the card out of Nihilus and put it in a card reader on this computer:');
+    expect(norm(pictures().textContent)).toMatch(apos(`Put ${NAME}’s card in a card reader to copy them.`));
+    cleanup();
+    await setup({ mode: 'install', fonts: [], record: { planned: true }, model: SCREEN });
+    await seeText('Nihilus is only planned so far. Once the real saber has been plugged in');
+    expect(yes()).toBeNull();
+  });
+
+  it('have no tab without a display, or on Live › Card', async () => {
+    await setup({ mode: 'install', linked: true, fonts: ['Kylo'], model: { prop: 'sa22c' } });
+    await seeMatch(apos(`${NAME}’s card is ready for the flash`));
+    expect(screen.queryByRole('tab', { name: 'Display' })).toBeNull();
+    cleanup();
+    await setup({ mode: 'live', linked: true, fonts: ['Kylo'], model: SCREEN });
+    await waitFor(() => expect(norm(heading().textContent)).toBe('ProffieOS card at E:\\ (NIHILUS)'));
+    expect(screen.queryByRole('tab', { name: 'Display' })).toBeNull();
+  });
+});
+
 // ---- 20. borrowing the card over USB ----
 
 describe('borrowing the card over USB', () => {

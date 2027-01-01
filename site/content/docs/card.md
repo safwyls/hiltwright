@@ -14,7 +14,7 @@ The same page is under Live as [Live › Card](fonts-and-sd.html), for a quick f
 
 Do this with the card out of the saber, in a card reader. We recommend a card reader, since it's about 30 times faster than the saber's own USB: in one of our tests, one font took about 4 seconds in a reader and about 120 seconds over the saber's USB.
 
-1. Take the SD card out of the saber and put it in a card reader on this computer. Hiltwright notices the card by itself within a few seconds, and if not, press **Look again**.
+1. Take the SD card out of the saber and put it in a card reader on this computer. Hiltwright notices the card by itself within a few seconds, and if not, press **Look again**. If Hiltwright can't tell whose card it is, a new one say, the note asks. Press **Yes, it's (your saber)'s card** and the card is remembered from then on. Nothing is copied before you've said so.
 2. The note at the top says what the card needs before the flash, and how long that will take. The note can list:
    - the fonts you chose on [Fonts](fonts.html) that the card does not have yet;
    - with the Fett263 controls, the voice pack, when the card has no working one (none, too old, or mixed with an older pack's files) or when you chose a different voice on [Fonts](fonts.html);
@@ -24,6 +24,8 @@ Do this with the card out of the saber, in a card reader. We recommend a card re
 4. Put the card back in the saber, plug the saber in, and go on to [Build & Flash](build-and-install.html).
 
 When nothing is left to do, the note says the card is ready for the flash.
+
+A saber with a small screen also gets a **Display** tab on the right. The tab shows each picture you picked, with "To copy" or "On the card" beside it. **Copy to the card** there copies only the pictures and leaves the fonts for later, which is handy when you've just changed one. New pictures don't need a flash.
 
 Removing the presets file is what lets the new list take effect, since without that step the saber would keep using the presets on its card. When removing the file is the only thing the card needs, nothing has to be done first: the card counts as ready, and Build & Flash removes the file during the flash (over USB with the card in the saber, or directly with the card in a card reader). With the card in a reader you can also press **Remove it now**. When you remove the file here, the saber starts with your list after the flash, with no second restart.
 

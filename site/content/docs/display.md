@@ -57,7 +57,7 @@ Blade off, Blade on and Lockup can last a long time, so pick visualizers that lo
 
 ## Get the pictures onto the saber
 
-The pictures are files on the SD card, so they go on with the fonts on the [Card](card.html) step. Changing a picture later needs only the card, not a new build.
+The pictures are files on the SD card, so they go on with the fonts on the [Card](card.html) step. Put the saber's card in a card reader and press **Prepare the card**, or open the **Display** tab on that page and press **Copy to the card** for the pictures alone. Changing a picture later needs only the card, not a new build.
 
 The files go in the card's `common` folder, where every preset can find them. Two things can keep a picture from showing:
 

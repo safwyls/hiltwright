@@ -313,6 +313,8 @@ td.fit{width:100%;max-width:0}
 .note.amber{background:color-mix(in srgb,var(--amber) 7%,transparent);border-color:color-mix(in srgb,var(--amber) 35%,transparent)}.note.amber svg{color:var(--amber)}
 .note.red{background:color-mix(in srgb,var(--red) 7%,transparent);border-color:color-mix(in srgb,var(--red) 35%,transparent)}.note.red svg{color:var(--red)}
 .note.green{background:color-mix(in srgb,var(--green) 7%,transparent);border-color:color-mix(in srgb,var(--green) 35%,transparent)}.note.green svg{color:var(--green)}
+/* A button inside a note keeps its own icon color, or an amber icon sits on a green button. */
+.note .btn .i svg{color:inherit;margin-top:0}
 
 /* Wizard */
 .bcard{border:1px solid var(--line);border-radius:var(--r-panel);background:var(--bar)}

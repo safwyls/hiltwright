@@ -26,6 +26,7 @@ import { errorText } from './errorText';
 import { aboutTime, copySeconds } from './copyRate';
 import { rememberVoiceOn, voiceNeedText } from './voiceChoice';
 import { displayNeedText } from './displayChoice';
+import { CardDisplay, picturesWords } from './CardDisplay';
 import { list as andList } from './padGuess';
 import { useCardCheck } from './useCardCheck';
 import { useCardTrip } from './cardTrip';
@@ -46,7 +47,7 @@ function mb(bytes: number | null): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / 1e6).toFixed(0)} MB`;
 }
 
-export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspace; /** A font on the card the assistant shows here. */ show?: Showing | null; go: (page: 'library' | 'fonts' | 'build') => void; mode: 'install' | 'live' }) {
+export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspace; /** A font on the card the assistant shows here. */ show?: Showing | null; go: (page: 'library' | 'fonts' | 'display' | 'build') => void; mode: 'install' | 'live' }) {
   const inInstall = mode === 'install';
   // Install › Card: what the picked saber's card needs before its flash, and the trip that does it.
   const check = useCardCheck(board, inInstall ? ws.saber : null);
@@ -127,6 +128,8 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
       if (link) await api().library.linkCard(me.id, { serial: card.volumeSerial, label: card.label });
       else await api().library.unlinkCard(me.id, card.volumeSerial);
       await board.refreshLibrary();
+      // The trip goes by whose card this is, so it is worked out again.
+      check.recheck();
     } catch (err) { setOwnerNote(`Could not change whose card this is: ${String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')}`); }
   };
   const ownRootsIn = (list: CardInfo[]) => { const s = meRef.current; return s ? list.filter((c) => ownerOfCard(c, libraryRef.current)?.saber.id === s.id).map((c) => c.root) : []; };
@@ -391,9 +394,23 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
   const askRemove = (first?: string) => { if (card) setRemoving({ card, fonts: cardFonts, ...(first ? { first: [first] } : {}) }); };
   const othersCard = !!owner && owner.saber.id !== me?.id;
   // The right column is tabbed so the selected font gets the whole column: picking a font in the list opens its tab.
-  const [side, setSide] = useState<'presets' | 'add' | 'detail' | null>(null);
+  const [side, setSide] = useState<'presets' | 'display' | 'add' | 'detail' | null>(null);
   useShowing(show, !scanning && fonts.length > 0, ({ id }) => { if (fonts.some((f) => f.name === id)) { setSelected(id); setSide('detail'); } });
-  const tab: 'presets' | 'add' | 'detail' = side === 'presets' && needed.length === 0 ? 'add' : side ?? (needed.length > 0 ? 'presets' : 'add');
+  const hasDisplay = inInstall && trip.hasDisplay;
+  // Pictures that the card needs, with no fonts waiting, are shown first. Worked out once the card has been read: what it
+  // needs is not known while it is being read, and the tab would jump there and back.
+  const picturesWait = hasDisplay && !!trip.displayNeed && !trip.fontsToCopy.length, reading = check.cardChecking || trip.displayPending;
+  const [picturesFirst, setPicturesFirst] = useState(false);
+  useEffect(() => { if (!reading) setPicturesFirst(picturesWait); }, [reading, picturesWait]);
+  const tab: 'presets' | 'display' | 'add' | 'detail' = side && !(side === 'presets' && needed.length === 0) && !(side === 'display' && !hasDisplay) ? side
+    : hasDisplay && picturesFirst ? 'display' : needed.length > 0 ? 'presets' : 'add';
+  /** The trip, or only the display's pictures. The tab on show stays: what it shows is now done. */
+  const prepare = (only?: 'display') => { if (tab === 'display') setSide('display'); void trip.prepare(only).then(() => scan(true)); };
+  // A card in a reader that Hiltwright cannot tell is this saber's. Nothing is copied to it until the owner says so.
+  const unclaimed = inInstall && !!card && !!ws.saber && me?.id === ws.saber.id && !ws.saber.planned && !trip.inReader && !trip.cardReady && !(check.cardCheck?.source === 'saber' && check.cardCheck.fonts.length) && !!card.volumeSerial && kind !== 'other' && !isOwnCard(card) && owner?.saber.id !== ws.saber.id ? { card, whose: owner?.saber.name ?? null } : null;
+  const askWhose = !!unclaimed && !unclaimed.whose;
+  /** The pictures are all there is to do: they need no flash, so the note does not speak of one. */
+  const onlyPictures = !!trip.displayNeed && !trip.fontsToCopy.length && !trip.voiceNeed && !trip.clearPresets;
 
   return (
     <>
@@ -413,7 +430,7 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
             {(shared || (live && !card)) && <div className="hint">Over the saber{'’'}s USB a typical 40 MB font takes {aboutTime(copySeconds(40_000_000, 'saber'))}; in a card reader, {aboutTime(copySeconds(40_000_000, 'reader'))}. Borrowing suits a small fix. For more, use a card reader.</div>}
             {card && kind !== 'other' && (owner || (me && card.volumeSerial)) && <div className="small">
               {owner ? `${owner.saber.name}’s card (${ownedByText(owner.by)})` : 'Not known as any saber’s card yet'}
-              {me && card.volumeSerial && (!owner || owner.saber.id !== me.id || owner.by === 'presets') && <> · <button type="button" className="holo" disabled={working} onClick={() => void setCardOwner(true)}>This is {me.name}{'’'}s card</button></>}
+              {me && card.volumeSerial && !askWhose && (!owner || owner.saber.id !== me.id || owner.by === 'presets') && <> · <button type="button" className="holo" disabled={working} onClick={() => void setCardOwner(true)}>This is {me.name}{'’'}s card</button></>}
               {me && card.volumeSerial && owner?.by === 'linked' && owner.saber.id === me.id && <> · <button type="button" className="holo" disabled={working} onClick={() => void setCardOwner(false)}>Not {me.name}{'’'}s card</button></>}
               {ownerNote && <span className="dim"> {ownerNote}</span>}
             </div>}
@@ -447,27 +464,32 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
               {trip.prepping ? <Loader size="sm" /> : <Icon name={trip.cardReady ? 'check' : 'sd'} />}
               <span className="col grow" style={{ gap: 6, minWidth: 0 }}>
                 <b style={{ fontWeight: 600 }}>{trip.prepping ? trip.prepping
-                  : trip.copyWork ? `Before ${ws.saber.name} is flashed, its card needs:`
+                  : trip.copyWork ? (onlyPictures ? `${ws.saber.name}’s card needs:` : `Before ${ws.saber.name} is flashed, its card needs:`)
                   : trip.cardReady ? `${ws.saber.name}’s card is ready for the flash${check.cardCheck?.source === 'saber' ? ', as the saber reads it' : ''}: it has ${andList(['the chosen fonts', ...(trip.voiceNeed === null && prop === 'fett263' ? ['a working voice pack'] : []), ...(trip.displayOn ? ['the display’s pictures'] : [])])}.`
                   : check.cardChecking || trip.displayPending ? `Checking ${ws.saber.name}’s card…`
                   : trip.cardKnown && trip.notInLibrary.length ? `${ws.saber.name}’s card is missing fonts that Hiltwright has no copy of.`
                   : trip.cardKnown ? `${ws.saber.name}’s card has the chosen fonts, but its voice pack could not be checked${check.voiceWhy ? `: ${check.voiceWhy}` : ''}.`
+                  : unclaimed && askWhose ? `Is the card at ${unclaimed.card.root} ${ws.saber.name}’s?`
                   : `${ws.saber.name}’s card has not been read yet${check.voiceWhy ? ` (${check.voiceWhy})` : ''}. Put it in a card reader: it is found by itself.`}</b>
                 {/* Only the old presets file: nothing to do before the flash, which removes it itself (cardTrip presetsAtFlash). */}
                 {trip.presetsAtFlash && !trip.prepping && <span className="small">Your staged presets replace {ws.saber.name}’s own at the flash. The card’s old presets file is removed then, so {ws.saber.name} starts with your list: over USB with the card in {ws.saber.name}, or directly with the card in a card reader. A snapshot of {ws.saber.name}’s own presets is kept first.{trip.inReader ? ' You can also remove the presets file now.' : ''}</span>}
                 {trip.copyWork && !trip.prepping && <>
                   {trip.fontsToCopy.length > 0 && <span className="small">· Copy {trip.fontsToCopy.map((f) => f.folder).join(', ')} ({mb(trip.copyBytes)}){trip.onCardNow ? '' : ', skipping any already on it'}.</span>}
                   {trip.voiceNeed && <span className="small">· {voiceNeedText(trip.voiceNeed.why, trip.voiceName, check.voice)} What it replaces is kept on this computer.</span>}
-                  {trip.displayNeed && <span className="small">· {displayNeedText(trip.displayNeed)}{trip.displayNeed === 'put' ? ' Pictures of your own that they replace are kept on this computer.' : ''}</span>}
+                  {trip.displayNeed && <span className="small">· {displayNeedText(trip.displayNeed, trip.displayWant ? picturesWords(trip.displayWant) : '')}{trip.displayNeed === 'put' ? ' Pictures of your own that they replace are kept on this computer.' : ''}</span>}
                   {trip.clearPresets && <span className="small">· Remove its presets file, so it starts with your staged list after the flash. A snapshot of its own presets is kept first.</span>}
-                  <span className="hint" style={{ overflowWrap: 'anywhere' }}>{trip.inReader
+                  {!unclaimed && <span className="hint" style={{ overflowWrap: 'anywhere' }}>{trip.inReader
                     ? (trip.sharedRoot ? `The card is borrowed over ${ws.saber.name}’s USB: slow, ${aboutTime(copySeconds(trip.copyBytes, 'saber'))} for this.` : `In the card reader (${check.cardCheck?.source === 'reader' ? check.cardCheck.root : ''}): ${aboutTime(copySeconds(trip.copyBytes, 'reader'))} for this.`)
-                    : `Take the card out of ${ws.saber.name} and put it in a card reader on this computer: it is found by itself. ${trip.copyBytes > 0 ? `About ${aboutTime(copySeconds(trip.copyBytes, 'reader')).replace(/^about /, '')} in a reader; ${aboutTime(copySeconds(trip.copyBytes, 'saber'))} if you borrow the card from the saber over USB.` : ''}`}</span>
+                    : ws.saber.planned ? `${ws.saber.name} is only planned so far. Once the real saber has been plugged in and you have said it is this one, the card can be got ready here.`
+                    : `Take the card out of ${ws.saber.name} and put it in a card reader on this computer: it is found by itself. ${trip.copyBytes > 0 ? `About ${aboutTime(copySeconds(trip.copyBytes, 'reader')).replace(/^about /, '')} in a reader; ${aboutTime(copySeconds(trip.copyBytes, 'saber'))} if you borrow the card from the saber over USB.` : ''}`}</span>}
                 </>}
+                {unclaimed && !trip.prepping && <span className="small" style={{ overflowWrap: 'anywhere' }}>{unclaimed.whose ? `The card at ${unclaimed.card.root} is ${unclaimed.whose}’s. Put ${ws.saber.name}’s own card in the reader.`
+                  : `${trip.copyWork || trip.cardKnown ? `There is a card at ${unclaimed.card.root}, but Hiltwright can’t tell whether it is ${ws.saber.name}’s. ` : 'Hiltwright can’t tell. '}Nothing is copied to it until you say so.`}</span>}
                 {trip.notInLibrary.length > 0 && <span className="small">{trip.notInLibrary.join(', ')} {trip.notInLibrary.length === 1 ? 'is' : 'are'} not in your font library, so {trip.notInLibrary.length === 1 ? 'it' : 'they'} cannot be copied. <button type="button" className="holo" onClick={() => go('fonts')}>Fonts</button></span>}
                 {trip.fontPictures.length > 0 && !trip.prepping && <span className="small">{trip.fontPictures.map((f) => `${f.font} brings its own display picture for ${andList(f.moments.map((m) => displayMoment(m).name))}`).join('. ')}. ProffieOS shows a font’s own in place of yours.</span>}
               </span>
-              {trip.cardWork && trip.inReader && !trip.prepping && <button type="button" className={`btn sm ${trip.presetsAtFlash ? '' : 'pri'}`} style={{ alignSelf: 'center' }} disabled={working || usbBusy} onClick={() => void trip.prepare().then(() => scan(true))}><span className="b"><span className="i"><Icon name="sd" />{trip.presetsAtFlash ? 'Remove it now' : 'Prepare the card'}</span></span></button>}
+              {askWhose && !trip.prepping && <button type="button" className="btn sm pri" style={{ alignSelf: 'center' }} disabled={working} onClick={() => void setCardOwner(true)}><span className="b"><span className="i"><Icon name="check" />Yes, it’s {ws.saber.name}’s card</span></span></button>}
+              {trip.cardWork && trip.inReader && !trip.prepping && <button type="button" className={`btn sm ${trip.presetsAtFlash ? '' : 'pri'}`} style={{ alignSelf: 'center' }} disabled={working || usbBusy} onClick={() => prepare()}><span className="b"><span className="i"><Icon name="sd" />{trip.presetsAtFlash ? 'Remove it now' : 'Prepare the card'}</span></span></button>}
             </div>}
             {trip.prepNote && <div className={`note ${trip.prepNote.tone}`} style={{ marginTop: trip.cardReady && trip.prepNote.tone === 'green' ? 0 : 8 }}><Icon name={trip.prepNote.tone === 'green' ? 'check' : 'warn'} /><span>{trip.prepNote.text}{trip.prepNote.tone === 'green' && <> <button type="button" className="holo" onClick={() => go('build')}>Build &amp; Flash</button></>}</span></div>}
           </div>
@@ -559,6 +581,7 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
         <aside className="panel fill" aria-label="Fonts: presets, adding, detail" data-tour="fonts-side">
           <div className="tabs" role="tablist">
             {needed.length > 0 && <button type="button" role="tab" aria-selected={tab === 'presets'} className={tab === 'presets' ? 'on' : ''} data-tour="fonts-tab-presets" onClick={() => setSide('presets')}>Preset fonts</button>}
+            {hasDisplay && <button type="button" role="tab" aria-selected={tab === 'display'} className={tab === 'display' ? 'on' : ''} data-tour="fonts-tab-display" onClick={() => setSide('display')}>Display</button>}
             <button type="button" role="tab" aria-selected={tab === 'add'} className={tab === 'add' ? 'on' : ''} data-tour="fonts-tab-add" onClick={() => setSide('add')}>Add a font</button>
             <button type="button" role="tab" aria-selected={tab === 'detail'} className={tab === 'detail' ? 'on' : ''} onClick={() => setSide('detail')}>{sel ? 'Selected font' : 'Tracks'}</button>
           </div>
@@ -585,6 +608,7 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
               {libraryRead && packsRead && !scanning && card && needed.some((f) => !copyFrom(f) && !onCard(f)) && <div className="pb hint" style={{ paddingTop: 10 }}>A font marked missing has to reach the card before the saber can play that preset. <button type="button" className="holo" onClick={() => go('library')}>Add it to the Font library</button> and copy it from here, or choose another font for that preset on the Presets page.</div>}
             </section>
           )}
+          {tab === 'display' && ws.saber && <CardDisplay trip={trip} saber={ws.saber.name} unclaimed={askWhose} planned={!!ws.saber.planned} busy={working || usbBusy} onCopy={() => prepare('display')} go={go} />}
           {tab === 'add' && <>
           <section aria-label="Add a font">
             {picked && <div className="ph"><h2>{picked.name}</h2>{picked.report.issues.length ? <span className="chip warn"><Icon name="warn" />{picked.report.issues.length} issue{picked.report.issues.length > 1 ? 's' : ''}</span> : <span className="chip ok"><Icon name="check" />Looks good</span>}</div>}

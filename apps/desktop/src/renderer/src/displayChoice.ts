@@ -22,11 +22,11 @@ export function displayWork(o: { hasDisplay: boolean; want: DisplayCard | null; 
   return had ? 'change' : 'put';
 }
 
-/** One line on what the card needs, for the Card step. */
-export function displayNeedText(why: DisplayNeed): string {
+/** One line on what the card needs, for the Card step. `what` is how many pictures there are and their size. */
+export function displayNeedText(why: DisplayNeed, what: string): string {
   switch (why) {
-    case 'put': return 'Put the display’s pictures on.';
-    case 'change': return 'Put the display’s pictures on again: they have changed since.';
+    case 'put': return `Copy the display’s pictures (${what}).`;
+    case 'change': return `Copy the display’s pictures again (${what}): they have changed since.`;
     case 'remove': return 'Take the display’s pictures off: none are picked now.';
   }
 }
