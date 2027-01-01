@@ -95,6 +95,8 @@ describe('card roots must come from main\'s own look for cards', () => {
       ['sd:readFont', [elsewhere, 'Kyber']],
       ['sd:listTracks', [elsewhere]],
       ['sd:voicePack', [elsewhere]],
+      ['sd:displayOnCard', [elsewhere, ['Kyber']]],
+      ['sd:writeDisplay', [elsewhere, null, null]],
       ['sd:configFiles', [elsewhere]],
       ['sd:clearPresets', [elsewhere, saber.id, null]],
       ['sd:copyFont', [src, elsewhere, false, null]],

@@ -41,6 +41,11 @@ const api: HiltwrightApi = {
     update: (id, look) => ipcRenderer.invoke('looks:update', id, look),
     importFile: () => ipcRenderer.invoke('looks:importFile'),
   },
+  visualizers: {
+    list: () => ipcRenderer.invoke('visualizers:list'),
+    save: (v) => ipcRenderer.invoke('visualizers:save', v),
+    remove: (id) => ipcRenderer.invoke('visualizers:remove', id),
+  },
   snapshots: {
     list: (saberId) => ipcRenderer.invoke('snapshots:list', saberId),
     save: (saberId, label, presets) => ipcRenderer.invoke('snapshots:save', saberId, label, presets),
@@ -70,6 +75,8 @@ const api: HiltwrightApi = {
     openVoicePackLink: (which) => ipcRenderer.invoke('voicePack:openLink', which),
     pickVoicePack: () => ipcRenderer.invoke('voicePack:pick'),
     installVoicePack: (root, source, volumeId) => ipcRenderer.invoke('voicePack:install', root, source, volumeId),
+    displayOnCard: (root, fonts) => ipcRenderer.invoke('sd:displayOnCard', root, fonts),
+    writeDisplay: (root, card, volumeId) => ipcRenderer.invoke('sd:writeDisplay', root, card, volumeId),
     onVoicePackDownload: (cb) => { const h = (_e: unknown, p: { name: string; got: number; total: number }) => cb(p); ipcRenderer.on('voicePack:download:progress', h); return () => ipcRenderer.off('voicePack:download:progress', h); },
     pickFont: () => ipcRenderer.invoke('sd:pickFont'),
     copyFont: (src, root, replace, volumeId) => ipcRenderer.invoke('sd:copyFont', src, root, replace, volumeId),

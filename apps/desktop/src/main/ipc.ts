@@ -9,7 +9,9 @@ import { Library, libraryPath } from './library';
 import { planProblems } from './planCheck';
 import { LooksStore, cleanLook, looksPath } from './looksStore';
 import { BanksStore, banksPath } from './banksStore';
-import type { LookDef } from '@hiltwright/core';
+import { VisualizersStore, cleanOwnVisualizer, visualizersPath } from './visualizersStore';
+import { readDisplayOnCard, writeDisplay } from './displayCard';
+import { cleanDisplayCard, type LookDef } from '@hiltwright/core';
 import { Snapshots } from './snapshots';
 import { lookUpWanted, portHolders, proffieBoards, proffieSerials } from './usb';
 import { activeWant, wantSerial } from './serialGate';
@@ -183,6 +185,11 @@ export function registerIpc(): void {
   handle('banks:list', () => banksStore.list());
   handle('banks:save', (_e, b: unknown) => banksStore.save(bank(b)));
   handle('banks:remove', (_e, id: unknown) => banksStore.remove(str(id, 80)));
+  // The owner's own display visualizers: checked and rebuilt before they are kept.
+  const visualizersStore = new VisualizersStore(visualizersPath(userData));
+  handle('visualizers:list', () => visualizersStore.list());
+  handle('visualizers:save', (_e, v: unknown) => { const clean = cleanOwnVisualizer(v); if (!clean) throw new Error('Expected a display visualizer'); return visualizersStore.save(clean); });
+  handle('visualizers:remove', (_e, id: unknown) => visualizersStore.remove(str(id, 80)));
   handle('looks:list', () => looksStore.list());
   handle('looks:add', (_e, l: unknown) => looksStore.add(look(l)));
   handle('looks:remove', (_e, id: unknown) => looksStore.remove(str(id, 80)));
@@ -534,6 +541,16 @@ export function registerIpc(): void {
   });
   handle('sd:listTracks', (_e, r: unknown) => listTracks(root(r)));
   handle('sd:voicePack', (_e, r: unknown) => readVoicePack(root(r)));
+  // A font is named, never a path: a folder at the top of the card.
+  handle('sd:displayOnCard', (_e, r: unknown, fonts: unknown) => readDisplayOnCard(root(r), (Array.isArray(fonts) ? fonts : []).slice(0, 200).filter((f): f is string => typeof f === 'string' && !!f && f.length <= 255 && !/[\\/:]|^\.+$/.test(f))));
+  // The page sends which visualizers go where; the files are drawn here, from definitions checked again.
+  handle('sd:writeDisplay', (_e, r: unknown, c: unknown, vol: unknown) => {
+    const at = root(r);
+    const card = c === null ? null : cleanDisplayCard(c);
+    if (c !== null && !card) throw new Error('Expected a display’s pictures');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    return onSameCard(at, vol, () => writeDisplay(at, card, { backupDir: join(userData, 'display-backups', stamp) }));
+  });
   // The card's own presets are kept before they go (issue #7): its files unchanged in the saber's data folder, and the
   // list ProffieOS would load as a snapshot under Live › Presets › History. If either cannot be kept, nothing is removed.
   handle('sd:clearPresets', (_e, r: unknown, id: unknown, vol: unknown) => {
@@ -835,7 +852,7 @@ export function registerIpc(): void {
   handle('app:pageCrash', () => pageCrash());
 
   // Stores set aside at start (jsonStore.ts). Reading them first makes sure the library and sets have been loaded.
-  handle('app:storeProblems', async () => { await Promise.all([library.list(), banksStore.list(), looksStore.list(), contributorsReady.then(() => contributors.list()), hilts.list(), libReady.then(() => fontLib.list())]); return storeProblems(); });
+  handle('app:storeProblems', async () => { await Promise.all([library.list(), banksStore.list(), looksStore.list(), visualizersStore.list(), contributorsReady.then(() => contributors.list()), hilts.list(), libReady.then(() => fontLib.list())]); return storeProblems(); });
   handle('app:userDataPath', () => userData);
   // The guided tour starts and ends here. The page also says "off" as it loads, so a reload never leaves it on.
   handle('tour:set', (_e, on: unknown) => { tourState.active = on === true; console.log(`[tour] ${tourState.active ? 'started: requests that change anything are refused' : 'ended'}`); return tourState.active; });
