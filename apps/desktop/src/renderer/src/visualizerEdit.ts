@@ -1,7 +1,7 @@
 // What the Visualizer editor does to a visualizer: adding, moving and timing its elements, and undoing it. No React and
 // no page here; VisualizerEditor.tsx draws it.
 
-import { MAX_ELEMENTS, elementKind, type SettingValue, type VizElement, type Visualizer } from '@hiltwright/core';
+import { MAX_ELEMENTS, TURN_STEP, elementKind, heldTurn, turnOf, withoutLoneGroups, type SettingValue, type VizElement, type Visualizer } from '@hiltwright/core';
 
 // ---- undo ----
 
@@ -34,23 +34,29 @@ export function addElement(v: Visualizer, kindId: string): { v: Visualizer; id: 
   const id = freeId(v, kind.id);
   return { v: { ...v, elements: [...v.elements, { id, kind: kind.id, box: [...kind.box] as VizElement['box'] }] }, id };
 }
-/** Copies of these, in the same order, just above the topmost of them; null when there is no room for them all. */
+/** Copies of these, in the same order, just above the topmost of them; null when there is no room for them all. A whole group's copies are a group of their own, and a part of a group is copied out of it. */
 export function copyElements(v: Visualizer, ids: readonly string[]): { v: Visualizer; ids: string[] } | null {
   const these = v.elements.filter((e) => ids.includes(e.id));
   if (!these.length || v.elements.length + these.length > MAX_ELEMENTS) return null;
-  const above = v.elements.indexOf(these[these.length - 1]) + 1, made: string[] = [];
+  const above = v.elements.indexOf(these[these.length - 1]) + 1, made: string[] = [], letters = new Map<string, string>();
   const next = these.reduce((x, e, n) => {
-    const id = freeId(x, e.kind);
+    const id = freeId(x, e.kind), whole = e.group && inGroup(v, e.group).every((m) => ids.includes(m));
+    if (whole && !letters.has(e.group!)) letters.set(e.group!, freeGroup(x.elements));
     made.push(id);
-    return { ...x, elements: [...x.elements.slice(0, above + n), { ...e, id }, ...x.elements.slice(above + n)] };
+    return { ...x, elements: [...x.elements.slice(0, above + n), { ...inLetter(e, whole ? letters.get(e.group!) : undefined), id }, ...x.elements.slice(above + n)] };
   }, v);
   return { v: next, ids: made };
 }
-export const removeElements = (v: Visualizer, ids: readonly string[]): Visualizer => ({ ...v, elements: v.elements.filter((e) => !ids.includes(e.id)) });
+export const removeElements = (v: Visualizer, ids: readonly string[]): Visualizer => ({ ...v, elements: withoutLoneGroups(v.elements.filter((e) => !ids.includes(e.id))) });
 export const changeElement = (v: Visualizer, id: string, patch: Partial<VizElement>): Visualizer => ({
   ...v, elements: v.elements.map((e) => (e.id === id ? (Object.fromEntries(Object.entries({ ...e, ...patch }).filter(([, x]) => x !== undefined)) as unknown as VizElement) : e)),
 });
-export const changeSetting = (v: Visualizer, id: string, setting: string, value: SettingValue): Visualizer => changeElement(v, id, { set: { ...v.elements.find((e) => e.id === id)?.set, [setting]: value } });
+export function changeSetting(v: Visualizer, id: string, setting: string, value: SettingValue): Visualizer {
+  const e = v.elements.find((x) => x.id === id);
+  // A flip is of what is seen: one that leans to the right comes out leaning to the left, its box with it.
+  const turn = e?.turn && (setting === 'flipx' || setting === 'flipy') ? { turn: heldTurn(-e.turn) } : {};
+  return changeElement(v, id, { set: { ...e?.set, [setting]: value }, ...turn });
+}
 /** All of these one place up (towards the top, drawn over the rest) or down. None of them moves once one is at the end. */
 export function moveElements(v: Visualizer, ids: readonly string[], by: 1 | -1): Visualizer {
   const elements = [...v.elements], these = (i: number) => ids.includes(elements[i].id);
@@ -64,6 +70,37 @@ export function moveElements(v: Visualizer, ids: readonly string[], by: 1 | -1):
 }
 /** New boxes for the elements named. */
 export const changeBoxes = (v: Visualizer, boxes: ReadonlyMap<string, VizElement['box']>): Visualizer => ({ ...v, elements: v.elements.map((e) => { const box = boxes.get(e.id); return box ? { ...e, box } : e; }) });
+
+// ---- groups ----
+
+const inGroup = (v: Visualizer, group: string): string[] => v.elements.filter((e) => e.group === group).map((e) => e.id);
+const inLetter = ({ group: _, ...e }: VizElement, group?: string): VizElement => (group ? { ...e, group } : e);
+const freeGroup = (elements: readonly VizElement[]): string => [...'abcdefghijklmnopqrstuvwxyz'].find((g) => !elements.some((e) => e.group === g))!;
+/** An element and all that share its group. */
+export const unitOf = (v: Visualizer, e: VizElement): string[] => (e.group ? inGroup(v, e.group) : [e.id]);
+/** These, and all that share a group with one of them: what moves when one of them does. */
+export function movedWith(v: Visualizer, ids: readonly string[]): VizElement[] {
+  const all = new Set(v.elements.filter((e) => ids.includes(e.id)).flatMap((e) => unitOf(v, e)));
+  return v.elements.filter((e) => all.has(e.id));
+}
+/** The group that these are the whole of; null when they are not one. */
+export function groupOf(v: Visualizer, ids: readonly string[]): string | null {
+  const g = v.elements.find((e) => e.id === ids[0])?.group;
+  return g && inGroup(v, g).length === ids.length && inGroup(v, g).every((id) => ids.includes(id)) ? g : null;
+}
+/** These as one group. One that was in another group leaves that one. */
+export function groupElements(v: Visualizer, ids: readonly string[]): Visualizer {
+  if (ids.length < 2 || groupOf(v, ids)) return v;
+  const g = freeGroup(v.elements.filter((e) => !ids.includes(e.id)));
+  return { ...v, elements: withoutLoneGroups(v.elements.map((e) => (ids.includes(e.id) ? inLetter(e, g) : e))) };
+}
+/** Every group that one of these is in, taken apart. */
+export function ungroupElements(v: Visualizer, ids: readonly string[]): Visualizer {
+  const all = movedWith(v, ids).filter((e) => e.group);
+  return all.length ? { ...v, elements: v.elements.map((e) => (all.includes(e) ? inLetter(e) : e)) } : v;
+}
+/** One element taken out of its group, which stays for the rest of them. */
+export const leaveGroup = (v: Visualizer, id: string): Visualizer => ({ ...v, elements: withoutLoneGroups(v.elements.map((e) => (e.id === id ? inLetter(e) : e))) });
 
 // ---- boxes, in percent of the screen ----
 
@@ -114,6 +151,46 @@ export function dragBoxes(boxes: readonly Box[], dx: number, dy: number, dot: re
     return Math.min(Math.floor(most / dot[i] + 1e-9), Math.max(Math.ceil(least / dot[i] - 1e-9), dots)) * dot[i];
   });
   return boxes.map(([x, y, w, h]) => [x + by[0], y + by[1], w, h]);
+}
+/** One of the screen's dots in percent, across and down. A turn is worked out in dots, as a percent across is not as long as one down. */
+type Dot = readonly [number, number];
+/** The least upright box around a turned one: what it takes up on the screen. */
+export function turnedBox([x, y, w, h]: Box, turn: number | undefined, dot: Dot): Box {
+  if (!turn) return [x, y, w, h];
+  const [cos, sin] = turnOf(turn).map(Math.abs), a = w / dot[0], b = h / dot[1], across = (a * cos + b * sin) * dot[0], down = (a * sin + b * cos) * dot[1];
+  return [x + (w - across) / 2, y + (h - down) / 2, across, down];
+}
+/** New boxes for elements moved by what they take up on the screen, turned or not: `go` is given that, and says where it goes. */
+export function movedBoxes(from: readonly VizElement[], dot: Dot, go: (seen: Box[]) => Box[]): Map<string, Box> {
+  const was = from.map((e) => turnedBox(e.box, e.turn, dot)), now = go(was);
+  return new Map(from.map((e, i) => [e.id, e.turn ? [e.box[0] + now[i][0] - was[i][0], e.box[1] + now[i][1] - was[i][1], e.box[2], e.box[3]] : now[i]]));
+}
+/** A turned box with an edge or a corner dragged. It is sized along its own sides, and the side across from the one that is held stays where it is on the screen. */
+export function sizeTurned(box: Box, turn: number, grip: Exclude<Grip, 'move'>, dx: number, dy: number, dot: Dot): Box {
+  const [cos, sin] = turnOf(turn), px = dx / dot[0], py = dy / dot[1];
+  const to = dragBox(box, grip, (px * cos + py * sin) * dot[0], (py * cos - px * sin) * dot[1]);
+  // The middle goes along the box's own sides too.
+  const ox = (to[0] + to[2] / 2 - box[0] - box[2] / 2) / dot[0], oy = (to[1] + to[3] / 2 - box[1] - box[3] / 2) / dot[1];
+  return [round(box[0] + box[2] / 2 + (ox * cos - oy * sin) * dot[0] - to[2] / 2), round(box[1] + box[3] / 2 + (ox * sin + oy * cos) * dot[1] - to[3] / 2), to[2], to[3]];
+}
+/** The point that several elements turn about: the middle of them all, each counted by its size. However far they turn, it stays where it is. */
+export function middleOf(from: readonly VizElement[]): [number, number] {
+  const all = from.reduce((n, e) => n + e.box[2] * e.box[3], 0);
+  return [0, 1].map((i) => from.reduce((n, e) => n + (e.box[i] + e.box[i + 2] / 2) * e.box[2] * e.box[3], 0) / all) as [number, number];
+}
+/** Elements turned as one, clockwise, from where `from` has them: each about its own middle, and round the middle of them all. */
+export function turnElements(v: Visualizer, from: readonly VizElement[], by: number, dot: Dot): Visualizer {
+  const [mx, my] = middleOf(from), [cos, sin] = turnOf(by), fine = (n: number) => Math.round(n * 1e4) / 1e4;
+  return from.reduce((next, e) => {
+    const [x, y, w, h] = e.box, dx = (x + w / 2 - mx) / dot[0], dy = (y + h / 2 - my) / dot[1];
+    const box: Box = from.length < 2 ? e.box : [fine(mx + (dx * cos - dy * sin) * dot[0] - w / 2), fine(my + (dx * sin + dy * cos) * dot[1] - h / 2), w, h];
+    return changeElement(next, e.id, { box, turn: heldTurn((e.turn ?? 0) + by) || undefined });
+  }, v);
+}
+/** How far a pointer has gone round a point, in the steps that elements turn in. All of it in the same unit. */
+export function turnedBy(about: readonly [number, number], from: readonly [number, number], to: readonly [number, number]): number {
+  const at = (p: readonly [number, number]) => Math.atan2(p[1] - about[1], p[0] - about[0]);
+  return Math.round(((at(to) - at(from)) * 180) / Math.PI / TURN_STEP) * TURN_STEP;
 }
 /** Where a press of a button puts what is chosen: against an edge of the screen, or in the middle of it. */
 export const SPOTS = [

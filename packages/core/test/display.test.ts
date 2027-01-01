@@ -3,7 +3,7 @@ import { CRYSTALS, crystalSize, crystalSolids } from '../src/display/crystals';
 import {
   DISPLAY_MOMENTS, ELEMENTS, FRAME_RATES, STARTER_VISUALIZERS, SUGGESTED_SHOWS, builtBoardDefines, cleanDisplayCard, cleanVisualizer, contentHash, displayCard, displayFiles, displayIni, displayMark, displayNotes, displayOf,
   drawVisualizer, findVisualizer, frameCount, generateConfig, iniValue, isDisplaySetup, mergeIni, modelFormProblems, momentOfImage, monoFrame, monoLit, pbmFile, settingValue, shareableModel, toMono, visualizerNotes, withDisplay, withShow,
-  type DisplaySetup, type SaberConfigModel, type SettingValue, type Visualizer,
+  type DisplaySetup, type SaberConfigModel, type SettingValue, type VizElement, type Visualizer,
 } from '../src';
 import { letterHeight, letterWidth, spell, spelledWidth, type Alphabet, type Letter, type Weight } from '../src/display/letters';
 import { Pen } from '../src/display/pen';
@@ -28,7 +28,8 @@ describe('the elements of a visualizer', () => {
         else if (s.kind === 'switch') set[s.id] = (n + i) % 2 === 0;
       });
       const values = { n: (id: string) => settingValue(kind, set, id) as number, s: (id: string) => settingValue(kind, set, id) as string, on: (id: string) => settingValue(kind, set, id) as boolean };
-      if (kind.oneWay?.(values)) continue;
+      // A flash begins at once wherever it is, so its end is dark and its start is not. A loop shows no frame at 1, and what a play-once one shows there has a test of its own.
+      if (kind.id === 'flash' || kind.oneWay?.(values)) continue;
       const v = { elements: [{ id: 'a', kind: kind.id, box: [0, 0, 100, 100] as [number, number, number, number], set }] };
       const first = drawVisualizer(v, OLED, 0), last = drawVisualizer(v, OLED, 1);
       // Float error apart, as the two come from different sums.
@@ -92,7 +93,7 @@ describe('the elements of a visualizer', () => {
 describe('a shape', () => {
   const W = 40, H = 30, FORMS = ['rect', 'disc', 'diamond', 'triangle', 'right'];
   /** A shape that fills a small screen, as rows of lit and dark. */
-  const draw = (set: Record<string, SettingValue>, w = W, h = H) => { const px = drawVisualizer({ elements: [{ id: 'a', kind: 'shape', box: [0, 0, 100, 100], set: { pulse: 0, ...set } }] }, { w, h }, 0); return Array.from({ length: h }, (_, y) => Array.from(px.slice(y * w, (y + 1) * w), (b) => b > 0)); };
+  const draw = (set: Record<string, SettingValue>, turn = 0, w = W, h = H, box: VizElement['box'] = [0, 0, 100, 100]) => { const px = drawVisualizer({ elements: [{ id: 'a', kind: 'shape', box, turn, set: { pulse: 0, ...set } }] }, { w, h }, 0); return Array.from({ length: h }, (_, y) => Array.from(px.slice(y * w, (y + 1) * w), (b) => b > 0)); };
   const mirrored = (px: boolean[][]) => px.map((r) => [...r].reverse()), upsideDown = (px: boolean[][]) => [...px].reverse();
   const lit = (px: boolean[][]) => px.flat().filter(Boolean).length;
 
@@ -103,37 +104,100 @@ describe('a shape', () => {
     expect(lit(px) / (W * H)).toBeCloseTo(0.5, 1);
   });
 
-  it('flips to its own mirror image, also when it is turned', () => {
-    for (const form of FORMS) for (const turn of [0, 30, 90, 215]) {
-      const px = draw({ form, turn }), at = `${form} ${turn}`;
-      expect(draw({ form, turn, flipx: true }), at).toEqual(mirrored(px));
-      expect(draw({ form, turn, flipy: true }), at).toEqual(upsideDown(px));
-      expect(draw({ form, turn, flipx: true, flipy: true }), at).toEqual(upsideDown(mirrored(px)));
-    }
-  });
-
-  it('turns clockwise about the middle', () => {
-    const quarter = (px: boolean[][]) => px[0].map((_, x) => px.map((r) => r[x]).reverse());
+  it('flips to its own mirror image', () => {
     for (const form of FORMS) {
-      // In a square box a quarter turn is the same picture on its side.
-      const px = draw({ form }, 31, 31);
-      if (form !== 'triangle') expect(draw({ form, turn: 90 }, 31, 31), form).toEqual(quarter(px));
-      expect(draw({ form, turn: 180 }), form).toEqual(upsideDown(mirrored(draw({ form }))));
+      const px = draw({ form });
+      expect(draw({ form, flipx: true }), form).toEqual(mirrored(px));
+      expect(draw({ form, flipy: true }), form).toEqual(upsideDown(px));
+      expect(draw({ form, flipx: true, flipy: true }), form).toEqual(upsideDown(mirrored(px)));
     }
-    // The point of a triangle goes to the right.
-    const side = draw({ form: 'triangle', turn: 90 }), reach = (x: number) => side.filter((r) => r[x]).length;
-    expect(reach(8)).toBeGreaterThan(reach(28));
   });
 
-  it('stays whole in its box at every angle', () => {
-    for (const [w, h] of [[W, H], [128, 32], [20, 64]]) for (const form of FORMS) for (let turn = 0; turn < 360; turn += 5) {
-      const px = draw({ form, turn, solid: false, thick: 2 }, w, h), dark = px.map((r) => r.map((b) => !b)), at = `${form} ${turn} in ${w} x ${h}`;
-      // Dark that reaches the box's edge is outside. Were a corner cut off, the inside would be open to the edge too.
-      const todo: [number, number][] = []; const visit = (x: number, y: number) => { if (dark[y]?.[x]) { dark[y][x] = false; todo.push([x, y]); } };
-      for (let x = 0; x < w; x++) { visit(x, 0); visit(x, h - 1); } for (let y = 0; y < h; y++) { visit(0, y); visit(w - 1, y); }
-      while (todo.length) { const [x, y] = todo.pop()!; visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
-      expect(dark.flat().some(Boolean), at).toBe(true);
+  it('keeps its size and a whole outline at every angle', () => {
+    // In a box of 48 x 32 dots, with room around it for its corners.
+    const S = 80, box: VizElement['box'] = [20, 30, 60, 40];
+    for (const form of FORMS) {
+      const full = lit(draw({ form }, 0, S, S, box));
+      for (let turn = 0; turn < 360; turn += 5) {
+        const at = `${form} ${turn}`;
+        // Give or take half a dot along its edge.
+        expect(Math.abs(lit(draw({ form }, turn, S, S, box)) / full - 1), at).toBeLessThan(0.1);
+        const dark = draw({ form, solid: false, thick: 1 }, turn, S, S, box).map((r) => r.map((b) => !b));
+        // Dark that reaches the screen's edge is outside. Were there a gap in the line, the inside would be open to the edge too.
+        const todo: [number, number][] = [[0, 0]];
+        while (todo.length) { const [x, y] = todo.pop()!; if (!dark[y]?.[x]) continue; dark[y][x] = false; todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); }
+        expect(dark.flat().filter(Boolean).length, at).toBeGreaterThan(20);
+      }
     }
+  });
+});
+
+describe('a saber', () => {
+  const HILTS = ['classic', 'neck', 'heavy', 'curved', 'cross', 'ribbed'];
+  const draw = (set: Record<string, SettingValue>, p = 0.25, w = 128, h = 24) => { const px = drawVisualizer({ elements: [{ id: 'a', kind: 'blade', box: [0, 0, 100, 100], set: { does: 'burn', ...set } }] }, { w, h }, p); return Array.from({ length: h }, (_, y) => Array.from(px.slice(y * w, (y + 1) * w))); };
+  const lit = (px: number[][]) => px.flat().filter(Boolean).length;
+
+  it('has a hilt to choose, each unlike the others, at the left or as its mirror image at the right', () => {
+    expect(ELEMENTS.find((k) => k.id === 'blade')!.settings.find((s) => s.id === 'make')).toMatchObject({ def: HILTS[0], options: HILTS.map((id) => ({ id })) });
+    const all = HILTS.map((make) => draw({ make }));
+    expect(new Set(all.map((px) => JSON.stringify(px))).size).toBe(HILTS.length);
+    HILTS.forEach((make, i) => expect(draw({ make, hilt: 'right' }), make).toEqual(all[i].map((r) => [...r].reverse())));
+  });
+
+  it('has the same glow above and below, apart from the blade by a dark line, whatever its size', () => {
+    for (const h of [9, 16, 23, 24, 32]) for (const thick of [10, 30, 55]) for (const p of [0, 0.25]) {
+      const px = draw({ hilt: 'none', thick }, p, 128, h), at = `${h} ${thick} ${p}`, column = px.map((r) => r.slice(20, 24).filter(Boolean).length);
+      expect([...px].reverse(), at).toEqual(px);
+      const top = column.indexOf(4);
+      expect(column[Math.floor(h / 2)], at).toBe(4);
+      if (top > 0) expect(column[top - 1], at).toBe(0);
+      if (top > 1) expect(column[top - 2], at).toBe(2);
+    }
+  });
+
+  it('lights from the hilt to the end and goes out again, with the hilt there all the time', () => {
+    for (const make of HILTS) {
+      const times = [0, 0.1, 0.25, 0.5, 1], on = times.map((p) => lit(draw({ make, does: 'light' }, p))), off = times.map((p) => lit(draw({ make, does: 'out' }, p)));
+      for (let i = 1; i < times.length; i++) { expect(on[i], `${make} ${times[i]}`).toBeGreaterThan(on[i - 1]); expect(off[i], `${make} ${times[i]}`).toBeLessThan(off[i - 1]); }
+      expect(on[0]).toBeGreaterThan(20); expect(off[4]).toBe(on[0]);
+      // The end of the blade is round, with its glow, and not cut off by the box.
+      const px = draw({ make }), last = px.map((r) => r[127]).filter(Boolean).length;
+      expect(last, make).toBeLessThan(6);
+    }
+  });
+
+  it('burns steadily, or crackles in a way of its own for each variation', () => {
+    const blade = (set: Record<string, SettingValue>, p: number) => JSON.stringify(draw({ glow: false, ...set }, p));
+    expect(blade({}, 0.1)).toBe(blade({}, 0.7));
+    expect(blade({ edge: 'crackle' }, 0.1)).not.toBe(blade({ edge: 'crackle' }, 0.7));
+    expect(blade({ edge: 'crackle' }, 0.1)).not.toBe(blade({ edge: 'crackle', seed: 2 }, 0.1));
+  });
+
+  it('can be drawn in a box of any size', () => {
+    for (const make of HILTS) for (const [w, h] of [[1, 1], [2, 40], [9, 3], [40, 7], [300, 5], [128, 96]]) for (const p of [0, 0.3, 1]) expect(draw({ make, does: 'light' }, p, w, h).flat().every((b) => b >= 0 && b <= 1), `${make} ${w} x ${h}`).toBe(true);
+  });
+});
+
+describe('a turned element', () => {
+  const S = 64, box: VizElement['box'] = [25, 34.375, 50, 31.25];
+  const draw = (kind: string, turn?: number) => drawVisualizer({ elements: [{ id: 'a', kind, box, turn }] }, { w: S, h: S }, 0.37);
+
+  it('is the same picture on its side after a quarter turn clockwise, whatever it draws', () => {
+    for (const k of ELEMENTS) {
+      const up = draw(k.id), on = { 90: draw(k.id, 90), 180: draw(k.id, 180), 270: draw(k.id, 270) };
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const l = up[y * S + x], X = S - 1 - x, Y = S - 1 - y;
+        if (on[90][x * S + Y] !== l || on[180][Y * S + X] !== l || on[270][X * S + y] !== l) throw new Error(`${k.id} is not the same at ${x}, ${y}`);
+      }
+    }
+  });
+
+  it('is kept in whole steps, and a group of two or more by its letter', () => {
+    const wave = (id: string, more: object) => ({ id, kind: 'wave', box: [0, 0, 100, 100], ...more });
+    const kept = cleanVisualizer({ ...mine(), elements: [wave('a', { turn: 37, group: 'b' }), wave('b', { turn: -90, group: 'b' }), wave('c', { turn: 360, group: 'c' }), wave('d', { turn: 'x', group: 'B' }), wave('e', { turn: Infinity, group: 7 })] })!;
+    expect(kept.elements).toEqual([wave('a', { turn: 35, group: 'b' }), wave('b', { turn: 270, group: 'b' }), wave('c', {}), wave('d', {}), wave('e', {})]);
+    // What is left out is left out, and not there as nothing.
+    expect(Object.keys(kept.elements[2])).toEqual(['id', 'kind', 'box']);
   });
 });
 
@@ -432,8 +496,19 @@ describe('the visualizers that come with Hiltwright', () => {
     expect(new Set(STARTER_VISUALIZERS.map((v) => v.id)).size).toBe(STARTER_VISUALIZERS.length);
   });
 
-  it('have one for every moment, and a suggested set that needs no warning', () => {
-    for (const m of DISPLAY_MOMENTS) expect(STARTER_VISUALIZERS.some((v) => v.for.includes(m.id)), m.name).toBe(true);
+  it('go round without a jump when they loop, and do not flash once more as they end when they play once', () => {
+    const apart = (a: Uint8Array, b: Uint8Array) => a.reduce((n, byte, i) => n + (byte ^ b[i]).toString(2).replaceAll('0', '').length, 0);
+    for (const v of STARTER_VISUALIZERS) {
+      const n = frameCount(v, 15), frames = Array.from({ length: n }, (_, i) => monoFrame(v, OLED, 15, i));
+      const steps = frames.map((f, i) => apart(f, frames[(i + 1) % n])), join = steps.pop()!;
+      if (v.play === 'loop') expect(join, v.name).toBeLessThanOrEqual(Math.max(...steps) * 1.1);
+    }
+    const flash = (times: number) => drawVisualizer({ elements: [{ id: 'a', kind: 'flash', box: [0, 0, 100, 100], set: { times, hold: 60 } }] }, OLED, 1);
+    for (const times of [1, 2, 5]) expect(flash(times).every((b) => b === 0), `${times}`).toBe(true);
+  });
+
+  it('have a choice for every moment, one at least for the less used, and a suggested set that needs no warning', () => {
+    for (const m of DISPLAY_MOMENTS) expect(STARTER_VISUALIZERS.filter((v) => v.for.includes(m.id)).length, m.name).toBeGreaterThanOrEqual(m.more ? 1 : 2);
     for (const [m, id] of Object.entries(SUGGESTED_SHOWS)) expect(findVisualizer(id, [])?.for, m).toContain(m);
     expect(displayNotes({ type: 'oled-128x32', shows: { ...SUGGESTED_SHOWS } }, [])).toEqual([]);
   });
@@ -503,6 +578,10 @@ describe('what a card gets', () => {
     expect(mark(pick, [mine({ name: 'Renamed', about: 'x' })])).toBe(first);
     expect(mark(pick, [mine({ elements: [{ id: 'zz', kind: 'wave', box: [0, 0, 100, 100] }, { id: 'b', kind: 'frame', box: [0, 0, 100, 100], hidden: true }] })])).toBe(first);
     expect(mark(pick, [mine({ seconds: 2 })])).not.toBe(first);
+    // A turn is in the picture, and a group is only for the editor.
+    const two = (more: object) => mark(pick, [mine({ elements: [{ id: 'a', kind: 'wave', box: [0, 0, 100, 100], ...more }, { id: 'b', kind: 'frame', box: [0, 0, 100, 100], ...more }] })]);
+    expect(two({ turn: 90 })).not.toBe(two({}));
+    expect(two({ group: 'a' })).toBe(two({}));
     expect(mark(setup({ shows: { idle: 'viz_mine' } }), [mine()])).not.toBe(first);
     expect(mark(setup({ shows: { on: 'viz_mine' }, fps: 20 }), [mine()])).not.toBe(first);
     expect(mark(setup({ shows: {} }))).toBeNull();

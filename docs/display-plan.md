@@ -14,7 +14,7 @@ The first target is the 128 x 32 OLED on I2C (SSD1306), which Proffieboards have
 
 **Elements** are the base unit: a waveform, bars, a starfield, text, a battery. Each has a box on the screen, settings, and a span of time. Boxes are in percent of the screen and every element draws in shades of light, so the same one works on a screen of any size. A mono screen turns the shades into dots (an ordered dither).
 
-**A visualizer** is a stack of elements with a length, that either loops or plays once. Ours are written in exactly the form the editor saves, so any of them can be opened, changed and saved as your own.
+**A visualizer** is a stack of elements with a length, that either loops or plays once. Ours are written in exactly the form the editor saves, so any of them can be opened, changed and saved as your own. Any element can be turned about the middle of its box. Elements can also share a group letter, which the editor uses to move them together and the picture never depends on.
 
 **Display** (Install, between Presets and Card) holds the saber's display, its orientation, and a visualizer for each moment. A moment left alone does what ProffieOS does by itself. Display is Install's step 4. Most sabers have no screen, so nothing waits for this step, and the Armory never offers it as the next one.
 

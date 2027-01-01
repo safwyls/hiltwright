@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import {
-  BLENDS, DEFAULT_FPS, DISPLAY_MOMENTS, ELEMENTS, ELEMENT_GROUPS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_VISUALIZERS, cleanVisualizer, displayType, elementKind, frameCount, frameTime, settingValue, unpackFrames, visualizerNotes,
+  BLENDS, DEFAULT_FPS, DISPLAY_MOMENTS, ELEMENTS, ELEMENT_GROUPS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_VISUALIZERS, TURN_STEP, cleanVisualizer, displayType, elementKind, frameCount, frameTime, settingValue, unpackFrames, visualizerNotes,
   type DisplayMomentId, type ElementKind, type Setting, type SettingValue, type VizElement, type Visualizer,
 } from '@hiltwright/core';
 import { DisplayScreen } from './DisplayScreen';
@@ -13,7 +13,10 @@ import { Select } from './Select';
 import { errorText } from './errorText';
 import { useSharedList, visualizerList } from './sharedLists';
 import type { LeaveGuard } from './StyleEditor';
-import { SPOTS, addElement, change, changeBoxes, changeElement, changeSetting, copyElements, dragBox, dragBoxes, dragSpan, dragSpans, moveElements, putAt, redo, removeElements, startHistory, undo, type Grip, type History, type Spot } from './visualizerEdit';
+import {
+  SPOTS, addElement, around, change, changeBoxes, changeElement, changeSetting, copyElements, dragBox, dragBoxes, dragSpan, dragSpans, groupElements, groupOf, leaveGroup, middleOf, moveElements, movedBoxes, movedWith, putAt, redo, removeElements, sizeTurned,
+  startHistory, turnElements, turnedBox, turnedBy, undo, ungroupElements, unitOf, type Grip, type History, type Spot,
+} from './visualizerEdit';
 import { fileBytes, isOwn, newVisualizerId, sizeWords } from './visualizerWords';
 
 const api = () => window.hiltwright;
@@ -65,11 +68,16 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
   const picked = v.elements.filter((e) => chosen.includes(e.id)), sel = picked.map((e) => e.id);
   // The one whose settings are on the right. Several chosen together move as one, and have none of their own.
   const el = picked.length === 1 ? picked[0] : null;
+  // A group always moves as one, also when only a part of it is chosen.
+  const moving = movedWith(v, sel), group = groupOf(v, sel);
 
   const set = useCallback((next: Visualizer | ((v: Visualizer) => Visualizer), key?: string) => { setNote(null); setH((x) => change(x, typeof next === 'function' ? next(x.now) : next, key)); }, []);
   const choose = (ids: readonly string[]) => { setChosen(ids); setTab(ids.length ? 'element' : 'details'); };
   const pick = (id: string | null) => choose(id ? [id] : []);
-  const put = (spot: Spot) => { const boxes = putAt(picked.map((e) => e.box), spot, DOT); set((x) => changeBoxes(x, new Map(picked.map((e, i) => [e.id, boxes[i]])))); };
+  const put = (spot: Spot) => set((x) => changeBoxes(x, movedBoxes(moving, DOT, (seen) => putAt(seen, spot, DOT))));
+  const shift = (x: number, y: number, key: string) => set((w) => changeBoxes(w, movedBoxes(moving, DOT, (seen) => seen.map((b) => [b[0] + x * DOT[0], b[1] + y * DOT[1], b[2], b[3]]))), key);
+  const turn = (by: number) => set((x) => turnElements(x, moving, by, DOT));
+  const join = () => set((x) => groupElements(x, sel)), part = () => set((x) => ungroupElements(x, sel));
   const copy = (ids: readonly string[]) => {
     const r = copyElements(v, ids);
     if (r) { set(r.v); choose(r.ids); }
@@ -137,12 +145,13 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
     if (ctrl && key === 'z') { done(); setH(e.shiftKey ? redo : undo); return; }
     if (ctrl && key === 'y') { done(); setH(redo); return; }
     if (ctrl && key === 'd' && sel.length) { done(); copy(sel); return; }
+    if (ctrl && key === 'g') { done(); if (sel.length) (e.shiftKey ? part : join)(); return; }
     if (ctrl) return;
     // Keys a control under focus uses for itself stay that control's: a button has the space bar, a slider the arrows.
     if (e.key === ' ') { if (!t?.closest?.('input, button, select, [role=listbox]')) { done(); toggle(); } return; }
     if (!sel.length || t?.closest?.('input, select, [role=combobox], [role=listbox]')) return;
     const step = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
-    if (step) { done(); const by = e.shiftKey ? 8 : 1; set((x) => changeBoxes(x, dragged(picked, 'move', step[0] * by * DOT[0], step[1] * by * DOT[1])), `nudge:${sel.join()}`); }
+    if (step) { done(); const by = e.shiftKey ? 8 : 1; set((x) => changeBoxes(x, dragged(moving, 'move', step[0] * by * DOT[0], step[1] * by * DOT[1])), `nudge:${sel.join()}`); }
     else if (key === 'delete' || key === 'backspace') { done(); set((x) => removeElements(x, sel)); pick(null); }
     else if (key === 'escape') pick(null);
   };
@@ -195,7 +204,7 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
         {note && <div className={`note ${note.tone}`} role="status"><Icon name={note.tone === 'green' ? 'check' : 'warn'} /><span>{note.tone === 'green' && <>Saved to <button type="button" className="holo" onClick={onLibrary}>Visualizers</button>. </>}{note.text}</span></div>}
 
         <section ref={stage} className="panel" style={{ flex: 'none' }} aria-label="Screen" data-tour="viz-stage">
-          <Stage v={v} sel={sel} onSel={choose} onBoxes={(boxes, key) => set((x) => changeBoxes(x, boxes), key)}>
+          <Stage v={v} sel={sel} onSel={choose} onBoxes={(boxes, key) => set((x) => changeBoxes(x, boxes), key)} onTurn={(from, by, key) => set((x) => turnElements(x, from, by, DOT), key)}>
             {(over, picture) => <DisplayScreen v={v} fps={FPS} always frame={playing ? undefined : Math.min(held, n - 1)} onFrame={onFrame} label="The screen" picture={picture}>{over}</DisplayScreen>}
           </Stage>
           <div className="row" style={{ gap: 12, padding: '0 18px 12px' }}>
@@ -215,7 +224,7 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
               const going = sel.includes(e.id) ? sel : [e.id];
               return (
                 <Layer key={e.id} e={e} sel={sel} full={full} top={going.includes(v.elements[v.elements.length - 1].id)} bottom={going.includes(v.elements[0].id)}
-                  onSel={choose} onMove={(by) => set((x) => moveElements(x, going, by))}
+                  onSel={choose} onGroup={() => choose(unitOf(v, e))} onMove={(by) => set((x) => moveElements(x, going, by))}
                   onHide={() => set((x) => changeElement(x, e.id, { hidden: e.hidden ? undefined : true }))}
                   onCopy={() => copy([e.id])}
                   onRemove={() => { set((x) => removeElements(x, [e.id])); if (sel.includes(e.id)) choose(sel.filter((id) => id !== e.id)); }}
@@ -234,11 +243,11 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
         </div>
         <div className="scroll col" style={{ gap: 14, padding: '14px 18px 18px' }}>
           {el && tab === 'element'
-            ? <ElementSettings key={el.id} e={el} seconds={v.seconds} onPut={put}
+            ? <ElementSettings key={el.id} e={el} seconds={v.seconds} onPut={put} onShift={shift} onGroup={() => choose(unitOf(v, el))} onLeave={() => set((x) => leaveGroup(x, el.id))}
                 onSetting={(s, value) => set((x) => changeSetting(x, el.id, s, value), `set:${el.id}:${s}`)}
                 onPatch={(patch, key) => set((x) => changeElement(x, el.id, patch), key && `${key}:${el.id}`)} />
             : sel.length && tab === 'element'
-              ? <Several n={sel.length} onPut={put} />
+              ? <Several n={sel.length} group={group} more={moving.length - sel.length} grouped={picked.some((e) => e.group)} onJoin={join} onPart={part} onPut={put} onTurn={turn} />
               : <Details v={v} set={set} />}
         </div>
       </section>
@@ -264,6 +273,7 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
   );
 }
 
+const TurnMark = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.6 8.6A4.7 4.7 0 1 1 11 4.4M11.2 1.6v3.1H8.1" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
 const PauseMark = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor" /></svg>;
 
 /** An element as the layer list calls it: its words, when it has some. */
@@ -275,74 +285,98 @@ function nameOf(e: VizElement): string {
 
 /**
  * Follow a pointer from where it was pressed until it is let go; `move` is given how far it is from there, in pixels,
- * and whether Alt is held. `click` is for one let go where it was pressed, give or take a hand that is not quite still.
+ * and whether Alt is held. `click` is for one let go where it was pressed, give or take a hand that is not quite still,
+ * and `over` for the end either way.
  */
-function follow(e: ReactPointerEvent, move: (dx: number, dy: number, alt: boolean) => void, click?: () => void): void {
+function follow(e: ReactPointerEvent, move: (dx: number, dy: number, alt: boolean) => void, click?: () => void, over?: () => void): void {
   e.stopPropagation();
   if (e.button !== 0) return;
   e.preventDefault();
   const x = e.clientX, y = e.clientY;
   let moved = false;
   const on = (m: PointerEvent) => { moved ||= Math.hypot(m.clientX - x, m.clientY - y) >= 3; if (moved) move(m.clientX - x, m.clientY - y, m.altKey); };
-  const end = (u: PointerEvent) => { window.removeEventListener('pointermove', on); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); if (!moved && u.type === 'pointerup') click?.(); };
+  const end = (u: PointerEvent) => { window.removeEventListener('pointermove', on); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); if (!moved && u.type === 'pointerup') click?.(); over?.(); };
   window.addEventListener('pointermove', on); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
 }
 let drags = 0;
 
 /** Ctrl, or Command on a Mac: choose one more, or one less. */
 const also = (e: { ctrlKey: boolean; metaKey: boolean }) => e.ctrlKey || e.metaKey;
-/** What is chosen once one is clicked. */
-const clicked = (sel: readonly string[], id: string, more: boolean): readonly string[] => (!more ? [id] : sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
+/** What is chosen once something is clicked: one element, or all of its group. */
+const clicked = (sel: readonly string[], unit: readonly string[], more: boolean): readonly string[] => (!more ? unit : unit.every((id) => sel.includes(id)) ? sel.filter((x) => !unit.includes(x)) : [...sel, ...unit.filter((id) => !sel.includes(id))]);
 /** What is chosen while one is held, and goes along when it is dragged: several stay together until it turns out to be a click. */
-const pressed = (sel: readonly string[], id: string, more: boolean): readonly string[] => (sel.includes(id) ? sel : clicked(sel, id, more));
+const pressed = (sel: readonly string[], id: string, unit: readonly string[], more: boolean): readonly string[] => (sel.includes(id) ? sel : clicked(sel, unit, more));
 
 /** One of the screen's dots, in percent across and down. */
 const DOT = [100 / SCREEN.w, 100 / SCREEN.h] as const;
 /** The boxes these have after a drag: one by what is held of it, several as one. */
 function dragged(from: readonly VizElement[], grip: Grip, dx: number, dy: number, snap?: readonly [number, number]): Map<string, VizElement['box']> {
-  const boxes = from.length > 1 ? dragBoxes(from.map((e) => e.box), dx, dy, DOT, snap) : from.map((e) => dragBox(e.box, grip, dx, dy, snap));
-  return new Map(from.map((e, i) => [e.id, boxes[i]]));
+  if (grip === 'move') return movedBoxes(from, DOT, (seen) => (seen.length > 1 ? dragBoxes(seen, dx, dy, DOT, snap) : [dragBox(seen[0], grip, dx, dy, snap)]));
+  const [e] = from;
+  return new Map([[e.id, e.turn ? sizeTurned(e.box, e.turn, grip, dx, dy, DOT) : dragBox(e.box, grip, dx, dy, snap)]]);
 }
 
 const GRIPS: readonly Exclude<Grip, 'move'>[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-const boxStyle = ([x, y, w, h]: readonly number[]): CSSProperties => ({ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` });
+/** The pointer over a grip shows which way it goes, also on a turned box. */
+const gripCursor = (i: number, turn = 0) => `${['nwse', 'ns', 'nesw', 'ew'][(i + Math.round(turn / 45)) % 4]}-resize`;
+const boxStyle = ([x, y, w, h]: readonly number[], turn?: number): CSSProperties => ({ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%`, ...(turn ? { transform: `rotate(${turn}deg)` } : {}) });
+/** The turning handle stands off the top edge of a box, and goes round with it. Where that is off the screen's panel, it waits at the edge. */
+function handleStyle([x, y, w, h]: readonly number[], turn = 0): CSSProperties {
+  const a = (turn * Math.PI) / 180, up = h / DOT[1] / 2, OFF = 17;
+  const at = (middle: number, percent: number, px: number, room: number) => `clamp(-17px, calc(${middle + percent}% + ${px}px), calc(100% + ${room}px))`;
+  return { left: at(x + w / 2, Math.sin(a) * up * DOT[0], Math.sin(a) * OFF, 17), top: at(y + h / 2, -Math.cos(a) * up * DOT[1], -Math.cos(a) * OFF, 11) };
+}
 
-/** The screen with the boxes of its elements over it: press one to choose it, drag it to move it, drag an edge to size it. */
-function Stage({ v, sel, onSel, onBoxes, children }: { v: Visualizer; sel: readonly string[]; onSel: (ids: readonly string[]) => void; onBoxes: (boxes: Map<string, VizElement['box']>, key: string) => void; children: (over: ReactNode, picture: Ref<HTMLDivElement>) => ReactNode }) {
+/** The screen with the boxes of its elements over it: press one to choose it and its group, drag it to move them, drag an edge to size it and the handle to turn it. */
+function Stage({ v, sel, onSel, onBoxes, onTurn, children }: { v: Visualizer; sel: readonly string[]; onSel: (ids: readonly string[]) => void; onBoxes: (boxes: Map<string, VizElement['box']>, key: string) => void; /** From where these were when the handle was pressed. */ onTurn: (from: readonly VizElement[], by: number, key: string) => void; children: (over: ReactNode, picture: Ref<HTMLDivElement>) => ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
   const start = (e: ReactPointerEvent, el: VizElement, grip: Grip) => {
     const r = area.current!.getBoundingClientRect(), key = `drag${++drags}`;
-    const ids = pressed(sel, el.id, also(e)), from = v.elements.filter((x) => ids.includes(x.id));
+    const unit = unitOf(v, el), ids = pressed(sel, el.id, unit, also(e)), from = grip === 'move' ? movedWith(v, ids) : [el];
     onSel(ids);
     if (grip === 'move') (e.currentTarget as HTMLElement).focus?.({ preventScroll: true });
     // Six pixels on the owner's screen is close enough to catch an edge or the middle; held Alt, nothing catches.
     follow(e, (dx, dy, alt) => onBoxes(dragged(from, grip, (dx / r.width) * 100, (dy / r.height) * 100, alt ? [0, 0] : [(6 / r.width) * 100, (6 / r.height) * 100]), key),
-      grip === 'move' && on(el) ? () => onSel(clicked(sel, el.id, also(e))) : undefined);
+      grip === 'move' && on(el) ? () => onSel(clicked(sel, unit, also(e))) : undefined);
   };
   const on = (e: VizElement) => sel.includes(e.id), only = sel.length === 1 ? v.elements.find(on) : undefined;
+  // One turns in its place, also out of a group; several turn round the middle of them all, and take their groups along.
+  const moving = movedWith(v, sel), turning = only ? [only] : moving, frame = moving.length ? around(moving.map((e) => turnedBox(e.box, e.turn, DOT))) : null;
+  /** While several are being turned: the frame they had, and how far round it is. */
+  const [spin, setSpin] = useState<{ frame: VizElement['box']; about: readonly [number, number]; by: number } | null>(null);
+  const turn = (e: ReactPointerEvent) => {
+    const r = area.current!.getBoundingClientRect(), key = `drag${++drags}`, about = middleOf(turning);
+    const middle = [r.left + (about[0] / 100) * r.width, r.top + (about[1] / 100) * r.height] as const, x = e.clientX, y = e.clientY;
+    follow(e, (dx, dy) => { const by = turnedBy(middle, [x, y], [x + dx, y + dy]); onTurn(turning, by, key); if (!only && frame) setSpin({ frame, about, by }); }, undefined, () => setSpin(null));
+  };
   // Small ones over large ones, whatever is drawn over what, so a scene that fills the screen never covers the rest from
   // the mouse. Of two the same size a chosen one is on top.
+  const mate = (e: VizElement) => !on(e) && moving.includes(e);
   const size = (e: VizElement) => e.box[2] * e.box[3];
   const boxes = v.elements.filter((e) => !e.hidden || on(e)).sort((a, b) => size(b) - size(a) || Number(on(a)) - Number(on(b)));
-  const label = (e: VizElement) => (!on(e) ? nameOf(e) : only ? `${nameOf(e)}, chosen. The arrow keys move it.` : `${nameOf(e)}, one of ${sel.length} chosen. The arrow keys move them as one.`);
+  const label = (e: VizElement) => (!on(e) ? nameOf(e) : only ? `${nameOf(e)}, chosen. The arrow keys move ${moving.length > 1 ? 'the whole group' : 'it'}.` : `${nameOf(e)}, one of ${sel.length} chosen. The arrow keys move them as one.`);
+  const title = (e: VizElement) => (e.group ? `${nameOf(e)}, in group ${e.group.toUpperCase()}. Double-click to choose this one alone.` : nameOf(e));
   return (
     <div className="vstage" onPointerDown={(p) => { if (!also(p)) onSel([]); }}>
       {children(<>
-        {boxes.map((e) => <div key={e.id} className={`vbox${on(e) ? ' on' : ''}`} style={boxStyle(e.box)} tabIndex={on(e) ? 0 : -1} role="group" title={nameOf(e)} aria-label={label(e)} onPointerDown={(p) => start(p, e, 'move')} />)}
-        {only && <div className="vgrips" style={boxStyle(only.box)}>{GRIPS.map((g) => <span key={g} className={`vgrip ${g}`} onPointerDown={(p) => start(p, only, g)} />)}</div>}
+        {boxes.map((e) => <div key={e.id} className={`vbox${on(e) ? ' on' : mate(e) ? ' mate' : ''}`} style={boxStyle(e.box, e.turn)} tabIndex={on(e) ? 0 : -1} role="group" title={title(e)} aria-label={label(e)} onPointerDown={(p) => start(p, e, 'move')} onDoubleClick={() => onSel([e.id])} />)}
+        {only && <div className="vgrips" style={boxStyle(only.box, only.turn)}>{GRIPS.map((g, i) => <span key={g} className={`vgrip ${g}`} style={{ cursor: gripCursor(i, only.turn) }} onPointerDown={(p) => start(p, only, g)} />)}</div>}
+        {!only && frame && <div className="vframe" style={spin ? { ...boxStyle(spin.frame, spin.by), transformOrigin: `${((spin.about[0] - spin.frame[0]) / spin.frame[2]) * 100}% ${((spin.about[1] - spin.frame[1]) / spin.frame[3]) * 100}%` } : boxStyle(frame)}>{spin && <span className="vturn" style={{ left: '50%', top: -17 }}><TurnMark /></span>}</div>}
+        {frame && !spin && <span className="vturn" style={only ? handleStyle(only.box, only.turn) : handleStyle(frame)} title={only ? 'Drag to turn it' : 'Drag to turn them as one'} onPointerDown={turn}><TurnMark /></span>}
       </>, area)}
     </div>
   );
 }
 
 /** One element in the layer list, with the time it shows. */
-function Layer({ e, sel, top, bottom, full, onSel, onMove, onHide, onCopy, onRemove, onSpan, onShift }: { e: VizElement; sel: readonly string[]; top: boolean; bottom: boolean; /** No room for one more. */ full: boolean; onSel: (ids: readonly string[]) => void; onMove: (by: 1 | -1) => void; onHide: () => void; onCopy: () => void; onRemove: () => void; onSpan: (span: [number, number] | undefined, key: string) => void; /** Several are about to be moved in time together: what to call as they are. */ onShift: (ids: readonly string[]) => (by: number, key: string) => void }) {
+function Layer({ e, sel, top, bottom, full, onSel, onGroup, onMove, onHide, onCopy, onRemove, onSpan, onShift }: { e: VizElement; sel: readonly string[]; top: boolean; bottom: boolean; /** No room for one more. */ full: boolean; onSel: (ids: readonly string[]) => void; /** Choose all of its group. */ onGroup: () => void; onMove: (by: 1 | -1) => void; onHide: () => void; onCopy: () => void; onRemove: () => void; onSpan: (span: [number, number] | undefined, key: string) => void; /** Several are about to be moved in time together: what to call as they are. */ onShift: (ids: readonly string[]) => (by: number, key: string) => void }) {
   const lane = useRef<HTMLDivElement>(null);
   const span = e.span ?? [0, 1] as const, on = sel.includes(e.id);
-  const click = (p: { ctrlKey: boolean; metaKey: boolean }) => onSel(clicked(sel, e.id, also(p)));
+  // A row in the list is the one layer on it, also in a group: that is the way to its settings.
+  const click = (p: { ctrlKey: boolean; metaKey: boolean }) => onSel(clicked(sel, [e.id], also(p)));
   const start = (p: ReactPointerEvent, end: 'move' | 'from' | 'to') => {
     const w = lane.current!.getBoundingClientRect().width || 1, key = `drag${++drags}`, from: [number, number] = [span[0], span[1]];
-    const ids = pressed(sel, e.id, also(p)), shift = end === 'move' && ids.length > 1 ? onShift(ids) : null;
+    const ids = pressed(sel, e.id, [e.id], also(p)), shift = end === 'move' && ids.length > 1 ? onShift(ids) : null;
     onSel(ids);
     follow(p, (dx) => (shift ? shift(dx / w, key) : onSpan(dragSpan(from, end, dx / w), key)), on ? () => click(p) : undefined);
   };
@@ -350,7 +384,10 @@ function Layer({ e, sel, top, bottom, full, onSel, onMove, onHide, onCopy, onRem
   return (
     <div className={`vlayer${on ? ' on' : ''}${e.hidden ? ' off' : ''}`}>
       <button type="button" className="chip" aria-pressed={!e.hidden} aria-label={`${e.hidden ? 'Show' : 'Hide'} ${name}`} title={e.hidden ? 'Hidden: left out of the picture' : 'Hide it'} onClick={onHide}><Icon name={e.hidden ? 'x' : 'eye'} /></button>
-      <button type="button" className="ellip vname" aria-pressed={on} title="Ctrl+click to choose several" onClick={click}>{name}</button>
+      <span className="row" style={{ gap: 6, minWidth: 0 }}>
+        {e.group && <button type="button" className="vtag" aria-label={`Choose group ${e.group.toUpperCase()}`} title={`In group ${e.group.toUpperCase()}. Click to choose all of the group`} onClick={onGroup}>{e.group.toUpperCase()}</button>}
+        <button type="button" className="ellip vname" aria-pressed={on} title="Ctrl+click to choose several" onClick={click}>{name}</button>
+      </span>
       <div ref={lane} className="vlane" onPointerDown={click}>
         <div className="vspan" style={{ left: `${span[0] * 100}%`, width: `${(span[1] - span[0]) * 100}%` }} onPointerDown={(p) => start(p, 'move')}>
           <i className="l" onPointerDown={(p) => start(p, 'from')} /><i className="r" onPointerDown={(p) => start(p, 'to')} />
@@ -399,16 +436,26 @@ function NumberField({ name, value, min, max, step, onChange }: { name: string; 
 /** Against an edge of the screen, or in the middle of it. */
 const Spots = ({ onPut }: { onPut: (spot: Spot) => void }) => <>{SPOTS.map((s) => <button key={s.id} type="button" className="chip" onClick={() => onPut(s.id)}>{s.name}</button>)}</>;
 
-function ElementSettings({ e, seconds, onSetting, onPatch, onPut }: { e: VizElement; seconds: number; onSetting: (s: string, v: SettingValue) => void; onPatch: (patch: Partial<VizElement>, key?: string) => void; onPut: (spot: Spot) => void }) {
+function ElementSettings({ e, seconds, onSetting, onPatch, onPut, onShift, onGroup, onLeave }: { e: VizElement; seconds: number; /** Move it and its group by whole dots. */ onShift: (x: number, y: number, key: string) => void; onGroup: () => void; onLeave: () => void; onSetting: (s: string, v: SettingValue) => void; onPatch: (patch: Partial<VizElement>, key?: string) => void; onPut: (spot: Spot) => void }) {
   const k = elementKind(e.kind)!;
-  // In the screen's own pixels, as everything else about a small display is.
-  const px = (i: 0 | 1 | 2 | 3) => Math.round((e.box[i] / 100) * (i % 2 ? SCREEN.h : SCREEN.w));
-  const place = (i: 0 | 1 | 2 | 3, n: number) => { const box = [...e.box] as VizElement['box']; box[i] = (n / (i % 2 ? SCREEN.h : SCREEN.w)) * 100; onPatch({ box }, `box${i}`); };
+  // In the screen's own pixels, as everything else about a small display is. A turned one's place is that of what is seen; its width and height are its own sides.
+  const seen = turnedBox(e.box, e.turn, DOT);
+  const px = (i: 0 | 1 | 2 | 3) => Math.round((i < 2 ? seen : e.box)[i] / DOT[i % 2]);
+  const place = (i: 0 | 1 | 2 | 3, n: number) => {
+    if (i < 2 && (e.turn || e.group)) { const by = n - px(i); onShift(i ? 0 : by, i ? by : 0, `box${i}:${e.id}`); return; }
+    const box = [...e.box] as VizElement['box'];
+    box[i] = n * DOT[i % 2];
+    // A turned one grows from its middle, or its near corner would wander off.
+    if (i > 1 && e.turn) box[i - 2] -= (box[i] - e.box[i]) / 2;
+    onPatch({ box }, `box${i}`);
+  };
   const span = e.span ?? [0, 1];
   const when = (from: number, to: number) => onPatch({ span: from <= 0 && to >= 1 ? undefined : [Math.max(0, from), Math.min(1, to)] }, 'span');
   return (
     <>
       <span className="hint">{k.about}.</span>
+      {e.group && <div className="col" style={{ gap: 6 }}><span className="hint">This layer is in group {e.group.toUpperCase()}, so moving the layer moves the whole group.</span>
+        <span className="row wrap" style={{ gap: 6 }}><button type="button" className="chip" onClick={onGroup}>Choose the group</button><button type="button" className="chip" onClick={onLeave}>Take out of the group</button></span></div>}
       {k.settings.map((s) => <SettingField key={s.id} s={s} value={settingValue(k, e.set, s.id)} onChange={(v) => onSetting(s.id, v)} />)}
       <div className="field"><span className="small">Over what is under it</span>
         <div className="seg" role="group" aria-label="Over what is under it">{BLENDS.map((b) => <button key={b.id} type="button" className={(e.blend ?? 'light') === b.id ? 'on' : ''} aria-pressed={(e.blend ?? 'light') === b.id} onClick={() => onPatch({ blend: b.id === 'light' ? undefined : b.id })}>{b.name}</button>)}</div></div>
@@ -420,8 +467,9 @@ function ElementSettings({ e, seconds, onSetting, onPatch, onPut }: { e: VizElem
           <NumberField name="Width" value={px(2)} min={2} max={512} step={1} onChange={(n) => place(2, n)} />
           <NumberField name="Height" value={px(3)} min={1} max={128} step={1} onChange={(n) => place(3, n)} />
         </div>
+        <Range name="Rotate" value={e.turn ?? 0} min={0} max={360 - TURN_STEP} step={TURN_STEP} unit="°" onChange={(n) => onPatch({ turn: n || undefined }, 'turn')} />
         <span className="row wrap" style={{ gap: 6 }}>
-          <button type="button" className="chip" onClick={() => onPatch({ box: [0, 0, 100, 100] })}>Fill the screen</button>
+          <button type="button" className="chip" onClick={() => onPatch({ box: [0, 0, 100, 100], turn: undefined })}>Fill the screen</button>
           <Spots onPut={onPut} />
         </span>
       </div>
@@ -437,14 +485,24 @@ function ElementSettings({ e, seconds, onSetting, onPatch, onPut }: { e: VizElem
 }
 
 /** In place of the settings when several are chosen: what can be done to them together. */
-function Several({ n, onPut }: { n: number; onPut: (spot: Spot) => void }) {
+function Several({ n, group, more, grouped, onJoin, onPart, onPut, onTurn }: { n: number; /** The group these are the whole of. */ group: string | null; /** How many more come along, as the rest of a group. */ more: number; grouped: boolean; onJoin: () => void; onPart: () => void; onPut: (spot: Spot) => void; onTurn: (by: number) => void }) {
   return (
     <>
-      <span className="hint">These {n} layers move as one. Drag any of them on the screen, or use the arrow keys.</span>
-      <span className="hint">Ctrl+click a layer to add another or take one out. To change a layer’s settings, click that layer on its own.</span>
+      {group
+        ? <span className="hint">These {n} layers are group {group.toUpperCase()} and always move as one. Drag any of them on the screen, or use the arrow keys.</span>
+        : <span className="hint">These {n} layers move as one for as long as they’re chosen{more > 0 ? ', and the rest of their group comes along' : ''}. Group them and they always will.</span>}
+      <span className="row wrap" style={{ gap: 8 }}>
+        {!group && <button type="button" className="btn sm" title="Ctrl+G" onClick={onJoin}><span className="b"><span className="i"><Icon name="link" />Group</span></span></button>}
+        {grouped && <button type="button" className="btn sm" title="Ctrl+Shift+G" onClick={onPart}><span className="b"><span className="i"><Icon name="unlink" />Ungroup</span></span></button>}
+      </span>
+      <span className="hint">{group ? 'To change one layer’s settings, click its name in the list, or double-click the layer on the screen.' : 'Ctrl+click a layer to add another or take one out. To change a layer’s settings, click that layer on its own.'}</span>
       <div className="col" style={{ gap: 8 }}>
         <span className="label">Place them together</span>
         <span className="row wrap" style={{ gap: 6 }}><Spots onPut={onPut} /></span>
+      </div>
+      <div className="col" style={{ gap: 8 }}>
+        <span className="label">Turn them together</span>
+        <span className="row wrap" style={{ gap: 6 }}><button type="button" className="chip" onClick={() => onTurn(-15)}>15° left</button><button type="button" className="chip" onClick={() => onTurn(15)}>15° right</button><button type="button" className="chip" onClick={() => onTurn(90)}>Quarter turn</button></span>
       </div>
     </>
   );

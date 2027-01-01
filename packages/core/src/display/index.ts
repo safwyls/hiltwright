@@ -1,9 +1,9 @@
 export { hasGlyph } from './letters';
-export { monoLit, toMono, type ScreenSize } from './pen';
+export { monoLit, toMono, turnOf, type ScreenSize } from './pen';
 export { isPictureFile, unpackFrames } from './picture';
 export { ELEMENTS, ELEMENT_GROUPS, elementKind, type ElementGroup, type ElementKind, type Setting, type SettingValue } from './elements';
 export {
-  BLENDS, DISPLAY_MOMENTS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_PREFIX, boxPixels, cleanVisualizer, displayMoment, drawVisualizer, frameCount, frameTime, isMomentId, monoFrame, settingValue, visualizerNotes,
+  BLENDS, DISPLAY_MOMENTS, MAX_ELEMENTS, MAX_SECONDS, MIN_SECONDS, STARTER_PREFIX, TURN_STEP, boxPixels, cleanVisualizer, displayMoment, drawVisualizer, frameCount, frameTime, heldTurn, isMomentId, monoFrame, settingValue, visualizerNotes, withoutLoneGroups,
   type Blend, type DisplayMoment, type DisplayMomentId, type VizElement, type Visualizer,
 } from './visualizer';
 export { STARTER_VISUALIZERS, STARTER_VISUALIZER_IDS, SUGGESTED_SHOWS } from './starters';

@@ -2,8 +2,11 @@
 // The pages themselves are in ui/displayScreens.test.tsx.
 
 import { describe, expect, it } from 'vitest';
-import { ELEMENTS, MAX_ELEMENTS, boxPixels, cleanVisualizer, type Visualizer } from '@hiltwright/core';
-import { SPOTS, addElement, around, change, changeBoxes, changeElement, changeSetting, copyElements, dragBox, dragBoxes, dragSpan, dragSpans, moveElements, putAt, redo, removeElements, startHistory, undo } from '../src/renderer/src/visualizerEdit';
+import { ELEMENTS, MAX_ELEMENTS, boxPixels, cleanVisualizer, drawVisualizer, type VizElement, type Visualizer } from '@hiltwright/core';
+import {
+  SPOTS, addElement, around, change, changeBoxes, changeElement, changeSetting, copyElements, dragBox, dragBoxes, dragSpan, dragSpans, groupElements, groupOf, leaveGroup, middleOf, moveElements, movedBoxes, movedWith, putAt, redo, removeElements, sizeTurned,
+  startHistory, turnElements, turnedBox, turnedBy, undo, ungroupElements,
+} from '../src/renderer/src/visualizerEdit';
 
 const blank: Visualizer = { id: 'viz_a', name: 'A', by: '', about: '', play: 'loop', seconds: 2, for: [], elements: [] };
 const ids = (v: Visualizer) => v.elements.map((e) => e.id);
@@ -184,6 +187,117 @@ describe('dragging several boxes', () => {
     const v = three(), next = changeBoxes(v, new Map([['text1', [1, 2, 30, 40] as Box]]));
     expect(next.elements[1].box).toEqual([1, 2, 30, 40]);
     expect([next.elements[0], next.elements[2]]).toEqual([v.elements[0], v.elements[2]]);
+  });
+});
+
+describe('turning', () => {
+  type Box = VizElement['box'];
+  const DOT = [100 / 128, 100 / 32] as const;
+  const el = (id: string, box: Box, turn?: number): VizElement => ({ id, kind: 'shape', box, ...(turn ? { turn } : {}) });
+  /** Where a corner of a turned box is, in dots: -1 or 1 across and down, as the box is upright. */
+  const corner = ({ box: [x, y, w, h], turn = 0 }: VizElement, sx: number, sy: number) => {
+    const a = (turn * Math.PI) / 180, dx = (sx * w) / 2 / DOT[0], dy = (sy * h) / 2 / DOT[1];
+    return [(x + w / 2) / DOT[0] + dx * Math.cos(a) - dy * Math.sin(a), (y + h / 2) / DOT[1] + dx * Math.sin(a) + dy * Math.cos(a)];
+  };
+  const near = (a: number[], b: number[], what: string) => a.forEach((n, i) => expect(Math.abs(n - b[i]), what).toBeLessThan(0.05));
+
+  it('knows what a turned box takes up on the screen', () => {
+    const box: Box = [25, 25, 50, 50]; // 64 x 16 dots
+    expect(turnedBox(box, undefined, DOT)).toEqual(box);
+    expect(turnedBox(box, 180, DOT)).toEqual(box);
+    expect(turnedBox(box, 90, DOT)).toEqual([43.75, -50, 12.5, 200]);
+    const slant = turnedBox(box, 45, DOT);
+    expect([slant[2] / DOT[0], slant[3] / DOT[1]].map((n) => Math.round(n * 100) / 100)).toEqual([56.57, 56.57]);
+  });
+
+  it('places one by what is seen of it, and leaves its size alone', () => {
+    const e = el('a', [10, 25, 50, 50], 90);
+    const to = movedBoxes([e], DOT, (seen) => putAt(seen, 'left', DOT)).get('a')!;
+    expect(turnedBox(to, 90, DOT)[0]).toBeCloseTo(0, 6);
+    expect(to.slice(2)).toEqual([50, 50]);
+  });
+
+  it('sizes a turned one along its own sides, and the side across from the grip stays where it is', () => {
+    for (let turn = 5; turn < 360; turn += 35) {
+      const from = el('a', [30, 20, 40, 60], turn), a = (turn * Math.PI) / 180;
+      // Pulled ten dots straight out of its right side, as it is turned.
+      const wide = { ...from, box: sizeTurned(from.box, turn, 'e', 10 * Math.cos(a) * DOT[0], 10 * Math.sin(a) * DOT[1], DOT) };
+      expect(wide.box[2] / DOT[0]).toBeCloseTo(40 / DOT[0] + 10, 1);
+      expect(wide.box[3]).toBeCloseTo(60, 1);
+      for (const y of [-1, 1]) near(corner(wide, -1, y), corner(from, -1, y), `${turn}`);
+      const both = { ...from, box: sizeTurned(from.box, turn, 'nw', -7, 11, DOT) };
+      near(corner(both, 1, 1), corner(from, 1, 1), `${turn}`);
+    }
+  });
+
+  it('turns several round the middle of them all, as if they were one picture, and back again', () => {
+    const v: Visualizer = { ...blank, elements: [el('a', [10, 10, 20, 50], 20), el('b', [60, 40, 30, 30]), el('c', [0, 0, 5, 5])] }, from = v.elements.slice(0, 2);
+    const to = turnElements(v, from, 65, DOT), middle = middleOf(from), apart = (e: readonly VizElement[]) => Math.hypot(...[0, 1].map((i) => corner(e[0], 0, 0)[i] - corner(e[1], 0, 0)[i]));
+    expect(to.elements.map((e) => e.turn)).toEqual([85, 65, undefined]);
+    expect(to.elements[2]).toBe(v.elements[2]);
+    near([...middleOf(to.elements.slice(0, 2))], [...middle], 'the middle');
+    expect(apart(to.elements)).toBeCloseTo(apart(v.elements), 2);
+    const back = turnElements(to, to.elements.slice(0, 2), -65, DOT);
+    expect(back.elements.map((e) => e.turn)).toEqual([20, undefined, undefined]);
+    back.elements.forEach((e, i) => near(e.box, v.elements[i].box, e.id));
+    // One alone turns in its place.
+    expect(turnElements(v, [v.elements[0]], -20, DOT).elements[0]).toEqual({ ...v.elements[0], turn: undefined });
+  });
+
+  it('can be saved as it is, however far a turn puts a part of it from the screen', () => {
+    const ends: Visualizer = { ...blank, elements: [el('a', [0, 0, 5, 20]), el('b', [95, 0, 5, 20])] };
+    for (let by = 0; by < 360; by += 5) { const v = turnElements(ends, ends.elements, by, DOT); expect(cleanVisualizer(JSON.parse(JSON.stringify(v)))?.elements, `${by}`).toEqual(JSON.parse(JSON.stringify(v.elements))); }
+  });
+
+  it('follows a pointer round the middle in steps', () => {
+    expect(turnedBy([0, 0], [0, -10], [10, 0])).toBe(90);
+    // The other way may come out as the long way round, which ends at the same place.
+    expect((turnedBy([0, 0], [0, -10], [-10, 0]) + 360) % 360).toBe(270);
+    expect(turnedBy([5, 5], [5, 0], [5.5, 0])).toBe(5);
+    expect(turnedBy([5, 5], [5, 0], [5.1, 0])).toBe(0);
+  });
+
+  it('flips a turned one as it is seen', () => {
+    const v: Visualizer = { ...blank, elements: [{ ...el('a', [25, 0, 50, 100], 35), set: { form: 'right', pulse: 0 } }] }, S = { w: 128, h: 32 };
+    const px = drawVisualizer(v, S, 0), across = drawVisualizer(changeSetting(v, 'a', 'flipx', true), S, 0), down = drawVisualizer(changeSetting(v, 'a', 'flipy', true), S, 0);
+    let wrong = 0;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 128; x++) wrong += Number(px[y * 128 + x] > 0 !== across[y * 128 + 127 - x] > 0) + Number(px[y * 128 + x] > 0 !== down[(31 - y) * 128 + x] > 0);
+    // A dot whose middle is right on the edge may go either way.
+    expect(wrong).toBeLessThanOrEqual(4);
+    expect(changeSetting(v, 'a', 'solid', false).elements[0].turn).toBe(35);
+  });
+});
+
+describe('groups', () => {
+  const letters = (v: Visualizer) => v.elements.map((e) => e.group ?? '-').join('');
+  const five = () => ['wave', 'text', 'rings', 'bars', 'shape'].reduce((v, k) => addElement(v, k)!.v, blank);
+
+  it('joins what is chosen, which then always moves together, and takes it apart again', () => {
+    const v = groupElements(five(), ['wave1', 'rings1']);
+    expect(letters(v)).toBe('a-a--');
+    expect(movedWith(v, ['rings1', 'bars1']).map((e) => e.id)).toEqual(['wave1', 'rings1', 'bars1']);
+    expect([groupOf(v, ['rings1', 'wave1']), groupOf(v, ['wave1']), groupOf(v, ['wave1', 'rings1', 'bars1']), groupOf(v, []), groupOf(v, ['bars1'])]).toEqual(['a', null, null, null, null]);
+    expect(letters(ungroupElements(v, ['rings1']))).toBe('-----');
+    expect(ungroupElements(v, ['bars1'])).toBe(v);
+    expect(groupElements(v, ['wave1', 'rings1'])).toBe(v);
+    expect(groupElements(v, ['bars1'])).toBe(v);
+    expect(cleanVisualizer(v)?.elements).toEqual(v.elements);
+  });
+
+  it('takes one out of its old group when it joins another, and never leaves a group of one', () => {
+    const v = groupElements(groupElements(five(), ['wave1', 'text1', 'rings1']), ['bars1', 'shape1']);
+    expect(letters(v)).toBe('aaabb');
+    expect(letters(groupElements(v, ['rings1', 'bars1']))).toBe('aacc-');
+    expect(letters(leaveGroup(v, 'text1'))).toBe('a-abb');
+    expect(letters(leaveGroup(v, 'bars1'))).toBe('aaa--');
+    expect(letters(removeElements(v, ['shape1']))).toBe('aaa-');
+    expect(letters(removeElements(v, ['shape1', 'bars1']))).toBe('aaa');
+  });
+
+  it('copies a whole group as a group of its own, and a part of one on its own', () => {
+    const v = groupElements(five(), ['wave1', 'text1', 'rings1']);
+    expect(letters(copyElements(v, ['wave1', 'text1', 'rings1', 'shape1'])!.v)).toBe('aaa--bbb-');
+    expect(letters(copyElements(v, ['wave1', 'text1'])!.v)).toBe('aa--a--');
   });
 });
 

@@ -5,6 +5,7 @@
 // whole numbers of turns, passes or beats per loop. The few that run one way (a blade lighting, a bar filling up) say
 // so with `oneWay`, and belong in a visualizer that plays once.
 
+import { HILTS, bladeOut, drawSaber } from './sabers';
 import { CRYSTALS, crystalSize, crystalSolids, drawCrystal } from './crystals';
 import { GLYPH_H, GLYPH_W, gapAt, grown, letterHeight, spell, spelledWidth, type Alphabet, type Letter, type Weight } from './letters';
 import { Pen, chance, clamp, easeOut, frac } from './pen';
@@ -36,6 +37,8 @@ export interface ElementKind {
   settings: readonly Setting[];
   /** With these settings it runs from a start to an end, so it jumps when it loops. */
   oneWay?: (v: Values) => boolean;
+  /** Made of single dots, or of soft light with no line in it, so drawing it large to turn it loses some or gains nothing. */
+  coarse?: true;
   draw: (pen: Pen, v: Values, p: number) => void;
 }
 
@@ -144,7 +147,7 @@ const battery: ElementKind = {
 };
 
 const stars: ElementKind = {
-  id: 'stars', name: 'Starfield', about: 'Stars that fly outward from the middle', group: 'Scenes', box: [0, 0, 100, 100],
+  id: 'stars', coarse: true, name: 'Starfield', about: 'Stars that fly outward from the middle', group: 'Scenes', box: [0, 0, 100, 100],
   settings: [range('count', 'Stars', 5, 120, 45), range('speed', 'Speed', 1, 6, 1, 'per loop'), range('streak', 'Streaks', 0, 100, 25, '%'), VARIATION],
   draw(pen, v, p) {
     const cx = (pen.w - 1) / 2, cy = (pen.h - 1) / 2, seed = v.n('seed');
@@ -166,7 +169,7 @@ const stars: ElementKind = {
 };
 
 const horizon: ElementKind = {
-  id: 'horizon', name: 'Horizon', about: 'A grid on the ground that rolls toward you', group: 'Scenes', box: [0, 0, 100, 100],
+  id: 'horizon', coarse: true, name: 'Horizon', about: 'A grid on the ground that rolls toward you', group: 'Scenes', box: [0, 0, 100, 100],
   settings: [range('speed', 'Speed', 0, 8, 2, 'per loop'), range('lines', 'Lines across', 3, 10, 5), range('rays', 'Lines ahead', 4, 24, 12), range('sky', 'Sky', 10, 80, 42, '%'), toggle('sun', 'Sun', true)],
   draw(pen, v, p) {
     const u = pen.unit, hy = Math.round(pen.h * (v.n('sky') / 100)), cx = (pen.w - 1) / 2, n = v.n('lines'), ground = pen.h - hy;
@@ -182,7 +185,7 @@ const horizon: ElementKind = {
 };
 
 const rain: ElementKind = {
-  id: 'rain', name: 'Falling code', about: 'Trails that fall down the screen', group: 'Scenes', box: [0, 0, 100, 100],
+  id: 'rain', coarse: true, name: 'Falling code', about: 'Trails that fall down the screen', group: 'Scenes', box: [0, 0, 100, 100],
   settings: [range('count', 'Trails', 4, 64, 26), range('speed', 'Speed', 1, 5, 1, 'per loop'), range('tail', 'Tail', 10, 100, 60, '%'), toggle('blocks', 'Broken up', true), VARIATION],
   draw(pen, v, p) {
     const n = v.n('count'), seed = v.n('seed'), u = pen.unit, tail = Math.max(2, pen.h * (v.n('tail') / 100));
@@ -199,7 +202,7 @@ const rain: ElementKind = {
 };
 
 const flames: ElementKind = {
-  id: 'flames', name: 'Flames', about: 'Fire that climbs from the bottom', group: 'Scenes', box: [0, 0, 100, 100],
+  id: 'flames', coarse: true, name: 'Flames', about: 'Fire that climbs from the bottom', group: 'Scenes', box: [0, 0, 100, 100],
   settings: [range('height', 'Height', 10, 100, 65, '%'), range('speed', 'Speed', 1, 6, 3, 'per loop'), range('size', 'Size', 1, 10, 5), VARIATION],
   draw(pen, v, p) {
     const scale = pen.h * (0.12 + v.n('size') * 0.06), top = v.n('height') / 100;
@@ -212,7 +215,7 @@ const flames: ElementKind = {
 };
 
 const mist: ElementKind = {
-  id: 'mist', name: 'Mist', about: 'Soft clouds of light that drift', group: 'Scenes', box: [0, 0, 100, 100],
+  id: 'mist', coarse: true, name: 'Mist', about: 'Soft clouds of light that drift', group: 'Scenes', box: [0, 0, 100, 100],
   settings: [range('light', 'Light', 5, 100, 40, '%'), range('speed', 'Speed', 1, 6, 1, 'per loop'), range('size', 'Size', 1, 10, 6), VARIATION],
   draw(pen, v, p) {
     const scale = pen.h * (0.3 + v.n('size') * 0.12), light = (v.n('light') / 100) * 1.3 - 0.35;
@@ -385,39 +388,22 @@ const reticle: ElementKind = {
 };
 
 const blade: ElementKind = {
-  id: 'blade', name: 'Saber', about: 'A little saber that lights, burns or goes out', group: 'Shapes', box: [3, 25, 94, 50],
+  id: 'blade', name: 'Saber', about: 'A little saber that lights, burns or goes out, with a choice of hilts', group: 'Shapes', box: [2, 12, 96, 76],
   settings: [
-    choice('does', 'The blade', 'light', ['light', 'Lights'], ['burn', 'Burns'], ['out', 'Goes out']), choice('hilt', 'Hilt', 'left', ['left', 'On the left'], ['right', 'On the right'], ['none', 'Not shown']),
-    range('thick', 'Blade width', 10, 100, 45, '%'), toggle('glow', 'Glow', true), VARIATION,
+    choice('does', 'The blade', 'light', ['light', 'Lights'], ['burn', 'Burns'], ['out', 'Goes out']), choice('make', 'Hilt', HILTS[0].id, ...HILTS.map(({ id, name }): [string, string] => [id, name])),
+    choice('hilt', 'Hilt side', 'left', ['left', 'On the left'], ['right', 'On the right'], ['none', 'Not shown']),
+    range('thick', 'Blade width', 10, 100, 30, '%'), toggle('glow', 'Glow', true), choice('edge', 'Blade edge', 'steady', ['steady', 'Steady'], ['crackle', 'Crackles']), VARIATION,
   ],
   oneWay: (v) => v.s('does') !== 'burn',
   draw(pen, v, p) {
-    const u = pen.unit, flip = v.s('hilt') === 'right', hilt = v.s('hilt') === 'none' ? 0 : Math.round(pen.w * 0.2), cy = (pen.h - 1) / 2;
-    const fill = (x: number, y: number, w: number, h: number, b = 1) => pen.fill(flip ? pen.w - x - w : x, y, w, h, b);
-    if (hilt) {
-      const hh = Math.max(3 * u, Math.round(pen.h * 0.42)), y = Math.round(cy - hh / 2 + 0.5);
-      fill(0, y, hilt, hh);
-      for (let x = 2 * u; x < hilt * 0.6; x += 3 * u) cut(pen, flip ? pen.w - x - u : x, y + u, u, hh - 2 * u);
-      cut(pen, flip ? pen.w - Math.round(hilt * 0.78) - u : Math.round(hilt * 0.78), y, u, hh);
-    }
-    const room = pen.w - hilt, lit = v.s('does') === 'burn' ? 1 : v.s('does') === 'light' ? easeOut(p * 1.25) : 1 - clamp(p * 1.25, 0, 1) ** 1.6;
-    const len = room * lit, half = Math.max(u, (pen.h * (v.n('thick') / 100)) / 2);
-    if (len < 1) return;
-    const step = Math.floor(p * 16 + 1e-9) % 16;
-    for (let x = 0; x < len; x++) {
-      const tip = Math.min(1, (len - x) / (half * 1.2)), core = half * Math.sqrt(tip);
-      const shake = (chance(v.n('seed'), x >> 1, step) - 0.5) * u * 1.6;
-      for (let y = 0; y < pen.h; y++) {
-        const d = Math.abs(y - cy), b = d <= core + (v.on('glow') ? 0 : shake * 0.5) ? 1 : v.on('glow') ? Math.max(0, 0.7 - (d - core - shake) / (half * 1.4)) : 0;
-        if (b > 0) pen.dot(flip ? pen.w - 1 - hilt - x : hilt + x, y, b);
-      }
-    }
+    const does = v.s('does');
+    drawSaber(pen, {
+      hilt: v.s('hilt') === 'none' ? null : v.s('make'), flip: v.s('hilt') === 'right', out: bladeOut(does, p), width: v.n('thick') / 100, glow: v.on('glow'),
+      // The glow breathes twice a loop, as a saber hums.
+      swell: does === 'burn' ? 0.5 - 0.5 * Math.cos(TAU * 2 * p) : 1, crackle: v.s('edge') === 'crackle' ? { seed: v.n('seed'), step: Math.floor(p * 16 + 1e-9) % 16 } : null,
+    });
   },
 };
-/** Dark lines in what an element has drawn itself. */
-function cut(pen: Pen, x: number, y: number, w: number, h: number): void {
-  for (let yy = Math.max(0, Math.round(y)); yy < Math.min(pen.h, Math.round(y + h)); yy++) for (let xx = Math.max(0, Math.round(x)); xx < Math.min(pen.w, Math.round(x + w)); xx++) pen.px[yy * pen.w + xx] = 0;
-}
 
 const crystal: ElementKind = {
   id: 'crystal', name: 'Kyber crystal', about: 'A crystal with a point at each end, in several shapes', group: 'Shapes', box: [10, 3, 80, 94],
@@ -438,16 +424,14 @@ const shape: ElementKind = {
   id: 'shape', name: 'Shape', about: 'A plain box, circle, diamond or triangle', group: 'Shapes', box: [37, 0, 26, 100],
   settings: [
     choice('form', 'Form', 'disc', ['rect', 'Box'], ['disc', 'Circle'], ['diamond', 'Diamond'], ['triangle', 'Triangle'], ['right', 'Right-angle triangle']),
-    range('turn', 'Rotate', 0, 355, 0, '°', 5), toggle('flipx', 'Flip side to side', false), toggle('flipy', 'Flip top to bottom', false), toggle('solid', 'Filled', true), range('thick', 'Outline', 1, 8, 2),
+    toggle('flipx', 'Flip side to side', false), toggle('flipy', 'Flip top to bottom', false), toggle('solid', 'Filled', true), range('thick', 'Outline', 1, 8, 2),
     range('light', 'Light', 10, 100, 100, '%'), range('pulse', 'Beats', 0, 8, 1, 'per loop'), range('amount', 'How far it beats', 0, 100, 35, '%'),
   ],
   draw(pen, v, p) {
     const cx = (pen.w - 1) / 2, cy = (pen.h - 1) / 2, form = v.s('form'), beat = v.n('pulse') ? 0.5 - 0.5 * Math.cos(TAU * v.n('pulse') * p) : 1;
     // A box and a right-angle triangle are as wide as the element, and the others keep their proportions.
     const wide = form === 'rect' || form === 'right' ? cx : Math.min(cx, form === 'triangle' ? cy * 1.15 : cy);
-    // Rounded, so that a quarter turn is an exact one.
-    const a = (TAU * v.n('turn')) / 360, cos = Math.round(Math.cos(a) * 1e12) / 1e12, sin = Math.round(Math.sin(a) * 1e12) / 1e12;
-    const size = (1 - (v.n('amount') / 100) * (1 - beat)) * turnedFit(form, wide, cy, cos, sin, cx), hx = wide * size, hy = cy * size, t = v.n('thick') * pen.unit;
+    const size = 1 - (v.n('amount') / 100) * (1 - beat), hx = wide * size, hy = cy * size, t = v.n('thick') * pen.unit;
     // How far a point is inside the upright shape's edge, in pixels. Both count from the middle.
     const inside = (x: number, y: number) => {
       const dx = Math.abs(x), dy = Math.abs(y);
@@ -458,18 +442,10 @@ const shape: ElementKind = {
       if (form === 'right') return Math.min(x + hx, hy - y, (y * hx - x * hy) / Math.max(1, Math.hypot(hx, hy)));
       return Math.min((hx * ((y + hy) / Math.max(1, 2 * hy)) - dx) * 0.87, hy - y);
     };
-    // Each pixel is taken back to where it was before the shape was turned and then flipped.
     const fx = v.on('flipx') ? -1 : 1, fy = v.on('flipy') ? -1 : 1;
-    pen.each((px, py) => { const x = (px - cx) * fx, y = (py - cy) * fy, d = inside(x * cos + y * sin, y * cos - x * sin); return d >= -0.5 && (v.on('solid') || d < t - 0.5) ? v.n('light') / 100 : 0; });
+    pen.each((px, py) => { const d = inside((px - cx) * fx, (py - cy) * fy); return d >= -0.5 && (v.on('solid') || d < t - 0.5) ? v.n('light') / 100 : 0; });
   },
 };
-/** How much smaller a shape has to be for its corners to stay in the element's box when it is turned about the middle. It is never made larger. */
-function turnedFit(form: string, hx: number, hy: number, cos: number, sin: number, cx: number): number {
-  if (form === 'disc' || !sin) return 1;
-  const corners = form === 'diamond' ? [[hx, 0], [0, hy]] : form === 'triangle' ? [[0, -hy], [hx, hy], [-hx, hy]] : form === 'right' ? [[-hx, -hy], [-hx, hy], [hx, hy]] : [[hx, hy], [-hx, hy]];
-  const far = (at: (x: number, y: number) => number) => Math.max(1e-9, ...corners.map(([x, y]) => Math.abs(at(x, y))));
-  return Math.min(1, cx / far((x, y) => x * cos - y * sin), hy / far((x, y) => x * sin + y * cos));
-}
 
 const frame: ElementKind = {
   id: 'frame', name: 'Frame', about: 'An edge around the box', group: 'Shapes', box: [0, 0, 100, 100],
@@ -488,10 +464,11 @@ const frame: ElementKind = {
 };
 
 const flash: ElementKind = {
-  id: 'flash', name: 'Flash', about: 'The whole box lights up and fades', group: 'Shapes', box: [0, 0, 100, 100],
+  id: 'flash', coarse: true, name: 'Flash', about: 'The whole box lights up and fades', group: 'Shapes', box: [0, 0, 100, 100],
   settings: [range('times', 'Flashes', 1, 12, 1, 'per loop'), range('light', 'Light', 10, 100, 100, '%'), range('hold', 'Lit for', 5, 95, 45, '%'), toggle('fade', 'Fade out', true)],
   draw(pen, v, p) {
-    const q = frac(v.n('times') * p) / (v.n('hold') / 100);
+    // The end is the end of the last flash, not the start of one more: a play-once picture shows that moment.
+    const q = (p >= 1 ? 1 : frac(v.n('times') * p)) / (v.n('hold') / 100);
     if (q >= 1) return;
     pen.px.fill((v.n('light') / 100) * (v.on('fade') ? 1 - q : 1));
   },
@@ -558,7 +535,7 @@ function sign(seed: number, i: number, turn: number): number[] {
 
 /** Finished frames from a file. An import makes one; the editor's library has none to offer, as it is nothing without its file. */
 const picture: ElementKind = {
-  id: 'picture', name: 'Picture', about: 'Finished frames from a BMP or PBM file', group: 'Scenes', box: [0, 0, 100, 100],
+  id: 'picture', coarse: true, name: 'Picture', about: 'Finished frames from a BMP or PBM file', group: 'Scenes', box: [0, 0, 100, 100],
   settings: [{ kind: 'frames', id: 'frames', name: 'Frames', def: '' }, toggle('swap', 'Swap lit and dark', false)],
   draw(pen, v, p) {
     const f = unpackFrames(v.s('frames'));

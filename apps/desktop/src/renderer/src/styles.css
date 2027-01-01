@@ -453,19 +453,24 @@ td.fit{width:100%;max-width:0}
 .veditor{grid-template-columns:190px minmax(0,1fr) 320px}
 @media (max-width:1300px){.veditor{grid-template-columns:150px minmax(0,1fr) 290px;gap:12px}}
 .veditor input[type=number]::-webkit-inner-spin-button{display:none}
-.vstage{padding:26px 30px 20px;overflow:hidden}
+.vstage{padding:26px 30px 20px;overflow:clip}
 .vbox{position:absolute;box-sizing:border-box;cursor:move;border:1px dashed transparent}
 .vbox:hover{border-color:color-mix(in srgb,var(--sel) 70%,transparent)}
 .vbox.on{border:1px solid var(--sel);outline:none}
 .vbox.on:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--sel) 45%,transparent)}
 .vgrips{position:absolute;pointer-events:none}
 .vgrip{position:absolute;pointer-events:auto;width:10px;height:10px;margin:-5px;background:var(--bg1);border:2px solid var(--sel);box-sizing:border-box}
-.vgrip.nw{left:0;top:0;cursor:nwse-resize}.vgrip.n{left:50%;top:0;cursor:ns-resize}.vgrip.ne{left:100%;top:0;cursor:nesw-resize}.vgrip.e{left:100%;top:50%;cursor:ew-resize}
-.vgrip.se{left:100%;top:100%;cursor:nwse-resize}.vgrip.s{left:50%;top:100%;cursor:ns-resize}.vgrip.sw{left:0;top:100%;cursor:nesw-resize}.vgrip.w{left:0;top:50%;cursor:ew-resize}
+.vgrip.nw{left:0;top:0}.vgrip.n{left:50%;top:0}.vgrip.ne{left:100%;top:0}.vgrip.e{left:100%;top:50%}
+.vgrip.se{left:100%;top:100%}.vgrip.s{left:50%;top:100%}.vgrip.sw{left:0;top:100%}.vgrip.w{left:0;top:50%}
+.vbox.mate{border-color:color-mix(in srgb,var(--sel) 70%,transparent)}
+.vframe{position:absolute;box-sizing:border-box;pointer-events:none;border:1px dashed var(--sel)}
+.vturn{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;display:flex;background:var(--bg1);border:1px solid var(--sel);color:var(--sel-text);box-sizing:border-box;cursor:grab}
+.vturn:active{cursor:grabbing}.vturn svg{width:12px;height:12px;margin:auto}
 .vlayer{display:grid;grid-template-columns:auto minmax(84px,130px) minmax(120px,3fr) auto;align-items:center;gap:10px;padding:5px 14px;border-bottom:var(--rule)}
 .vlayer.on{background:color-mix(in srgb,var(--sel) 9%,transparent)}
 .vlayer.off .vname,.vlayer.off .vspan{opacity:.45}
-.vlayer .vname{text-align:left;font-size:13px;font-weight:600;height:30px}
+.vlayer .vname{text-align:left;font-size:13px;font-weight:600;height:30px;flex:1;min-width:0}
+.vtag{flex:none;width:18px;height:18px;border-radius:3px;border:1px solid var(--sel);color:var(--sel-text);font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .vlayer .chip{padding:0 6px}
 /* In the colour of the bars beside it, which every theme keeps apart from its plain buttons. */
 .vlayer .chip.vdel{color:var(--sel-text);border-color:var(--sel)}

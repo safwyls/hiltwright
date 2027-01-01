@@ -283,9 +283,9 @@ describe('Workshop, Visualizers', () => {
     const { user } = show(withDisplay());
     expect(screen.queryByRole('button', { name: 'Export yours' })).toBeNull();
     await act(() => own(MINE, { ...MINE, id: 'viz_b', name: 'Second' }));
-    await user.click(button('Export yours'));
+    await user.click(await screen.findByRole('button', { name: 'Export yours' }));
     expect(bridge.visualizers.exportFile.mock.lastCall!.slice(0, 2)).toEqual([['viz_mine', 'viz_b'], 'hwviz']);
-    expect(pageText()).toContain('Your 2 visualizers are saved in out.hwviz.');
+    await waitFor(() => expect(pageText()).toContain('Your 2 visualizers are saved in out.hwviz.'));
   });
 
   it('imports a file, shows the first one it brought whatever the list was narrowed to, and says what was left out', async () => {
@@ -428,6 +428,24 @@ describe('Workshop, Visualizer editor', () => {
     expect(place()).toEqual([0, 0, 64, 32]);
   });
 
+  it('turns an element with the handle or the slider, and says where the turned one is', async () => {
+    const { container, user } = await open(MINE);
+    const rotate = () => screen.getByRole('slider', { name: 'Rotate' }) as HTMLInputElement;
+    await user.click(within(region('Layers')).getByRole('button', { name: 'Waveform' }));
+    expect(rotate().value).toBe('0');
+    // A quarter of the way round the middle of the screen.
+    drag(container.querySelector('.vturn')!, 200, -80);
+    expect(rotate().value).toBe('90');
+    expect(place()).toEqual([48, -48, 128, 32]);
+    key('z', { ctrlKey: true });
+    expect([rotate().value, place()]).toEqual(['0', [0, 0, 128, 32]]);
+    fireEvent.change(rotate(), { target: { value: '30' } });
+    expect((container.querySelector('.vbox.on') as HTMLElement).style.transform).toBe('rotate(30deg)');
+    await user.click(button('Save'));
+    await waitFor(() => expect(on.saved).toHaveBeenCalled());
+    expect(kept[0].elements).toEqual([{ ...MINE.elements[0], turn: 30 }]);
+  });
+
   it('moves with the arrow keys, copies, and deletes', async () => {
     const { user } = await open(MINE);
     await user.click(within(region('Layers')).getByRole('button', { name: 'Waveform' }));
@@ -447,7 +465,7 @@ describe('Workshop, Visualizer editor', () => {
     const row = (name: string) => within(region('Layers')).getByRole('button', { name });
     const chosen = () => within(region('Layers')).getAllByRole('button').filter((b) => b.classList.contains('vname') && b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
     const more = (name: string) => fireEvent.click(row(name), { ctrlKey: true });
-    const box = (c: HTMLElement, name: string) => c.querySelector(`.vbox[title="${name}"]`) as HTMLElement;
+    const box = (c: HTMLElement, name: string) => c.querySelector(`.vbox[title^="${name}"]`) as HTMLElement;
     /** Left and top of each, in the display's dots. To a hundredth, as jsdom keeps few digits of a style. */
     const places = (c: HTMLElement) => ['Waveform', 'Shape', RINGS].map((n) => [parseFloat(box(c, n).style.left) * 1.28, parseFloat(box(c, n).style.top) * 0.32].map((d) => Math.round(d * 100) / 100 + 0));
     const RINGS = ELEMENTS.find((k) => k.id === 'rings')!.name;
@@ -505,6 +523,56 @@ describe('Workshop, Visualizer editor', () => {
       expect(chosen()).toEqual(['Waveform']);
       fireEvent.pointerDown(container.querySelector('.vstage')!);
       expect(chosen()).toEqual([]);
+    });
+
+    it('groups them, and then any one of them brings the rest along', async () => {
+      const { container, user } = await open(SEVERAL);
+      const tags = () => screen.queryAllByRole('button', { name: 'Choose group A' });
+      await user.click(row('Waveform')); more('Shape');
+      await user.click(button('Group'));
+      expect(tags()).toHaveLength(2);
+      expect(pageText()).toContain('These 2 layers are group A');
+      await user.click(row(RINGS));
+      // From the screen, one brings its group. From the list, it is chosen alone, and still moves them all.
+      drag(box(container, 'Shape'), 100, 0);
+      expect(chosen()).toEqual(['Shape', 'Waveform']);
+      expect(places(container)).toEqual([[10, 0], [74, 8], [32, 0]]);
+      await user.click(row('Shape'));
+      expect(chosen()).toEqual(['Shape']);
+      key('ArrowLeft');
+      expect(places(container)).toEqual([[9, 0], [73, 8], [32, 0]]);
+      await user.click(button('Snap bottom'));
+      expect(places(container)).toEqual([[9, 8], [73, 16], [32, 0]]);
+      await user.clear(field('Left')); await user.type(field('Left'), '64'); await user.tab();
+      expect(places(container)).toEqual([[0, 8], [64, 16], [32, 0]]);
+      // Its size is its own.
+      drag(container.querySelector('.vgrip.e')!, 100, 0);
+      expect(places(container)).toEqual([[0, 8], [64, 16], [32, 0]]);
+      expect(place()).toEqual([64, 16, 42, 16]);
+      await user.click(tags()[0]);
+      expect(chosen()).toEqual(['Shape', 'Waveform']);
+      fireEvent.doubleClick(box(container, 'Waveform'));
+      expect(chosen()).toEqual(['Waveform']);
+      await user.click(button('Save'));
+      await waitFor(() => expect(on.saved).toHaveBeenCalled());
+      expect(kept.find((v) => v.id === SEVERAL.id)!.elements.map((e) => e.group)).toEqual(['a', 'a', undefined]);
+      await user.click(button('Take out of the group'));
+      expect(tags()).toHaveLength(0);
+    });
+
+    it('groups, ungroups and turns them with the keys and the buttons', async () => {
+      const { container, user } = await open(SEVERAL);
+      const turns = () => ['Waveform', 'Shape', RINGS].map((n) => box(container, n).style.transform);
+      await user.click(row('Waveform')); more('Shape');
+      key('g', { ctrlKey: true });
+      expect(container.querySelectorAll('.vtag')).toHaveLength(2);
+      await user.click(button('15° right')); await user.click(button('Quarter turn'));
+      expect(turns()).toEqual(['rotate(105deg)', 'rotate(105deg)', '']);
+      await user.click(button('15° left'));
+      expect(turns()).toEqual(['rotate(90deg)', 'rotate(90deg)', '']);
+      key('G', { ctrlKey: true, shiftKey: true });
+      expect(container.querySelectorAll('.vtag')).toHaveLength(0);
+      expect(chosen()).toEqual(['Shape', 'Waveform']);
     });
 
     it('moves their bars in time together, and their rows', async () => {

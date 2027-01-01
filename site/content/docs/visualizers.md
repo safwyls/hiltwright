@@ -10,7 +10,7 @@ To set the display up and pick what it shows when, see [Display](display.html).
 
 ## The Visualizers page
 
-Hiltwright comes with 17 visualizers, and yours show up beside them. Narrow the list with the search, with **Yours** and **Hiltwright's**, or by the moment a visualizer was made for.
+Hiltwright comes with 29 visualizers, and yours show up beside them. We built every one of ours from the same elements the editor has, so opening one is a good way to see how a picture is put together. Narrow the list with the search, with **Yours** and **Hiltwright's**, or by the moment a visualizer was made for.
 
 Press one to see it large. From there you can:
 
@@ -54,7 +54,7 @@ Each file becomes one visualizer, with the frames in a **Picture** layer that fi
 A visualizer is a stack of elements: a waveform, a starfield, a few words, a frame around the edge. You pick the elements, place them, and say when each one shows.
 
 1. **Pick an element** from the library on the left. There are 22 of them in four groups: Signals, Scenes, Shapes, and Words and signs.
-2. **Place it on the screen.** Drag the element to move it, and drag its corners or edges to size it. The box catches on the edges and the middle of the screen. Hold Alt to place it freely.
+2. **Place it on the screen.** Drag the element to move it, drag its corners or edges to size it, and drag the round handle above it to turn it. The box catches on the edges and the middle of the screen. Hold Alt to place it freely.
 3. **Set it up on the right.** Each element has settings of its own, such as the words, the speed or how thick the line is. The place and size can be typed there too, in dots, and the buttons underneath center the element or snap it to an edge of the screen. They place the element's box, and a Text box starts as wide as the screen, so use **Side** to put the words left or right inside it, or make the box narrower first.
 4. **Say when it shows.** Each layer has a bar for the length of the visualizer. Drag the bar's ends to have an element appear late or leave early.
 5. **Name it and press Save.**
@@ -93,11 +93,27 @@ Tengwar doesn't swap one letter for one sign, so your words come out shorter tha
 
 People who know Tengwar write English in several ways, so have someone check a word before you engrave it on anything. Numbers stay in our own digits.
 
-### Turning and flipping a shape
+### Turning an element
 
-The **Shape** element draws a box, a circle, a diamond, a triangle or a right-angle triangle. **Rotate** turns the shape in steps of 5°, and **Flip side to side** and **Flip top to bottom** mirror the shape as you see it, rotation included.
+Any element can be turned. Drag the round handle above its box, or set **Rotate** on the right, in steps of 5°. The angle stays put while the picture plays.
 
-A turned shape shrinks when its corners would stick out of the element's box. If the shape comes out too small, make the box bigger. The right-angle triangle stretches to fill its box, so a wide, low box gives you a ramp.
+The box turns along with what's in it and keeps its size, and anything past the edge of the screen is cut off. The display is only 32 dots tall, so a wide element won't fit standing on end until you make its box narrower. **Width** and **Height** are the sides of the element itself, while **Left** and **Top** say where the turned element starts on the screen.
+
+Quarter turns keep every dot as it was. At other angles the edges come out stepped, so slanted words read best at Medium or larger.
+
+### Shapes
+
+The **Shape** element draws a box, a circle, a diamond, a triangle or a right-angle triangle. **Flip side to side** and **Flip top to bottom** mirror the shape as you see it, rotation included. The right-angle triangle stretches to fill its box, so a wide, low box gives you a ramp.
+
+### A little saber
+
+The **Saber** element is a small lightsaber lying along the screen. **The blade** says what it does: light up, burn or go out. **Hilt** picks the hilt: Classic, Thin neck, Heavy, Curved, Crossguard or Ribbed. Ribbed is a plain striped block, which also makes a good coil or clamp in a picture that isn't about sabers. The Crossguard has small side blades that come out after the long one, so give its box most of the screen's height.
+
+- **Hilt side** puts the hilt on the left or the right, or hides it and leaves only the blade.
+- **Blade edge** is steady, or crackles like an unstable blade. **Variation** changes the pattern of the crackle.
+- **Glow** adds a ring of dots around the blade. While the blade burns, the glow breathes in and out twice a loop.
+
+The hilt and the blade grow with the box. The hilt takes up a third of the length at most, so for a bigger saber make the box taller and wider.
 
 ### A kyber crystal
 
@@ -132,7 +148,19 @@ Hold Ctrl and click layers to choose more than one, in the list or on the screen
 
 The same goes for time and for the order of the layers. Drag the middle of a chosen layer's bar and the other chosen bars move with it, and the up and down buttons on a chosen row move all of the chosen ones. A bar that fills the whole length has nowhere to go and stays put.
 
+The round handle above a few chosen layers turns them together, like one picture. The buttons under **Turn them together** do the same in fixed steps.
+
 Ctrl+click a chosen layer to take it out again. To change a layer's settings or size, click that layer on its own.
+
+### Groups
+
+Layers that belong together can be made a group, and a group always moves as one. Choose the layers and press **Group**, or Ctrl+G. Each layer in the group gets the group's letter in the list. **Ungroup**, or Ctrl+Shift+G, takes the group apart.
+
+- Click any part of a group on the screen and you have the whole group. Double-click to get just the one layer.
+- In the list, a layer's name chooses that layer alone, and the letter beside the name chooses the group.
+- With one layer of a group chosen you can change its settings, size and angle. Moving that layer still moves the whole group.
+
+A layer can only be in one group. The layers don't have to be next to each other in the list, and grouping doesn't change which one is on top.
 
 ### The whole picture
 
@@ -146,6 +174,8 @@ When something won't look right in a loop, such as a progress bar that would jum
 | --- | --- |
 | Space | Play or pause |
 | Ctrl+click | Choose one more layer, or take one out |
+| Double-click | Choose one layer out of a group |
+| Ctrl+G, Ctrl+Shift+G | Group, ungroup |
 | Arrow keys | Move the chosen elements one dot, or eight with Shift |
 | Delete | Remove the chosen elements |
 | Ctrl+D | Duplicate the chosen elements |

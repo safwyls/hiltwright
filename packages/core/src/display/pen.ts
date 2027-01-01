@@ -24,6 +24,8 @@ export function chance(seed: number, ...at: number[]): number {
 /** The part after the point, also right for negative numbers. A hair under a whole number, from float error, counts as that number: else a loop's end shows a turn's far side. */
 export const frac = (x: number): number => { const f = x - Math.floor(x); return f > 1 - 1e-9 ? 0 : f; };
 export const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > hi ? hi : x);
+/** The cosine and sine of a turn in degrees. Rounded, so that a quarter turn is an exact one. */
+export const turnOf = (degrees: number): [cos: number, sin: number] => [Math.cos, Math.sin].map((f) => Math.round(f((degrees * Math.PI) / 180) * 1e12) / 1e12) as [number, number];
 /** Starts quick and settles. */
 export const easeOut = (x: number): number => 1 - (1 - clamp(x, 0, 1)) ** 3;
 

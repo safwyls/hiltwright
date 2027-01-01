@@ -2,7 +2,7 @@
 // from a file, draws any frame of it, and says what would look wrong.
 
 import { hasGlyph } from './letters';
-import { Pen, clamp, toMono, type ScreenSize } from './pen';
+import { Pen, clamp, toMono, turnOf, type ScreenSize } from './pen';
 import { elementKind, type ElementKind, type SettingValue, type Values } from './elements';
 import { unpackFrames } from './picture';
 
@@ -51,6 +51,10 @@ export interface VizElement {
   kind: string;
   /** Left, top, width and height in percent of the screen. It may reach past the edges. */
   box: [number, number, number, number];
+  /** How far it is turned clockwise about the middle of its box, in degrees. The box turns with it. Absent when it is upright. */
+  turn?: number;
+  /** A letter. Elements that share one always move as one in the editor; the picture does not depend on it. */
+  group?: string;
   blend?: Blend;
   /** Only the settings that are not at their defaults need be here. */
   set?: Record<string, SettingValue>;
@@ -73,6 +77,8 @@ export interface Visualizer {
 }
 
 export const MAX_ELEMENTS = 24;
+/** An element turns in steps of this many degrees. */
+export const TURN_STEP = 5;
 export const MIN_SECONDS = 0.2;
 export const MAX_SECONDS = 12;
 /** Ids of the visualizers that come with Hiltwright start with this; an owner's never does. */
@@ -102,6 +108,13 @@ export function valuesOf(kind: ElementKind, set: Record<string, SettingValue> | 
   return { n: (id) => get(id) as number, s: (id) => get(id) as string, on: (id) => get(id) as boolean };
 }
 
+/** A turn in whole steps, from 0 up to a full one. */
+export const heldTurn = (degrees: number): number => ((Math.round(degrees / TURN_STEP) * TURN_STEP) % 360 + 360) % 360;
+/** The elements with nothing alone in a group: one that has lost its others is in none. */
+export function withoutLoneGroups(elements: readonly VizElement[]): VizElement[] {
+  return elements.map((e) => { if (!e.group || elements.some((x) => x !== e && x.group === e.group)) return e; const { group: _, ...rest } = e; return rest; });
+}
+
 /**
  * A visualizer as it may be kept: every field checked and rebuilt, nothing else kept, settings at their defaults left
  * out. Null when it is not one, or has an element this Hiltwright does not know.
@@ -117,7 +130,7 @@ export function cleanVisualizer(raw: unknown): Visualizer | null {
     const kind = isObj(e) && typeof e.kind === 'string' ? elementKind(e.kind) : undefined;
     if (!isObj(e) || !kind || typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(e.id) || ids.has(e.id)) return null;
     ids.add(e.id);
-    const box = Array.isArray(e.box) && e.box.length === 4 ? [num(e.box[0], -200, 200), num(e.box[1], -200, 200), num(e.box[2], 1, 400), num(e.box[3], 1, 400)] : [];
+    const box = Array.isArray(e.box) && e.box.length === 4 ? [num(e.box[0], -500, 500), num(e.box[1], -500, 500), num(e.box[2], 1, 400), num(e.box[3], 1, 400)] : [];
     if (box.length !== 4 || box.some((n) => n === null)) return null;
     const set: Record<string, SettingValue> = {};
     const given = isObj(e.set) ? (e.set as Record<string, SettingValue>) : undefined;
@@ -125,16 +138,19 @@ export function cleanVisualizer(raw: unknown): Visualizer | null {
       const v = settingValue(kind, given, s.id);
       if (v !== s.def) set[s.id] = v; else if (s.kind === 'frames') return null;
     }
+    const turn = typeof e.turn === 'number' && Number.isFinite(e.turn) ? heldTurn(e.turn) : 0;
     const from = Array.isArray(e.span) ? num(e.span[0], 0, 1) : null, to = Array.isArray(e.span) ? num(e.span[1], 0, 1) : null;
     elements.push({
       id: e.id, kind: kind.id, box: box as [number, number, number, number],
+      ...(turn ? { turn } : {}),
+      ...(typeof e.group === 'string' && /^[a-z]$/.test(e.group) ? { group: e.group } : {}),
       ...(e.blend === 'cut' || e.blend === 'invert' ? { blend: e.blend } : {}),
       ...(Object.keys(set).length ? { set } : {}),
       ...(from !== null && to !== null && to > from && (from > 0 || to < 1) ? { span: [from, to] as [number, number] } : {}),
       ...(e.hidden === true ? { hidden: true as const } : {}),
     });
   }
-  return { id: raw.id, name: name.trim(), by: by.trim(), about: about.trim(), play: raw.play, seconds: Math.round(seconds * 100) / 100, for: Array.isArray(raw.for) ? [...new Set(raw.for.filter(isMomentId))] : [], elements };
+  return { id: raw.id, name: name.trim(), by: by.trim(), about: about.trim(), play: raw.play, seconds: Math.round(seconds * 100) / 100, for: Array.isArray(raw.for) ? [...new Set(raw.for.filter(isMomentId))] : [], elements: withoutLoneGroups(elements) };
 }
 
 /** An element's box in a screen's pixels. */
@@ -151,16 +167,38 @@ export function drawVisualizer(v: Pick<Visualizer, 'elements'>, screen: ScreenSi
     if (!kind || e.hidden) continue;
     const [from, to] = e.span ?? [0, 1];
     if (t < from || (t >= to && to < 1)) continue;
-    const at = boxPixels(e.box, screen), pen = new Pen(at.w, at.h, screen);
-    kind.draw(pen, valuesOf(kind, e.set), clamp((t - from) / (to - from), 0, 1));
-    for (let y = Math.max(0, -at.y); y < Math.min(at.h, screen.h - at.y); y++) for (let x = Math.max(0, -at.x); x < Math.min(at.w, screen.w - at.x); x++) {
-      const b = Math.min(1, pen.px[y * at.w + x]);
-      if (b <= 0) continue;
-      const i = (y + at.y) * screen.w + x + at.x;
+    const values = valuesOf(kind, e.set), p = clamp((t - from) / (to - from), 0, 1);
+    const put = (x: number, y: number, light: number) => {
+      const b = Math.min(1, light);
+      if (b <= 0) return;
+      const i = y * screen.w + x;
       out[i] = e.blend === 'cut' ? out[i] * (1 - b) : e.blend === 'invert' ? out[i] + b - 2 * out[i] * b : Math.max(out[i], b);
-    }
+    };
+    if (e.turn) { putTurned(kind, values, p, e.box, e.turn, screen, put); continue; }
+    const at = boxPixels(e.box, screen), pen = new Pen(at.w, at.h, screen);
+    kind.draw(pen, values, p);
+    for (let y = Math.max(0, -at.y); y < Math.min(at.h, screen.h - at.y); y++) for (let x = Math.max(0, -at.x); x < Math.min(at.w, screen.w - at.x); x++) put(x + at.x, y + at.y, pen.px[y * at.w + x]);
   }
   return out;
+}
+/** How many times as large a slanted element is drawn, across and down, before its dots are picked. */
+const FINE = 3;
+/**
+ * An element laid on the screen turned with its box. Each of the screen's dots takes what its middle falls on. At a slant
+ * the element is drawn large first, or a thin line comes out as dashes; a quarter turn is the upright one's dots exactly.
+ */
+function putTurned(kind: ElementKind, v: Values, p: number, box: readonly number[], turn: number, screen: ScreenSize, put: (x: number, y: number, light: number) => void): void {
+  const [cos, sin] = turnOf(turn), cx = ((box[0] + box[2] / 2) / 100) * screen.w, cy = ((box[1] + box[3] / 2) / 100) * screen.h;
+  const w = Math.max(1, Math.round((box[2] / 100) * screen.w)), h = Math.max(1, Math.round((box[3] / 100) * screen.h)), k = turn % 90 === 0 || kind.coarse ? 1 : FINE;
+  const pen = new Pen(w * k, h * k, { w: screen.w * k, h: screen.h * k });
+  kind.draw(pen, v, p);
+  const rx = (Math.abs(w * cos) + Math.abs(h * sin)) / 2, ry = (Math.abs(w * sin) + Math.abs(h * cos)) / 2;
+  for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(screen.h, Math.ceil(cy + ry)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(screen.w, Math.ceil(cx + rx)); x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+    // A hair over, so that a middle right between two dots goes to the same side all along a line.
+    const px = Math.floor((dx * cos + dy * sin + w / 2) * k + 1e-6), py = Math.floor((dy * cos - dx * sin + h / 2) * k + 1e-6);
+    if (px >= 0 && py >= 0 && px < pen.w && py < pen.h) put(x, y, pen.px[py * pen.w + px]);
+  }
 }
 
 /** How many frames a visualizer has at a frame rate. A loop needs two, or ProffieOS takes it for a still picture. */

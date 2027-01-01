@@ -135,11 +135,11 @@ export function cleanDisplayCard(raw: unknown): DisplayCard | null {
 }
 
 /** Raised when the same visualizer starts coming out as other dots, so cards made before are made again. */
-const DRAWN_BY = 1;
+const DRAWN_BY = 3;
 /** A short mark of what a card holds: two cards with the same mark show the same thing. */
 export function displayMark(c: DisplayCard | null, hash: (text: string) => string): string | null {
   if (!c) return null;
-  return hash(JSON.stringify([DRAWN_BY, c.type, c.fps, c.shows.map(({ moment, visualizer: v }) => [moment, v.play, v.seconds, v.elements.filter((e) => !e.hidden).map((e) => [e.kind, e.box, e.blend ?? 'light', Object.entries(e.set ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)), e.span ?? null])])]));
+  return hash(JSON.stringify([DRAWN_BY, c.type, c.fps, c.shows.map(({ moment, visualizer: v }) => [moment, v.play, v.seconds, v.elements.filter((e) => !e.hidden).map((e) => [e.kind, e.box, e.blend ?? 'light', Object.entries(e.set ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)), e.span ?? null, e.turn ?? 0])])]));
 }
 
 /**
