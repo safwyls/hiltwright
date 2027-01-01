@@ -81,8 +81,9 @@ The pictures are files on the SD card, so they go on with the fonts on the [Card
 
 The files go in the card's `common` folder, where every preset can find them. Pictures for a single preset are in folders inside `common` whose names start with `hw-`. Leave those folders on the card, even an empty one, because the saber says "font directory not found" when a folder in a preset's font is missing.
 
-Two things can keep a picture from showing:
+Three things can keep a picture from showing:
 
+- **No flash since the first picture with a preset's name.** The same goes for the first one you picked for a single preset. The card has the pictures, but the saber keeps showing the preset's plain name until you flash it once. The **Display** tab on the Card step marks these pictures "After the flash".
 - **A preset whose font leaves `common` out.** The page tells you when a preset does. On [Presets](presets.html), end the preset's font with `;common`.
 - **A sound font with pictures of its own.** ProffieOS shows a font's own picture in place of one you picked for every preset. The Card step names the fonts that bring one. For Preset change, pick a picture for that preset alone to replace the font's.
 

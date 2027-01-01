@@ -932,6 +932,24 @@ describe("Install › Card's display pictures", () => {
       expect(within(pictures()).getAllByText('Font’s own')).toHaveLength(1);
     });
 
+    it('say that they show only after the flash, while the presets on the saber do not name their folders', async () => {
+      const staged = { name: 'picture folders for the display', at: '2027-01-01T19:14:32.942Z', base: [] };
+      const { f, user, go } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo', 'Graflex'], presets: ['Kylo;common', 'Graflex;common'],
+        model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: { on: 'hwv_hum', font: 'hwv_namedecoded' } }, presets: [on('Kylo'), on('Graflex')], presetsFrom: staged } });
+      await user.click(tab('Display'));
+      const told = `${NAME} shows the ones for Preset change only after the next flash`;
+      await waitFor(() => expect(hasText(pictures(), told)).toBe(true));
+      await user.click(button('Copy to the card', pictures()));
+      await seeMatch(apos(`then flash it on Build & Flash. ${NAME} shows the pictures for Preset change only after that flash.`));
+      noText('New pictures need no flash');
+      noText('still needs the rest');
+      await waitFor(() => expect(rows()).toEqual(['KyloDecoded nameAfter the flash', 'GraflexDecoded nameAfter the flash', 'Blade onHumOn the card']));
+      expect(hasText(pictures(), told)).toBe(true);
+      expect(f.writes).toEqual(['writeDisplay E:\\ on hw-kylo:font hw-graflex:font']);
+      await user.click(button('Build & Flash', pictures()));
+      expect(go).toHaveBeenCalledWith('build');
+    });
+
     it('need their folders made even with no picture picked', async () => {
       const { f, user } = await setup({ mode: 'install', linked: true, contents: both, fonts: ['Kylo'], record: flashed('Kylo'), model: { prop: 'sa22c', display: { type: 'oled-128x32', shows: {} }, presets: [on('Kylo')] } });
       await user.click(tab('Display'));

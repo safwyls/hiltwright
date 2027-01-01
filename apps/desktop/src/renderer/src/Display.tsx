@@ -15,7 +15,7 @@ import { LoadingSpace } from './Loader';
 import { Select } from './Select';
 import { errorText } from './errorText';
 import { useSharedList, visualizerList } from './sharedLists';
-import { FOLDERS_STAGED, foldersNeeded, foldersWait, withDisplaySetup, withFolders } from './displaySetup';
+import { FOLDERS_STAGED, foldersNeeded, waitingPictures, withDisplaySetup, withFolders } from './displaySetup';
 import { list } from './padGuess';
 import { VizCard, fileBytes, forPreset, isOwn, offeredFor, playWords, presetWords, sizeWords } from './visualizerWords';
 
@@ -84,7 +84,7 @@ export function Display({ ws, go, onEdit }: { ws: Workspace; go: GoTo; /** Open 
   const one = moment === 'font' && who !== null ? presets[who] ?? null : null, oneName = one ? presetWords(one, who!) : '';
   const sample = (one ?? presets[0])?.name, mine = found(one?.picture);
   const every = found(shows[moment]), showing = mine ?? every;
-  const card = displayCard(d, library, presets).card, pictures = card ? cardPictures(card) : [];
+  const card = displayCard(d, library, presets).card, pictures = card ? cardPictures(card) : [], waiting = waitingPictures(model, ws.info, card).moments;
   const notes = read ? displayNotes(d, library, presets) : [];
   const apart = presetsWithoutCommon(presets);
   const need = read ? foldersNeeded(model, library) : { fixable: [], full: [] };
@@ -174,7 +174,7 @@ export function Display({ ws, go, onEdit }: { ws: Workspace; go: GoTo; /** Open 
             {hidden > 0 && <button type="button" className="gopen" onClick={() => setMore(true)}><Icon name="down" />{hidden} less used moments</button>}
           </div>
           <div className="dfoot">
-            <span className="hint">{pictures.length ? `${pictures.length} picture${pictures.length === 1 ? '' : 's'}, ${sizeWords(pictures.reduce((n, s) => n + fileBytes(s.visualizer, type, fps), 0))}, for the Card step. ${foldersWait(model, ws.info) ? 'Pictures for a single preset show after the next flash.' : 'Changing them needs no new build.'}` : 'Nothing picked: ProffieOS shows what it does by itself.'}</span>
+            <span className="hint">{pictures.length ? `${pictures.length} picture${pictures.length === 1 ? '' : 's'}, ${sizeWords(pictures.reduce((n, s) => n + fileBytes(s.visualizer, type, fps), 0))}, for the Card step. ${waiting ? `The ones for ${waiting} show only after the next flash.` : 'Changing them needs no new build.'}` : 'Nothing picked: ProffieOS shows what it does by itself.'}</span>
             <label className="input sans" style={{ width: 176, height: 32, flex: 'none' }} title="More frames are smoother, and keep the saber busier."><span className="ellip">{fps} frames a second</span><span className="caret"><Icon name="down" /></span>
               <Select value={fps} aria-label="Frames a second" onChange={(e) => change({ fps: Number(e.target.value) })}>{FRAME_RATES.map((f) => <option key={f} value={f}>{f} frames a second{f === DEFAULT_FPS ? ' (usual)' : ''}</option>)}</Select></label>
           </div>

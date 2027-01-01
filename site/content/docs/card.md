@@ -25,7 +25,7 @@ Do this with the card out of the saber, in a card reader. We recommend a card re
 
 When nothing is left to do, the note says the card is ready for the flash.
 
-A saber with a small screen also gets a **Display** tab on the right. The tab shows each picture you picked, with "To copy" or "On the card" beside it. **Copy to the card** there copies only the pictures and leaves the fonts for later, which is handy when you've just changed one. New pictures don't need a flash.
+A saber with a small screen also gets a **Display** tab on the right. The tab shows each picture you picked, with "To copy" or "On the card" beside it. **Copy to the card** there copies only the pictures and leaves the fonts for later, which is handy when you've just changed one. New pictures don't need a flash, with one exception: the first ones that show a preset's name, or that you picked for a single preset. Those say "After the flash" until the saber has been flashed once with the folders they sit in.
 
 Removing the presets file is what lets the new list take effect, since without that step the saber would keep using the presets on its card. When removing the file is the only thing the card needs, nothing has to be done first: the card counts as ready, and Build & Flash removes the file during the flash (over USB with the card in the saber, or directly with the card in a card reader). With the card in a reader you can also press **Remove it now**. When you remove the file here, the saber starts with your list after the flash, with no second restart.
 

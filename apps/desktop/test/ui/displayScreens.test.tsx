@@ -151,7 +151,7 @@ describe('Install, Display', () => {
     const { user, lastSave } = show(withDisplay({ type: 'oled-128x32', shows: { on: OURS.id, pstoff: OURS.id } }));
     await user.click(button('Fill the gaps'));
     expect(lastSave().display!.shows).toEqual({ ...SUGGESTED_SHOWS, on: OURS.id, pstoff: OURS.id });
-    expect(screen.queryByRole('button', { name: 'Fill the gaps' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Fill the gaps' })).toBeNull());
   });
 
   it('keeps the seldom used moments folded away, except one that has a picture', async () => {
@@ -221,8 +221,9 @@ describe('Install, Display', () => {
       await user.click(pick('Shuffled name'));
       expect(lastSave().presetsFrom).toBeDefined();
       expect(pageText()).toContain('Each preset gets this picture with its own name');
-      // Two pictures: one a preset.
+      // Two pictures: one a preset. The presets on the saber do not name the folders yet.
       expect(pageText()).toContain('2 pictures,');
+      expect(pageText()).toContain('The ones for Preset change show only after the next flash.');
     });
 
     it('needs nothing but the card once the saber has the folders', async () => {

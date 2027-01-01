@@ -11,6 +11,7 @@ import { chosenFonts } from './saberFonts';
 import { recordCopy, type CopyRoute } from './copyRate';
 import { rememberVoiceOn, voiceOnCard, voiceWork, type VoiceNeed } from './voiceChoice';
 import { displayLastOn, displayWork, rememberDisplayOn } from './displayChoice';
+import { waitingPictures } from './displaySetup';
 import type { InstallNote } from './installFlow';
 import type { useCardCheck } from './useCardCheck';
 
@@ -88,6 +89,8 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
   const displayPending = hasDisplay && ((inReader && !readDisplay) || (!!display.own?.length && !visualizers.read));
   const displayWant = useMemo(() => (model ? displayCard(displayOf(model), visualizers.value, model.presets).card : null), [model, visualizers.value]);
   const pictures = displayWant ? cardPictures(displayWant).length : 0;
+  // Pictures that show only after the next flash, whether they are on the card or not.
+  const waiting = useMemo(() => waitingPictures(model, info, displayWant), [model, info, displayWant]);
   const displayNeed = saber && !displayPending ? displayWork({ hasDisplay, want: displayWant, onCard: readDisplay?.has ?? null, last: displayLastOn(saber.id) }) : null;
   // Chosen fonts with pictures of their own for a moment that has one here: ProffieOS shows the font's. Not where every
   // preset on that font has a picture picked for it alone, which comes before the font's.
@@ -116,7 +119,8 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
     const work = { fonts: only ? [] : fontsToCopy, clearPresets: !only && clearPresets, link, route, voice: voiceNeed && !only ? { pack: voiceNeed.pack, name: voiceName } : null, display: displayNeed ? { want: displayWant } : null,
       // A font copied now may bring a picture of its own, which one picked for every preset gives way to.
       again: !only && !displayNeed && fontsToCopy.length > 0 && !!displayWant?.presets?.some((p) => p.shows.some((s) => s.giveWay)) };
-    const left = !!only && (fontsToCopy.length > 0 || clearPresets || !!voiceNeed), justPictures = !!displayNeed && (!!only || !(fontsToCopy.length || clearPresets || voiceNeed));
+    // The presets file alone is nothing left to do: the flash removes it itself (presetsAtFlash).
+    const left = !!only && (fontsToCopy.length > 0 || !!voiceNeed), justPictures = !!displayNeed && (!!only || !(fontsToCopy.length || clearPresets || voiceNeed));
     // Every write names the volume the check read: a card swapped into that reader since is refused (issue #9).
     const vol = c.card.volumeId;
     setPrepping('Getting the card ready…'); setPrepNote(null);
@@ -160,13 +164,14 @@ export function useCardTrip(o: { board: Board; saber: SaberRecord | null; model:
       }
       if (work.again) rememberDisplayOn(saber.id, (await api().sd.writeDisplay(c.root, displayWant, vol)).mark);
       const back = work.route === 'saber' ? 'Give the card back' : 'Put the card back in the saber';
-      setPrepNote({ tone: 'green', text: left ? `Hiltwright ${done.join(', ')}. The card still needs the rest of what is listed here.`
-        : justPictures ? `The card is ready: Hiltwright ${done.join(', ')}. ${back}. New pictures need no flash, but a display you have just added or turned the other way up does.`
-        : `The card is ready: Hiltwright ${done.join(', ')}. ${back}, plug the saber in, then flash it on Build & Flash.` });
+      const after = work.display && waiting.moments ? ` ${saber.name} shows the pictures for ${waiting.moments} only after that flash.` : '';
+      setPrepNote({ tone: 'green', text: left ? `Hiltwright ${done.join(', ')}. The card still needs the rest of what is listed here${after ? `, and then a flash.${after}` : '.'}`
+        : justPictures && !after ? `The card is ready: Hiltwright ${done.join(', ')}. ${back}. New pictures need no flash, but a display you have just added or turned the other way up does.`
+        : `The card is ready: Hiltwright ${done.join(', ')}. ${back}, plug the saber in, then flash it on Build & Flash.${after}` });
     } catch (err) {
       setPrepNote({ tone: 'red', text: `The card was not finished${done.length ? ` (it ${done.join(', ')})` : ''}: ${String(err).replace(/^Error: (Error invoking remote method '[^']+': Error: )?/, '')}` });
     } finally { setPrepping(null); check.again(); }
   };
 
-  return { inReader, sharedRoot, route, onCardNow, fontsToCopy, notInLibrary, copyBytes, clearPresets, voiceNeed, voiceName, hasDisplay, displayWant, displayNeed, displayPending, displayOn: pictures > 0 && !displayNeed && !displayPending, fontPictures, cardWork, copyWork, presetsAtFlash, cardKnown, cardReady, prepping, prepNote, prepare };
+  return { inReader, sharedRoot, route, onCardNow, fontsToCopy, notInLibrary, copyBytes, clearPresets, voiceNeed, voiceName, hasDisplay, displayWant, displayNeed, displayPending, displayOn: pictures > 0 && !displayNeed && !displayPending, waiting, fontPictures, cardWork, copyWork, presetsAtFlash, cardKnown, cardReady, prepping, prepNote, prepare };
 }

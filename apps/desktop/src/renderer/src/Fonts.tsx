@@ -409,8 +409,8 @@ export function Fonts({ board, ws, go, mode, show }: { board: Board; ws: Workspa
   // A card in a reader that Hiltwright cannot tell is this saber's. Nothing is copied to it until the owner says so.
   const unclaimed = inInstall && !!card && !!ws.saber && me?.id === ws.saber.id && !ws.saber.planned && !trip.inReader && !trip.cardReady && !(check.cardCheck?.source === 'saber' && check.cardCheck.fonts.length) && !!card.volumeSerial && kind !== 'other' && !isOwnCard(card) && owner?.saber.id !== ws.saber.id ? { card, whose: owner?.saber.name ?? null } : null;
   const askWhose = !!unclaimed && !unclaimed.whose;
-  /** The pictures are all there is to do: they need no flash, so the note does not speak of one. */
-  const onlyPictures = !!trip.displayNeed && !trip.fontsToCopy.length && !trip.voiceNeed && !trip.clearPresets;
+  /** The pictures are all there is to do, and none wait for a flash: the note does not speak of one. */
+  const onlyPictures = !!trip.displayNeed && !trip.waiting.moments && !trip.fontsToCopy.length && !trip.voiceNeed && !trip.clearPresets;
 
   return (
     <>

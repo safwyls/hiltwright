@@ -5,8 +5,9 @@
 // list: that takes a flash. So the first picture that needs a folder starts a list for the next install, with a folder
 // for every preset. After that flash, pictures change with the card alone.
 
-import { displayOf, pictureFolder, presetsWithoutFolder, withDisplay, withPictureFolders, withShows, type DisplaySetup, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
+import { DISPLAY_MOMENTS, displayOf, pictureFolder, presetsWithoutFolder, withDisplay, withPictureFolders, withShows, type DisplayCard, type DisplaySetup, type SaberConfigModel, type Visualizer } from '@hiltwright/core';
 import type { BoardInfo } from './board';
+import { list } from './padGuess';
 import { startedList } from './saberModel';
 
 type Presets = SaberConfigModel['presets'];
@@ -39,8 +40,12 @@ export function foldersNeeded(model: SaberConfigModel, library: readonly Visuali
   return { fixable: lacking.filter((i) => !full.includes(i)), full };
 }
 
-/** Whether the folders wait for a flash: the list for the next install names some that the saber's own presets do not. */
-export function foldersWait(model: SaberConfigModel, info: BoardInfo | null): boolean {
+/** Pictures in folders that the saber's own presets do not name yet. On the card or not, they show only after the next flash. */
+export interface WaitingPictures { folders: ReadonlySet<string>; /** "Preset change and Blade put in", or '' when none wait. */ moments: string }
+
+/** What waits for a flash: the list for the next install names folders that the presets on the saber do not. */
+export function waitingPictures(model: SaberConfigModel | null, info: BoardInfo | null, card: DisplayCard | null): WaitingPictures {
   const has = new Set((info?.presets ?? []).map((p) => pictureFolder(p.font)));
-  return !!model.presetsFrom && model.presets.some((p) => { const f = pictureFolder(p.font); return !!f && !has.has(f); });
+  const wait = model?.presetsFrom ? (card?.presets ?? []).filter((p) => p.shows.length && !has.has(p.folder)) : [];
+  return { folders: new Set(wait.map((p) => p.folder)), moments: list(DISPLAY_MOMENTS.filter((m) => wait.some((p) => p.shows.some((s) => s.moment === m.id))).map((m) => m.name)) };
 }
