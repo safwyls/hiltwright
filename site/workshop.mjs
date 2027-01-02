@@ -1,5 +1,5 @@
-// The workshop on the website: the app's own Styles page and style editor (apps/desktop/src/renderer/web), bundled for
-// the browser into dist/workshop/. The packages it needs (React, pixi.js, the app's typefaces) come from the repo's own
+// The workshop on the website: the app's own Styles and Visualizers pages, their editors and the demo room
+// (apps/desktop/src/renderer/web), bundled for the browser into dist/workshop/. The packages it needs (React, pixi.js, the app's typefaces) come from the repo's own
 // install at the root, so the website runs the same versions the app ships; @hiltwright/core is bundled from source.
 
 import { build } from 'esbuild';
@@ -59,7 +59,7 @@ export async function buildWorkshop({ repo, dist, layoutHead = '' }) {
     <meta http-equiv="Content-Security-Policy" content="${CSP}" />
     <meta name="color-scheme" content="dark" />
     <title>Workshop · Hiltwright</title>
-    <meta name="description" content="Try Hiltwright's blade styles and build your own in the browser, then take them into the Hiltwright app." />
+    <meta name="description" content="Try Hiltwright's blade styles and display visualizers and build your own in the browser, then take them into the Hiltwright app." />
     ${layoutHead}
     <link rel="stylesheet" href="workshop.css" />
   </head>

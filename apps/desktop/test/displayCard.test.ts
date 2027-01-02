@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contentHash, displayCard, displayFiles, displayMark, presetFiles, type DisplayCard, type DisplaySetup } from '@hiltwright/core';
 import { DISPLAY_NOTE, readDisplayOnCard, writeDisplay } from '../src/main/displayCard';
-import { cleanOwnVisualizer, cleanVisualizers } from '../src/main/visualizersStore';
+import { cleanVisualizers } from '../src/main/visualizersStore';
+import { cleanOwnVisualizer } from '../src/shared/visualizerFiles';
 
 let dir = ''; let root = ''; let common = ''; let backupDir = '';
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'hw-display-')); root = join(dir, 'card'); common = join(root, 'common'); backupDir = join(dir, 'kept'); await mkdir(common, { recursive: true }); });

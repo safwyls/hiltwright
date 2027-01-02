@@ -1,7 +1,7 @@
 // Workshop › Visualizers: the pictures a saber's small display can show, ours and the owner's own, beside Styles and the
 // Font library. Any of them can go on any moment of a saber that has a display, and any can be opened in the editor.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { DISPLAY_MOMENTS, MAX_SECONDS, STARTER_VISUALIZERS, displayMoment, displayOf, frameCount, withShow, type DisplayMomentId, type Visualizer } from '@hiltwright/core';
 import type { VisualizerFileKind } from '../../shared/api';
 import type { Board } from './board';
@@ -23,11 +23,18 @@ const FILE_KINDS: readonly { as: VisualizerFileKind; name: string; about: string
   { as: 'pbm', name: 'PBM', about: 'The file Hiltwright puts on a saber’s card. ProffieOS plays it as it is.' },
 ];
 
-export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Workspace; board: Board; onEdit: (v: Visualizer) => void; onNew: () => void; /** Install › Display. */ onDisplay: () => void }) {
+/**
+ * In the workshop on the website there is no saber: `handOff` takes the place of "Show it on", and says how a
+ * visualizer gets to the app. `save` exports the picked one as a Hiltwright file. `start` is the one to open on, so
+ * what was just made in the editor is there to save.
+ */
+export interface VisualizersInBrowser { handOff: (sel: Visualizer, save: () => void) => ReactNode; start?: string }
+
+export function Visualizers({ ws, board, onEdit, onNew, onDisplay, browser }: { ws: Workspace; board: Board; onEdit: (v: Visualizer) => void; onNew: () => void; /** Install › Display. */ onDisplay: () => void; browser?: VisualizersInBrowser }) {
   const { saber, model } = ws;
   const { value: library, read, failed } = useSharedList(visualizerList, NONE);
   const all = useMemo(() => [...library, ...STARTER_VISUALIZERS], [library]);
-  const [selected, setSelected] = useState(STARTER_VISUALIZERS[0].id);
+  const [selected, setSelected] = useState(browser?.start ?? STARTER_VISUALIZERS[0].id);
   const [q, setQ] = useState('');
   const [whose, setWhose] = useState<'all' | 'own' | 'ours'>('all');
   const [forMoment, setForMoment] = useState<DisplayMomentId | ''>('');
@@ -125,6 +132,7 @@ export function Visualizers({ ws, board, onEdit, onNew, onDisplay }: { ws: Works
           <span className="hint">By {isOwn(sel) ? sel.by || 'you' : 'Hiltwright'}. {sel.for.length ? `Made for ${list(sel.for.map((m) => displayMoment(m).name))}, and can go on any moment.` : 'Can go on any moment.'}</span>
           {note && <div className={`note ${note.tone}`} role="status"><Icon name={note.tone === 'green' ? 'check' : 'warn'} /><span>{note.text}</span></div>}
 
+          {browser?.handOff(sel, () => void exportAs(sel, 'hwviz'))}
           {saber && model && (display ? (
             <div className="col" style={{ gap: 8 }} data-tour="viz-use">
               <span className="label">Show it on {saber.name}</span>

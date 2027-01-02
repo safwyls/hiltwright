@@ -8,26 +8,10 @@
 import type { FontReport } from '@hiltwright/core';
 import type { FontSounds, ImportResult, LibraryFont } from '../../shared/api';
 import { FONT_BYTES_CAP, parseFontIni, playableKey } from '../../shared/fontSounds';
+import { pickFiles } from './webFiles';
 
 interface OpenFont { folder: string; files: Map<string, File>; added: string }
 const fonts = new Map<string, OpenFont>();
-
-/** Ask for a folder. Resolves with its files, or null when the visitor backs out. */
-function pickFolder(): Promise<File[] | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.webkitdirectory = true;
-    let done = false;
-    const finish = (files: File[] | null) => { if (done) return; done = true; input.remove(); resolve(files); };
-    input.addEventListener('change', () => finish(input.files ? Array.from(input.files) : null));
-    input.addEventListener('cancel', () => finish(null));
-    input.style.display = 'none';
-    document.body.append(input);
-    input.click();
-  });
-}
 
 /** The fonts in a picked folder, by folder name: the folder itself, or each folder in it. */
 export function fontsInFolder(files: { file: File; path: string }[]): Map<string, Map<string, File>> {
@@ -46,7 +30,7 @@ export function fontsInFolder(files: { file: File; path: string }[]): Map<string
 }
 
 export async function openFontFolder(): Promise<ImportResult | null> {
-  const picked = await pickFolder();
+  const picked = await pickFiles({ folder: true });
   return picked ? rememberFonts(picked.map((file) => ({ file, path: file.webkitRelativePath || file.name }))) : null;
 }
 

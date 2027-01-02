@@ -50,9 +50,11 @@ interface Props {
   onOpen: (v: Visualizer | null) => void;
   onLibrary: () => void;
   onLeaveGuard: (guard: LeaveGuard | null) => void;
+  /** The workshop on the website: saved visualizers last the visit, and there is no Install, Display. */
+  inBrowser?: boolean;
 }
 
-export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibrary, onLeaveGuard }: Props) {
+export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibrary, onLeaveGuard, inBrowser }: Props) {
   const [h, setH] = useState<History>(() => startHistory(forEditing(editing)));
   const v = h.now;
   // What is on disk: a visualizer of the owner's own as opened, or nothing yet.
@@ -122,7 +124,7 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
     await visualizerList.refresh();
     onSaved(clean);
   };
-  const saveNow = () => void save().then(() => setNote({ tone: 'green', text: 'Install, Display can use this visualizer now, and a saber that already shows it gets the new version on its next Card step.' }), (err: unknown) => setNote({ tone: 'red', text: `Not saved: ${errorText(err)}` }));
+  const saveNow = () => void save().then(() => setNote({ tone: 'green', text: inBrowser ? 'Visualizers made here last until this tab is closed. To keep this one, open Visualizers and press Save for the app.' : 'Install, Display can use this visualizer now, and a saber that already shows it gets the new version on its next Card step.' }), (err: unknown) => setNote({ tone: 'red', text: `Not saved: ${errorText(err)}` }));
   const [leaving, setLeaving] = useState<{ proceed: () => void; stay?: () => void; error?: string } | null>(null);
   const unsavedRef = useRef(unsaved); unsavedRef.current = unsaved;
   useEffect(() => {
@@ -198,7 +200,7 @@ export function VisualizerEditor({ editing, keepDrafts, onSaved, onOpen, onLibra
           <button type="button" className="btn sm pri" disabled={!savable} title={!v.name.trim() ? 'Give the visualizer a name first' : 'Ctrl+S'} onClick={saveNow} data-tour="viz-save"><span className="b"><span className="i"><Icon name="check" />{savable || !saved ? 'Save' : 'Saved'}</span></span></button>
           </span>
         </div>
-        {draft.found && <div className="note amber" role="status"><Icon name="undo" /><span className="row wrap" style={{ gap: 10 }}><span>“{draft.found.name.trim() || 'A visualizer'}” was not saved when Hiltwright last stopped.</span>
+        {draft.found && <div className="note amber" role="status"><Icon name="undo" /><span className="row wrap" style={{ gap: 10 }}><span>“{draft.found.name.trim() || 'A visualizer'}” was not saved when {inBrowser ? 'this page last closed' : 'Hiltwright last stopped'}.</span>
           <button type="button" className="btn sm" onClick={() => { const back = draft.found!; draft.take(); set(back); pick(null); }}><span className="b"><span className="i">Bring it back</span></span></button>
           <button type="button" className="btn sm ghost" onClick={draft.dismiss}><span className="b"><span className="i">Throw it away</span></span></button></span></div>}
         {note && <div className={`note ${note.tone}`} role="status"><Icon name={note.tone === 'green' ? 'check' : 'warn'} /><span>{note.tone === 'green' && <>Saved to <button type="button" className="holo" onClick={onLibrary}>Visualizers</button>. </>}{note.text}</span></div>}

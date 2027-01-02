@@ -2,16 +2,11 @@
 // (jsonStore.ts) like their styles. Core's cleanVisualizer checks both what is saved and what is read back.
 
 import { join } from 'node:path';
-import { STARTER_PREFIX, cleanVisualizer, placeImportedVisualizers, type Visualizer } from '@hiltwright/core';
+import { placeImportedVisualizers, type Visualizer } from '@hiltwright/core';
+import { cleanOwnVisualizer } from '../shared/visualizerFiles';
 import { JsonStore } from './jsonStore';
 
 interface VisualizersFile { version: 1; visualizers: Visualizer[] }
-
-/** A visualizer as it may be stored: in form, and not under one of our own ids. */
-export function cleanOwnVisualizer(raw: unknown): Visualizer | null {
-  const v = cleanVisualizer(raw);
-  return v && !v.id.startsWith(STARTER_PREFIX) ? v : null;
-}
 
 /** The visualizers in form, and how many were not. Null when the file is not a visualizers file. */
 export function cleanVisualizers(raw: unknown): { value: VisualizersFile; dropped: number } | null {

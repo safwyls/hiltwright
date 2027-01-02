@@ -202,3 +202,12 @@ Hiltwright asks before you leave with unsaved changes. If the app ever closes on
 ### After a change
 
 Saving a visualizer that a saber already shows doesn't change the saber by itself. The [Card](card.html) step notices that the picture is newer than the one on the card, and puts the new one on.
+
+## In the browser
+
+The [Visualizers page](../workshop/index.html#visualizers) and the [Visualizer editor](../workshop/index.html#visualizer-editor) also run in the workshop on this website, with nothing to install. They're the app's own pages, with all 37 visualizers and every element, and a few things work differently:
+
+- **Your visualizers last for the visit.** They're gone once the browser tab is closed, so save the ones you want to keep.
+- **Save for the app** downloads the picked visualizer as a `.hwviz` file. In the app, open Visualizers, press **Import** and pick the file. If you made a few, **Export yours** puts them all in one file.
+- **Import** reads the file in the browser and sends it nowhere.
+- **No saber.** There is no **Use it**, and BMP and PBM files are made at 15 frames a second. The app is what puts a picture on a saber's display.

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HiltInput, HiltInfo, PackInfo } from '../../src/shared/api';
 import type { HiltFit } from '../../src/shared/demoSettings';
-import type { LookDef } from '@hiltwright/core';
+import { DEFAULT_FPS, DISPLAY_TYPES, STARTER_VISUALIZERS, VISUALIZER_SHARE_MAX_BYTES, bmpFile, makeVisualizerShare, pbmFile, readVisualizerShare, type LookDef, type Visualizer } from '@hiltwright/core';
 
 type Api = typeof import('../../src/renderer/web/webApi');
 type FetchReply = { ok: boolean; status: number; json?: () => Promise<unknown>; arrayBuffer?: () => Promise<ArrayBuffer> };
@@ -131,6 +131,117 @@ describe('styles last the visit', () => {
   it('cannot import a file: that needs the app', async () => {
     const { webApi } = await load();
     await rejection(() => webApi.looks.importFile()).rejects.toThrow(NEEDS);
+  });
+});
+
+describe('visualizers last the visit', () => {
+  const KEY = 'hiltwright.web.visualizers';
+  const viz = (id: string, name = id): Visualizer => ({ id, name, by: '', about: '', play: 'loop', seconds: 2, for: [], elements: [{ id: 'wave1', kind: 'wave', box: [0, 0, 100, 100] }] });
+  const ids = (vs: Visualizer[]) => vs.map((v) => v.id);
+  let input: HTMLInputElement | null = null;
+  const downloads: { name: string; blob: Blob }[] = [];
+  let lastBlob: Blob;
+  beforeEach(() => {
+    input = null; downloads.length = 0;
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { lastBlob = b; return 'blob:test'; }, revokeObjectURL: () => undefined }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloads.push({ name: this.download, blob: lastBlob }); });
+    vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) { input = this; });
+  });
+  /** Import, with this file picked in the browser's own window. */
+  const importing = async (api: Api['webApi'], file: File, fps?: number) => {
+    const done = api.visualizers.importFile(fps);
+    Object.defineProperty(input!, 'files', { configurable: true, value: [file] });
+    input!.dispatchEvent(new Event('change'));
+    return done;
+  };
+
+  it('keeps one that is saved, in place when it is saved again, and drops one that is removed', async () => {
+    const { webApi } = await load();
+    await webApi.visualizers.save(viz('viz_a'));
+    await webApi.visualizers.save(viz('viz_b'));
+    expect((await webApi.visualizers.save(viz('viz_a', 'Renamed'))).map((v) => v.name)).toEqual(['Renamed', 'viz_b']);
+    expect(ids(await webApi.visualizers.remove('viz_a'))).toEqual(['viz_b']);
+    expect(ids((await (await load()).webApi.visualizers.list()))).toEqual(['viz_b']);
+  });
+
+  it('refuses one that is out of form or under one of our own ids, and skips such ones in storage', async () => {
+    const { webApi } = await load();
+    await rejection(() => webApi.visualizers.save({ id: 1 } as unknown as Visualizer)).rejects.toThrow('Expected a display visualizer');
+    await rejection(() => webApi.visualizers.save(viz(STARTER_VISUALIZERS[0].id))).rejects.toThrow('Expected a display visualizer');
+    sessionStorage.setItem(KEY, JSON.stringify([viz('viz_ok'), { id: 1 }, null, viz(STARTER_VISUALIZERS[0].id)]));
+    expect(ids(await (await load()).webApi.visualizers.list())).toEqual(['viz_ok']);
+    for (const bad of ['not json', '{"not":"a list"}']) {
+      sessionStorage.setItem(KEY, bad);
+      expect(await (await load()).webApi.visualizers.list()).toEqual([]);
+    }
+  });
+
+  it('does not lose them while the page is open when storage refuses to save', async () => {
+    const { webApi } = await load();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    await webApi.visualizers.save(viz('viz_a'));
+    expect(ids(await webApi.visualizers.list())).toEqual(['viz_a']);
+  });
+
+  it('downloads a Hiltwright file the app can import, from the website', async () => {
+    const { webApi } = await load();
+    await webApi.visualizers.save(viz('viz_a', 'Hum: one?'));
+    expect(await webApi.visualizers.exportFile(['viz_a'], 'hwviz')).toEqual({ file: 'Hum_ one_.hwviz', count: 1, fps: DEFAULT_FPS });
+    expect(downloads[0].name).toBe('Hum_ one_.hwviz');
+    const share = readVisualizerShare(JSON.parse(await downloads[0].blob.text()));
+    expect(share).toMatchObject({ from: 'website', refused: 0 });
+    expect(ids(share.visualizers)).toEqual(['viz_a']);
+  });
+
+  it('downloads the same BMP and PBM frames as the app, for ours too', async () => {
+    const { webApi } = await load();
+    const ours = STARTER_VISUALIZERS[0];
+    for (const [as, make] of [['bmp', bmpFile], ['pbm', pbmFile]] as const) {
+      await webApi.visualizers.exportFile([ours.id], as, 24);
+      const got = downloads.at(-1)!;
+      expect(got.name).toBe(`${ours.name}.${as}`);
+      expect(Buffer.from(await got.blob.arrayBuffer()).equals(Buffer.from(make(ours, DISPLAY_TYPES[0], 24)))).toBe(true);
+    }
+  });
+
+  it('refuses to export what is not here, a kind it does not know, and several as one picture', async () => {
+    const { webApi } = await load();
+    await webApi.visualizers.save(viz('viz_a'));
+    await rejection(() => webApi.visualizers.exportFile(['viz_gone'], 'hwviz')).rejects.toThrow('not here any more');
+    await rejection(() => webApi.visualizers.exportFile(['viz_a'], 'gif' as 'bmp')).rejects.toThrow('Expected a kind of file');
+    await rejection(() => webApi.visualizers.exportFile(['viz_a', STARTER_VISUALIZERS[0].id], 'bmp')).rejects.toThrow('one visualizer');
+    expect(downloads).toEqual([]);
+  });
+
+  it('imports a Hiltwright file, and skips what is already here', async () => {
+    const { webApi } = await load();
+    const file = () => new File([JSON.stringify(makeVisualizerShare([viz('viz_a'), viz('viz_b')], '0.5.0'))], 'two.hwviz');
+    await webApi.visualizers.save(viz('viz_a'));
+    expect(await importing(webApi, file())).toEqual({ added: ['viz_b'], same: 1, refused: 0 });
+    expect(input!.accept).toBe('.hwviz,.bmp,.pbm');
+    expect(document.body.contains(input)).toBe(false);
+    expect(ids(await (await load()).webApi.visualizers.list())).toEqual(['viz_a', 'viz_b']);
+  });
+
+  it('imports a PBM as a picture that plays its frames', async () => {
+    const { webApi } = await load();
+    const frames = new File([new Uint8Array(pbmFile(STARTER_VISUALIZERS[0], DISPLAY_TYPES[0], 15))], 'My gears.pbm');
+    const r = (await importing(webApi, frames))!;
+    expect(r.added).toHaveLength(1);
+    expect(r.picture!.frames).toBeGreaterThan(1);
+    expect((await webApi.visualizers.list())[0].name).toBe('My gears');
+  });
+
+  it('gives null when the visitor backs out, and a plain reason for a file it cannot use', async () => {
+    const { webApi } = await load();
+    const backed = webApi.visualizers.importFile();
+    input!.dispatchEvent(new Event('cancel'));
+    expect(await backed).toBeNull();
+    await rejection(() => importing(webApi, new File(['hello'], 'notes.txt'))).rejects.toThrow('notes.txt is not a visualizers file from Hiltwright, a BMP or a PBM.');
+    const huge = new File(['x'], 'huge.hwviz');
+    Object.defineProperty(huge, 'size', { value: VISUALIZER_SHARE_MAX_BYTES + 1 });
+    await rejection(() => importing(webApi, huge)).rejects.toThrow('huge.hwviz is far bigger');
+    expect(await webApi.visualizers.list()).toEqual([]);
   });
 });
 
